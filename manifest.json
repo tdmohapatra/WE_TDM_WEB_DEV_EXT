@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "TDM_WEB_DEV_EXT",
+  "version": "2.0",
+  "description": "Network explorer, API workspace (collections, runner, mocks, contracts), performance lab, security center, STARAGENT AI, automation studio and developer toolbox.",
+  "permissions": ["storage", "activeTab", "scripting", "contextMenus", "cookies"],
+  "host_permissions": ["<all_urls>"],
+  "devtools_page": "devtools.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "TDM_WEB_DEV_EXT",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "toggle-staragent-dock": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Dock or toggle STAR AGENT on the active browser tab"
+    }
+  },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["injected.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED",
+      "all_frames": true
+    }
+  ]
+}

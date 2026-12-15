@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/bg/*.js", "src/popup/*.js", "src/chatbot/*.js", "src/console/*.js", "src/ws-console.js"],
+  "exclude": ["src/bg/ai-providers.js", "src/bg/data-tools.js", "src/bg/web-search.js"]
+}

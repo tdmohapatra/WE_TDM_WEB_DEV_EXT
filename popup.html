@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https: http://localhost:11434 http://127.0.0.1:* http://localhost:*; img-src 'self' data: blob: https: http:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-src 'self' data:;" />
+  <title>TDM Web Dev Inspector</title>
+  <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="workspace.css" />
+</head>
+<body class="mod-network">
+<div class="app-shell">
+  <!-- ── Sidebar navigation (8 workspaces) ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand" title="TDM Web Dev Inspector 2.0">
+      <span class="brand-icon">
+        <img src="icons/logo-animated.svg" alt="TDM Inspector" width="20" height="20" style="display:block;" />
+      </span>
+      <span class="sidebar-brand-text">TDM Inspector</span>
+    </div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <button class="nav-item" data-module="home" title="Home dashboard (Alt+1)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span><span class="nav-label">Home</span></button>
+      <button class="nav-item active" data-module="network" title="Network Explorer (Alt+2)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg></span><span class="nav-label">Network</span><span class="nav-badge" id="navNetworkBadge"></span></button>
+      <button class="nav-item" data-module="api" title="API Workspace — collections, runner, mocks, contracts (Alt+3)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14l6-6 4 4 6-6"/><path d="M15 6h5v5"/><path d="M4 19h16"/></svg></span><span class="nav-label">API Workspace</span></button>
+      <button class="nav-item" data-module="perf" title="Performance Lab (Alt+4)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg></span><span class="nav-label">Performance</span></button>
+      <button class="nav-item" data-module="security" title="Security Center (Alt+5)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/></svg></span><span class="nav-label">Security</span><span class="nav-badge" id="navSecurityBadge"></span></button>
+      <button class="nav-item" data-module="agent" title="STARAGENT AI (Alt+6)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg></span><span class="nav-label">STARAGENT</span></button>
+      <button class="nav-item" data-module="automation" title="Automation Studio — DOM inspector, recorder, screenshots (Alt+7)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg></span><span class="nav-label">Automation</span></button>
+      <button class="nav-item" data-module="toolbox" title="Developer Toolbox (Alt+8)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="nav-label">Toolbox</span></button>
+      <button class="nav-item" data-module="console" title="JS / TypeScript Console"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><span class="nav-label">Console</span></button>
+      <button class="nav-item" data-module="data" title="Data, Sessions & Settings (Alt+9)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg></span><span class="nav-label">Data &amp; Settings</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="nav-item" id="paletteBtn" title="Command palette (Ctrl+K)"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg></span><span class="nav-label">Commands</span></button>
+      <button class="nav-item" id="sidebarCollapseBtn" title="Collapse sidebar"><span class="nav-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></span><span class="nav-label">Collapse</span></button>
+    </div>
+  </aside>
+
+  <div class="app-main">
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-name" id="moduleTitle">Network Explorer</span>
+      <span class="badge" id="countBadge">0</span>
+      <span class="paused-chip hidden" id="pausedChip">PAUSED</span>
+      <span class="mocks-chip hidden" id="mocksChip">0 MOCK</span>
+      <button class="tab-switch" id="tabSwitchBtn" title="Attach the inspector to another browser tab"><span class="live-dot" id="livePulseDot"></span><span id="tabSwitchLabel">tab</span> ▾</button>
+    </div>
+    <div class="actions">
+      <button class="btn" id="autoScrollBtn" title="Toggle auto-scroll to newest">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 5v14"/><path d="M5 12l7 7 7-7"/>
+        </svg>
+        Auto-scroll
+      </button>
+      <button class="btn" id="pauseBtn" title="Pause capture (K)">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+        </svg>
+        Pause
+      </button>
+      <button class="btn" id="mocksBtn" title="Manage mock rules">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+        Mocks
+      </button>
+      <button class="btn" id="headerRulesBtn" title="Manage Header Rewriter (ModHeader) rules">⚡ Headers</button>
+      <button class="btn accent" id="auditBtn" title="Run AI Security & Vulnerability Audit on captured traffic">🛡️ AI Audit</button>
+      <button class="btn accent" id="aiBtn" title="Open STARAGENT for this page">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
+          <path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16z"/>
+        </svg>
+        STARAGENT
+      </button>
+      <button class="btn" id="layoutBtn" title="Toggle Side-by-Side or Stacked Layout">⬒ Layout</button>
+      <button class="btn" id="importHarBtn" title="Import HAR / JSON Network Trace">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Import
+      </button>
+      <input type="file" id="harFileInput" accept=".har,.json" style="display:none;" />
+      <!-- Export dropdown -->
+      <div class="dropdown-wrap" id="exportDropdownWrap">
+        <button class="btn" id="exportDropdownBtn" title="Export captured requests">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7,10 12,15 17,10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export ▾
+        </button>
+        <div class="dropdown-menu hidden" id="exportDropdownMenu">
+          <button class="dropdown-item" id="exportJsonItem">📄 JSON</button>
+          <button class="dropdown-item" id="exportHarItem">🗂️ HAR</button>
+          <button class="dropdown-item" id="exportPostmanItem">📮 Postman Collection</button>
+          <button class="dropdown-item" id="exportOpenapiItem">📜 OpenAPI 3.0</button>
+          <button class="dropdown-item" data-export="csv">📊 CSV</button>
+          <button class="dropdown-item" data-export="md">📝 Markdown report</button>
+          <button class="dropdown-item" data-export="insomnia">🛌 Insomnia</button>
+          <button class="dropdown-item" data-export="curl">💻 cURL script (.sh)</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" data-export="debug">🐞 One-click debug report</button>
+        </div>
+      </div>
+      <button class="btn" id="diffBtn" title="Compare two requests (select 2 with Ctrl+click)">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        Diff
+      </button>
+      <button class="btn" id="envVarsBtn" title="Environment variables — define {{key}} placeholders">🔧 Env</button>
+      <button class="btn" id="sessionsBtn" title="Save and load named capture sessions">💾 Sessions</button>
+      <button class="btn" id="alertRulesBtn" title="Set alert rules for matched requests">🔔 Alerts</button>
+      <button class="btn danger" id="clearBtn" title="Clear all (C)">Clear</button>
+      <button class="btn" id="kbHelpBtn" title="Keyboard shortcuts">⌨️</button>
+    </div>
+  </header>
+
+  <!-- Alert banner (shown when a rule fires) -->
+  <div class="alert-banner hidden" id="alertBanner">
+    <span id="alertBannerText"></span>
+    <button id="alertBannerClose" title="Dismiss">×</button>
+  </div>
+
+  <!-- ── Network Explorer module (existing UI) ── -->
+  <div id="networkModule" class="module-network">
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <circle cx="10" cy="10" r="7"/><path d="M21 21l-5-5"/>
+      </svg>
+      <input id="searchBox" type="text" placeholder="Search URL, method, status, note, initiator…  (F)" autocomplete="off" />
+      <button class="regex-toggle" id="regexToggleBtn" title="Toggle regular expression search mode (.*)">/.*/ </button>
+    </div>
+    <select id="methodFilter" class="filter">
+      <option value="">All methods</option>
+      <option>GET</option><option>POST</option><option>PUT</option>
+      <option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+      <option>WS</option><option>SSE</option><option>LOAD</option><option>CLICK</option><option>ERR</option>
+    </select>
+    <select id="statusFilter" class="filter">
+      <option value="">All status</option>
+      <option value="2">2xx</option><option value="3">3xx</option>
+      <option value="4">4xx</option><option value="5">5xx</option>
+      <option value="pending">Pending</option>
+    </select>
+    <select id="typeFilter" class="filter">
+      <option value="">All types</option>
+      <option value="fetch">Fetch</option>
+      <option value="xhr">XHR</option>
+      <option value="websocket">WebSocket</option>
+      <option value="sse">SSE</option>
+      <option value="dom-event">DOM Event</option>
+      <option value="error">Error</option>
+    </select>
+    <select id="ctypeFilter" class="filter" title="Response content type">
+      <option value="">Any content</option>
+      <option value="json">JSON</option>
+      <option value="html">HTML</option>
+      <option value="xml">XML</option>
+      <option value="text">Text</option>
+      <option value="js">JavaScript</option>
+      <option value="image">Image</option>
+      <option value="other">Other</option>
+    </select>
+    <select id="sizeFilter" class="filter" title="Minimum response size">
+      <option value="0">Any size</option>
+      <option value="10240">&gt; 10 KB</option>
+      <option value="102400">&gt; 100 KB</option>
+      <option value="1048576">&gt; 1 MB</option>
+    </select>
+    <button class="btn" id="groupByDomainBtn" title="Toggle group-by-domain view">⊞ Group</button>
+  </div>
+
+  <div class="filter-chips" id="filterChips">
+    <button class="chip active" data-filter="all">All</button>
+    <button class="chip" data-filter="2xx">🟢 2xx OK</button>
+    <button class="chip" data-filter="err">🔴 4xx/5xx Errors</button>
+    <button class="chip" data-filter="slow">⏱️ Slow &gt;500ms</button>
+    <button class="chip" data-filter="mocked">⚡ Mocked</button>
+    <button class="chip" data-filter="ws">📡 WS &amp; SSE</button>
+    <button class="chip" data-filter="pinned">📌 Pinned</button>
+    <span class="chip-sep"></span>
+    <button class="chip chip-toggle" data-toggle="thirdparty" title="Only requests to other origins">🌍 3rd-party</button>
+    <button class="chip chip-toggle" data-toggle="auth" title="Only requests carrying Authorization / Cookie">🔑 Auth</button>
+    <button class="chip chip-toggle" data-toggle="redirect" title="Only redirected responses">↪ Redirects</button>
+    <button class="chip chip-toggle" data-toggle="noted" title="Only annotated requests">📝 Noted</button>
+    <svg class="net-live-spark" id="netLiveSpark" width="96" height="20" viewBox="0 0 96 20" title="Live traffic pulse (last 1 min)"></svg>
+    <span class="net-live-rate" id="netLiveRate" title="Live throughput (last 1 min)"></span>
+    <span class="filter-stats" id="filterStats">0 / 0 requests</span>
+  </div>
+  <div class="stats-bar" id="statsBar" style="display:none"></div>
+
+  <!-- Bulk action bar (multi-select) -->
+  <div class="bulk-bar hidden" id="bulkBar">
+    <strong id="bulkCount">0 selected</strong>
+    <button class="btn" id="bulkSelectAllBtn" title="Select all visible (Ctrl+A)">Select all</button>
+    <div class="dropdown-wrap">
+      <button class="btn" id="bulkExportBtn">Export selection ▾</button>
+      <div class="dropdown-menu hidden" id="bulkExportMenu">
+        <button class="dropdown-item" data-fmt="json">📄 JSON</button>
+        <button class="dropdown-item" data-fmt="har">🗂️ HAR</button>
+        <button class="dropdown-item" data-fmt="postman">📮 Postman</button>
+        <button class="dropdown-item" data-fmt="insomnia">🛌 Insomnia</button>
+        <button class="dropdown-item" data-fmt="csv">📊 CSV</button>
+        <button class="dropdown-item" data-fmt="md">📝 Markdown</button>
+        <button class="dropdown-item" data-fmt="curl">💻 cURL script</button>
+      </div>
+    </div>
+    <button class="btn" id="bulkCollectionBtn">➕ Add to collection</button>
+    <button class="btn" id="bulkCompareBtn" title="Compare exactly two selected requests">⇄ Compare</button>
+    <button class="btn danger" id="bulkDeleteBtn" title="Delete selected (Del)">🗑 Delete</button>
+    <button class="btn" id="bulkClearBtn" style="margin-left:auto">✕ Clear selection</button>
+  </div>
+
+  <main class="content">
+    <section class="list-pane" id="listPane">
+      <div id="requestsList" class="requests-list"></div>
+    </section>
+
+    <div class="resizer" id="resizer"></div>
+
+    <section class="detail-pane">
+      <div id="detailEmpty" class="empty">
+        <div class="empty-icon">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22,12 16,12 14,15 10,15 8,12 2,12"/>
+            <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+          </svg>
+        </div>
+        <p>No request selected</p>
+        <small>Interact with the page — requests and events will appear here.<br/>Ctrl+click to multi-select · Ctrl+K for commands · ↑↓ to navigate</small>
+      </div>
+
+      <div id="detailView" class="detail-view hidden">
+        <div class="detail-head">
+          <span id="detailMethod" class="method-badge"></span>
+          <h2 id="detailUrl" title=""></h2>
+          <div class="detail-tools">
+            <div class="find-wrap">
+              <input id="panelFindInput" type="text" placeholder="Find in panel (Ctrl+F)" autocomplete="off" />
+              <span class="find-count" id="panelFindCount"></span>
+            </div>
+            <button class="btn mask-btn" id="maskToggleBtn" title="Mask secrets & PII in this panel (M)">👁 Mask</button>
+          </div>
+          <div class="detail-actions" id="detailActions"></div>
+        </div>
+        <div class="tabs" id="tabs">
+          <button class="tab active" data-tab="request">Request</button>
+          <button class="tab" data-tab="response">Response</button>
+          <button class="tab" data-tab="timing">⏱ Timing</button>
+          <button class="tab" data-tab="security">🛡 Security</button>
+          <button class="tab" data-tab="jwt">🔑 JWT Auth</button>
+          <button class="tab" data-tab="types">TypeScript / Zod</button>
+          <button class="tab" data-tab="graphql">GraphQL</button>
+          <button class="tab" data-tab="snippets">💻 Code Snippets</button>
+          <button class="tab" data-tab="waterfall">📊 Waterfall</button>
+          <button class="tab" data-tab="runner">🧪 Runner</button>
+          <button class="tab" data-tab="storage">💾 Storage &amp; Cookies</button>
+          <button class="tab" data-tab="messages">Messages</button>
+          <button class="tab" data-tab="aiChat">🤖 STARAGENT</button>
+        </div>
+        <div class="tab-panels" id="tabPanels"></div>
+      </div>
+    </section>
+  </main>
+  </div><!-- /networkModule -->
+
+  <!-- ── Host for the other workspace modules ── -->
+  <div id="moduleHost" class="module-host" hidden></div>
+
+  <!-- ── Global status bar ── -->
+  <footer class="status-bar" id="statusBar">
+    <span id="sbCapture" title="Capture state">● capturing</span>
+    <span id="sbTab" title="Inspected tab">tab: —</span>
+    <span id="sbEnv" title="Active environment">env: Default</span>
+    <span id="sbMocks" title="Active mock rules">mocks: 0</span>
+    <span id="sbAlerts" title="Alerts fired this session">alerts: 0</span>
+    <span id="sbStorage" title="Persisted records in IndexedDB">store: —</span>
+    <span class="sb-spacer"></span>
+    <span class="sb-hint">Ctrl+K commands · Alt+1-9 modules · ? shortcuts</span>
+  </footer>
+  </div><!-- /app-main -->
+</div><!-- /app-shell -->
+
+  <!-- Keyboard shortcuts overlay -->
+  <div class="modal-backdrop hidden" id="kbHelpModal" style="z-index:9999">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <span class="modal-title">Keyboard Shortcuts</span>
+        <button class="modal-close" id="kbHelpClose">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:12px 16px">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;line-height:1.9">
+          <tr><td style="width:110px"><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Command palette</td></tr>
+          <tr><td><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd></td><td>Switch workspace module</td></tr>
+          <tr><td><kbd>↑ ↓</kbd></td><td>Navigate requests</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+click</td><td>Multi-select · <kbd>Shift</kbd>+click range</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select all visible requests</td></tr>
+          <tr><td><kbd>Del</kbd></td><td>Delete selected requests</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Find in detail panel / search list</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Deselect / close modal</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Focus search box</td></tr>
+          <tr><td><kbd>K</kbd></td><td>Pause / resume capture</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Clear all requests</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Replay selected request</td></tr>
+          <tr><td><kbd>P</kbd></td><td>Pin / unpin selected</td></tr>
+          <tr><td><kbd>M</kbd></td><td>Mask secrets in detail panel</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command palette -->
+  <div class="palette-backdrop hidden" id="paletteBackdrop">
+    <div class="palette" role="dialog" aria-label="Command palette">
+      <input id="paletteInput" type="text" placeholder="Type a command, module or request URL…" autocomplete="off" spellcheck="false" />
+      <div class="palette-list" id="paletteList"></div>
+      <div class="palette-foot">↑↓ navigate · Enter run · Esc close</div>
+    </div>
+  </div>
+
+  <!-- Onboarding (first run) -->
+  <div class="modal-backdrop hidden" id="onboardingModal" style="z-index:9998">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-header">
+        <span class="modal-title">👋 Welcome to TDM Web Dev Inspector 2.0</span>
+        <button class="modal-close" id="onboardingClose">&times;</button>
+      </div>
+      <div class="modal-body" id="onboardingBody" style="padding:14px 18px"></div>
+      <div class="modal-footer">
+        <label style="font-size:11px;margin-right:auto"><input type="checkbox" id="onboardingDontShow" checked /> Don't show again</label>
+        <button class="btn" id="onboardingPrev">‹ Back</button>
+        <button class="btn accent" id="onboardingNext">Next ›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit/Replay modal -->
+  <div class="modal-backdrop hidden" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title" id="modalTitle">Edit &amp; Replay</span>
+        <button class="modal-close" id="modalClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <label>Method</label>
+          <select id="editMethod" class="filter" style="width:110px">
+            <option>GET</option><option>POST</option><option>PUT</option>
+            <option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label>URL</label>
+          <input type="text" id="editUrl" class="field-input" placeholder="https://…" />
+        </div>
+        <div class="field-row">
+          <label>Headers</label>
+          <textarea id="editHeaders" class="field-textarea" rows="4" placeholder='{"Content-Type": "application/json"}'></textarea>
+        </div>
+        <div class="field-row">
+          <label>Body</label>
+          <textarea id="editBody" class="field-textarea" rows="5" placeholder="Request body (JSON or plain text)"></textarea>
+        </div>
+        <div class="field-row">
+          <label><input type="checkbox" id="editInTab" checked /> Replay inside Tab (Preserves page session &amp; cookies)</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="modalCancel">Cancel</button>
+        <button class="btn accent" id="modalSend">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/>
+          </svg>
+          Send
+        </button>
+      </div>
+      <div id="replayResult" class="replay-result hidden"></div>
+    </div>
+  </div>
+
+  <!-- Mocks management modal -->
+  <div class="modal-backdrop hidden" id="mocksModal">
+    <div class="modal mocks-modal">
+      <div class="modal-header">
+        <span class="modal-title">Mock Rules Interceptor</span>
+        <button class="modal-close" id="mocksClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="mocksList" class="mocks-list"></div>
+        <div class="mocks-divider">Add New Advanced Mock</div>
+        <div class="field-row" style="display:flex; gap:8px;">
+          <div style="flex:1;">
+            <label>HTTP Method</label>
+            <select id="mockMethod" class="filter" style="width:100%;">
+              <option value="ALL">ALL (Any)</option>
+              <option value="GET">GET</option><option value="POST">POST</option>
+              <option value="PUT">PUT</option><option value="PATCH">PATCH</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label>Match Type</label>
+            <select id="mockMatchType" class="filter" style="width:100%;">
+              <option value="contains">Contains Substring</option>
+              <option value="exact">Exact Match</option>
+              <option value="regex">Regex Pattern</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label>Mode</label>
+            <select id="mockMode" class="filter" style="width:100%;" title="Respond normally, or simulate a failure">
+              <option value="response">Return response</option>
+              <option value="error">Simulate network failure (offline)</option>
+              <option value="timeout">Simulate timeout (≥5 s then fail)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>URL Pattern <span class="label-hint">— exact, substring or regex pattern</span></label>
+          <input type="text" id="mockPattern" class="field-input" placeholder="https://api.example.com/.* or /v1/users" />
+        </div>
+        <div class="field-row" style="display:flex; gap:8px;">
+          <div style="flex:1;">
+            <label>Only when request header matches <span class="label-hint">(optional, "Name: value")</span></label>
+            <input type="text" id="mockHeaderMatch" class="field-input" placeholder="x-env: staging" />
+          </div>
+          <div style="flex:1;">
+            <label>Only when request body contains <span class="label-hint">(optional)</span></label>
+            <input type="text" id="mockBodyContains" class="field-input" placeholder='"userId":42' />
+          </div>
+        </div>
+        <div class="mock-status-row" style="display:flex; gap:8px;">
+          <div class="field-row" style="width:90px">
+            <label>Status</label>
+            <input type="number" id="mockStatus" class="field-input" value="200" min="100" max="599" />
+          </div>
+          <div class="field-row" style="flex:1">
+            <label>Status Text</label>
+            <input type="text" id="mockStatusText" class="field-input" value="OK" />
+          </div>
+          <div class="field-row" style="width:110px">
+            <label>Delay (ms)</label>
+            <input type="number" id="mockDelay" class="field-input" value="0" min="0" max="60000" placeholder="0" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label>Custom Response Headers (JSON)</label>
+          <textarea id="mockHeaders" class="field-textarea" rows="2" placeholder='{"content-type": "application/json", "x-mocked-by": "TDM"}'></textarea>
+        </div>
+        <div class="field-row">
+          <label>Response Body</label>
+          <textarea id="mockBody" class="field-textarea" rows="4" placeholder='{"mocked": true}'></textarea>
+        </div>
+        <div class="field-row">
+          <label>Sequence <span class="label-hint">(optional — JSON array; the n-th call gets the n-th step, then loops)</span></label>
+          <textarea id="mockSequence" class="field-textarea" rows="2" placeholder='[{"status":200,"body":{"ok":true}},{"status":500,"body":{"error":"boom"}},{"mode":"error"}]'></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="mocksCancel">Close</button>
+        <button class="btn accent" id="mockSave">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14"/><path d="M5 12l7 7 7-7"/>
+          </svg>
+          Add Mock
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diff Modal -->
+  <div class="modal-backdrop hidden" id="diffModal">
+    <div class="modal diff-modal" style="max-width: 1000px; width: 95%;">
+      <div class="modal-header">
+        <span class="modal-title">⇄ Request &amp; Response Comparison</span>
+        <button class="modal-close" id="diffClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row" style="display:flex; gap:12px; align-items:flex-end;">
+          <div style="flex:1;">
+            <label>A (base)</label>
+            <select id="diffReqA" class="filter" style="width:100%;"></select>
+          </div>
+          <button class="btn" id="diffSwapBtn" title="Swap A and B">⇄</button>
+          <div style="flex:1;">
+            <label>B (compare)</label>
+            <select id="diffReqB" class="filter" style="width:100%;"></select>
+          </div>
+          <div class="diff-mode">
+            <label><input type="radio" name="diffMode" value="response" checked /> Response</label>
+            <label><input type="radio" name="diffMode" value="request" /> Request</label>
+          </div>
+        </div>
+        <div id="diffViewContainer" class="diff-view-container" style="margin-top:12px; display:flex; gap:12px;">
+          <div class="diff-pane" id="diffPaneA"></div>
+          <div class="diff-pane" id="diffPaneB"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="diffCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header Rewriter (ModHeader) Modal -->
+  <div class="modal-backdrop hidden" id="headerRulesModal">
+    <div class="modal header-rules-modal" style="max-width: 720px; width: 95%;">
+      <div class="modal-header">
+        <span class="modal-title">⚡ Header Rewriter Engine (ModHeader)</span>
+        <button class="modal-close" id="headerRulesClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="headerRulesList" class="header-rules-list"></div>
+        <div class="mocks-divider">Add New Header Rule</div>
+        <div class="field-row" style="display:flex; gap:8px;">
+          <div style="flex:1;">
+            <label>Action</label>
+            <select id="headerRuleAction" class="filter" style="width:100%;">
+              <option value="add">Add / Set Header</option>
+              <option value="remove">Remove Header</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label>HTTP Method</label>
+            <select id="headerRuleMethod" class="filter" style="width:100%;">
+              <option value="ALL">ALL (Any)</option>
+              <option value="GET">GET</option><option value="POST">POST</option>
+              <option value="PUT">PUT</option><option value="PATCH">PATCH</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label>Match Type</label>
+            <select id="headerRuleMatchType" class="filter" style="width:100%;">
+              <option value="contains">Contains Substring</option>
+              <option value="exact">Exact Match</option>
+              <option value="regex">Regex Pattern</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>URL Pattern <span class="label-hint">— matching requests will apply this rule</span></label>
+          <input type="text" id="headerRulePattern" class="field-input" placeholder="https://api.example.com/.* or /v1/" />
+        </div>
+        <div class="field-row" style="display:flex; gap:8px;">
+          <div style="flex:1;">
+            <label>Header Name</label>
+            <input type="text" id="headerRuleName" class="field-input" placeholder="Authorization or X-Custom-Env" />
+          </div>
+          <div style="flex:1;">
+            <label>Header Value</label>
+            <input type="text" id="headerRuleValue" class="field-input" placeholder="Bearer eyJhbGci..." />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="headerRulesCancel">Close</button>
+        <button class="btn accent" id="headerRuleSave">Save Header Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Security Audit Report Modal -->
+  <div class="modal-backdrop hidden" id="auditModal">
+    <div class="modal audit-modal" style="max-width: 840px; width: 95%;">
+      <div class="modal-header">
+        <span class="modal-title">🛡️ AI Network Security &amp; OWASP Vulnerability Audit</span>
+        <button class="modal-close" id="auditClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="auditContent" class="audit-content" style="font-size:12px; line-height:1.6; color:var(--text);">
+          <div class="empty"><p>Click 'Start Security Audit' to scan all captured traffic with AI. For an instant rule-based scan use the Security Center module.</p></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="auditCloseBtn">Close</button>
+        <button class="btn accent" id="startAuditBtn">🛡️ Start Security Audit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Environment Variables Modal ── -->
+  <div class="modal-backdrop hidden" id="envModal">
+    <div class="modal" style="max-width:600px;width:92vw">
+      <div class="modal-header">
+        <span class="modal-title">🔧 Environment Variables</span>
+        <button class="modal-close" id="envModalClose">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:12px 16px">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <label style="font-size:11px;font-weight:600">Active Environment:</label>
+          <select id="envActiveSelect" class="filter" style="flex:1;min-width:100px"></select>
+          <input id="envNewName" type="text" class="field-input" placeholder="New env name…" style="flex:1;min-width:100px" />
+          <button class="btn" id="envAddBtn">+ Add Env</button>
+          <button class="btn danger" id="envDeleteEnvBtn">Delete Env</button>
+        </div>
+        <p class="label-hint" style="margin-bottom:8px">Use <code>{{key}}</code> in replay/runner URLs, headers and bodies. Mark values as secret to mask them in the UI. Built-ins: <code>{{$timestamp}}</code> <code>{{$isoTimestamp}}</code> <code>{{$guid}}</code> <code>{{$randomInt}}</code></p>
+        <table class="env-table" id="envVarsTable">
+          <thead><tr><th>Variable</th><th>Value</th><th></th></tr></thead>
+          <tbody id="envVarsBody"></tbody>
+        </table>
+        <button class="btn" id="envAddVarBtn" style="margin-top:8px">+ Add Variable</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="envModalCancel">Cancel</button>
+        <button class="btn accent" id="envSaveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Sessions Modal ── -->
+  <div class="modal-backdrop hidden" id="sessionsModal">
+    <div class="modal" style="max-width:520px;width:92vw">
+      <div class="modal-header">
+        <span class="modal-title">💾 Capture Sessions</span>
+        <button class="modal-close" id="sessionsModalClose">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:12px 16px">
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <input id="sessionNameInput" type="text" class="field-input" placeholder="Session name (e.g. Login flow – staging)…" style="flex:1" />
+          <button class="btn accent" id="saveSessionBtn">💾 Save Current</button>
+        </div>
+        <div id="sessionsList" style="max-height:300px;overflow-y:auto"></div>
+        <p class="label-hint" style="margin-top:8px">Compare two sessions in Performance Lab → Session Compare.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="sessionsModalClose2">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Alert Rules Modal ── -->
+  <div class="modal-backdrop hidden" id="alertRulesModal">
+    <div class="modal" style="max-width:600px;width:92vw">
+      <div class="modal-header">
+        <span class="modal-title">🔔 Alert Rules</span>
+        <button class="modal-close" id="alertRulesModalClose">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:12px 16px">
+        <p style="font-size:11px;color:var(--text-2);margin-bottom:10px">Rules fire a banner when a captured request matches all conditions.</p>
+        <div class="alert-rule-form">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+            <input id="alertRuleUrl" type="text" class="field-input" placeholder="URL contains… (blank = any)" style="flex:2;min-width:140px" />
+            <select id="alertRuleCondition" class="filter" style="flex:1;min-width:110px">
+              <option value="4xx">Status 4xx</option>
+              <option value="5xx">Status 5xx</option>
+              <option value="slow">Response &gt; 2000ms</option>
+              <option value="cors">CORS error</option>
+              <option value="bodyContains">Body contains…</option>
+            </select>
+            <input id="alertRuleBodyText" type="text" class="field-input" placeholder="Text to match…" style="flex:2;min-width:120px;display:none" />
+            <select id="alertRuleSeverity" class="filter" style="width:100px" title="Severity">
+              <option value="info">Info</option>
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+            <button class="btn accent" id="alertAddRuleBtn">+ Add Rule</button>
+          </div>
+        </div>
+        <div id="alertRulesList" style="max-height:200px;overflow-y:auto;margin-top:8px"></div>
+        <div class="mocks-divider">Alert history (latest first)</div>
+        <div id="alertHistoryList" style="max-height:200px;overflow-y:auto"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="alertRulesModalClose2">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Mock / Alert Event HUD -->
+  <div class="live-hud" id="liveEventHud" aria-live="polite"></div>
+
+  <!-- Toast -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="tdm-lib.js"></script>
+  <script src="popup.js"></script>
+  <script src="workspace.js"></script>
+  <script src="ws-api.js"></script>
+  <script src="ws-insights.js"></script>
+  <script src="ws-automation.js"></script>
+  <script src="ws-tools.js"></script>
+  <script src="ws-console.js"></script>
+  <script src="ai-operator.js"></script>
+  <script src="chatbot-widget.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<svg width="100%" height="260" viewBox="0 0 500 350" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050610"/>
+      <stop offset="100%" stop-color="#12152c"/>
+    </linearGradient>
+
+    <!-- Star Gradient -->
+    <linearGradient id="star-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00f2fe"/>
+      <stop offset="100%" stop-color="#4facfe"/>
+    </linearGradient>
+
+    <!-- Neon Glow Filter -->
+    <filter id="neon-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur1"/>
+      <feGaussianBlur stdDeviation="8" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Subtle Glow Filter -->
+    <filter id="subtle-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Grid Pattern -->
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#1a1f3a" stroke-width="1" opacity="0.5"/>
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect width="100%" height="100%" fill="url(#bg-grad)"/>
+  <rect width="100%" height="100%" fill="url(#grid)"/>
+
+  <!-- Background Cyber Elements -->
+  <g stroke="#00f2fe" stroke-width="1" opacity="0.3" fill="none">
+    <circle cx="250" cy="150" r="100" stroke-dasharray="4 8"/>
+    <circle cx="250" cy="150" r="130" stroke-dasharray="1 12"/>
+    <path d="M 100 150 L 400 150" stroke-dasharray="10 10"/>
+    <path d="M 250 20 L 250 280" stroke-dasharray="10 10"/>
+  </g>
+
+  <!-- Central Star Icon -->
+  <g filter="url(#neon-glow)">
+    <!-- Outer Star (10-pointed) -->
+    <polygon points="250,50 267.1,104.9 319.5,70.5 295.1,122.9 350,140 295.1,157.1 319.5,209.5 267.1,175.1 250,230 232.9,175.1 180.5,209.5 204.9,157.1 150,140 204.9,122.9 180.5,70.5 232.9,104.9" fill="none" stroke="url(#star-grad)" stroke-width="4" stroke-linejoin="round"/>
+    
+    <!-- Inner Star (5-pointed) -->
+    <polygon points="250,90 264.3,126.3 303.3,126.9 271.9,150.5 283.3,188.1 250,166 216.7,188.1 228.1,150.5 196.7,126.9 235.7,126.3" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" opacity="0.8"/>
+    
+    <!-- Core -->
+    <circle cx="250" cy="140" r="15" fill="#050610" stroke="#00f2fe" stroke-width="2"/>
+    <circle cx="250" cy="140" r="6" fill="#00f2fe"/>
+  </g>
+
+  <!-- Top Text: STAR -->
+  <text x="250" y="85" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="42" fill="#ffffff" text-anchor="middle" letter-spacing="12" filter="url(#subtle-glow)">STAR</text>
+  
+  <!-- Text Highlight for STAR -->
+  <text x="250" y="85" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="42" fill="none" stroke="#00f2fe" stroke-width="0.5" text-anchor="middle" letter-spacing="12" opacity="0.6">STAR</text>
+
+  <!-- Bottom Text: AGENT -->
+  <text x="250" y="260" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="42" fill="#ffffff" text-anchor="middle" letter-spacing="14" filter="url(#subtle-glow)">AGENT</text>
+  
+  <!-- Text Highlight for AGENT -->
+  <text x="250" y="260" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="42" fill="none" stroke="#00f2fe" stroke-width="0.5" text-anchor="middle" letter-spacing="14" opacity="0.6">AGENT</text>
+
+  <!-- Cyber Accents / UI Elements -->
+  <g fill="#00f2fe" opacity="0.7">
+    <!-- Left Side -->
+    <rect x="60" y="135" width="30" height="4"/>
+    <rect x="60" y="143" width="15" height="4"/>
+    <circle cx="100" cy="137" r="2"/>
+    <circle cx="85" cy="145" r="2"/>
+    
+    <!-- Right Side -->
+    <rect x="410" y="135" width="30" height="4"/>
+    <rect x="425" y="143" width="15" height="4"/>
+    <circle cx="400" cy="137" r="2"/>
+    <circle cx="415" cy="145" r="2"/>
+  </g>
+
+  <!-- Corner Brackets -->
+  <g stroke="#00f2fe" stroke-width="2" fill="none" opacity="0.5">
+    <!-- Top Left -->
+    <path d="M 40 40 L 40 30 L 50 30"/>
+    <!-- Top Right -->
+    <path d="M 460 40 L 460 30 L 450 30"/>
+    <!-- Bottom Left -->
+    <path d="M 40 310 L 40 320 L 50 320"/>
+    <!-- Bottom Right -->
+    <path d="M 460 310 L 460 320 L 450 320"/>
+  </g>
+
+  <!-- Data Lines (Abstract) -->
+  <g stroke="#4facfe" stroke-width="1" opacity="0.4">
+    <line x1="150" y1="100" x2="120" y2="100"/>
+    <line x1="350" y1="100" x2="380" y2="100"/>
+    <line x1="150" y1="240" x2="120" y2="240"/>
+    <line x1="350" y1="240" x2="380" y2="240"/>
+  </g>
+
+</svg>
