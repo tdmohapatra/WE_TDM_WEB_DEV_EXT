@@ -1,77 +1,700 @@
-(()=>{(function(){"use strict";let p=window.TDM,m=window.TDMLib,$=window.TDMWS;if(!p||!m||!$)return;let{state:f,escHtml:u,escAttr:g,showToast:b}=p,{table:O,download:k,fmtMs:G,storageGet:z,storageSet:W,send:x,confirmBox:J}=$,y=[],o={tab:"collections",colId:null,reqId:null,runMode:"sequential",inTab:!0,results:[],running:!1,runtimeVars:{},lastResult:null,mockFilter:""},v=null,M=()=>"c_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),T=[["status","Status equals",["value"]],["statusRange","Status in range",["min","max"]],["timeBelow","Time below (ms)",["value"]],["bodyContains","Body contains",["value"]],["headerExists","Header exists",["name"]],["headerEquals","Header equals",["name","value"]],["jsonPathExists","JSONPath exists",["path"]],["jsonPathEquals","JSONPath equals",["path","value"]],["jsonPathType","JSONPath type is",["path","value"]],["jsonPathCount","JSONPath count",["path","value"]],["isJson","Body is JSON",[]]];async function N(){let e=await z(["__collections"]);y=Array.isArray(e.__collections)?e.__collections:[],!o.colId&&y[0]&&(o.colId=y[0].id)}function q(){return W({__collections:y})}let S=()=>y.find(e=>e.id===o.colId)||null,P=()=>S()?.requests.find(e=>e.id===o.reqId)||null;function D(e){let t={};for(let[n,i]of Object.entries(e.requestHeaders||{}))/^(content-length|host|connection|accept-encoding)$/i.test(n)||(t[n]=String(i));return{id:M(),name:m.isApi(e)?(()=>{try{return`${e.method} ${new URL(e.url).pathname}`}catch{return`${e.method} ${e.url}`}})().slice(0,80):e.url,method:e.method||"GET",url:e.url,headers:t,body:e.requestBody==null?"":typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody,null,2),assertions:[{type:"statusRange",min:200,max:299},{type:"timeBelow",value:Math.max(1e3,Math.round((e.responseTime||500)*3))}],extracts:[],delayMs:0,sourceId:String(e.id)}}function Y(e){return{id:M(),name:e.name||`${e.method} ${e.url}`,method:e.method||"GET",url:e.url||"",headers:e.headers||{},body:e.body==null?"":String(e.body),assertions:[{type:"statusRange",min:200,max:299}],extracts:[],delayMs:0,description:e.description||"",folder:e.folder||""}}async function j(e,t){if(!e?.length)return b("Nothing selected to add");await N();let n=S();(t||!n)&&(n={id:M(),name:t||`Collection ${y.length+1}`,created:Date.now(),requests:[]},y.push(n),o.colId=n.id),e.forEach(i=>n.requests.push(i.assertions?i:D(i))),await q(),b(`Added ${e.length} request${e.length>1?"s":""} to \u201C${n.name}\u201D`),$.activeModule()==="api"&&v?h(v):$.activeModule()!=="api"&&$.switchModule("api")}on("addToCollection",e=>j(e));function E(){return{...p.activeEnv(),...o.runtimeVars}}async function R(e,t){let n=t||E(),i=m.substituteVars(e.url,n),l={};for(let[c,d]of Object.entries(e.headers||{}))l[m.substituteVars(c,n)]=m.substituteVars(String(d),n);let s=e.body?m.substituteVars(e.body,n):"",a={method:e.method};Object.keys(l).length&&(a.headers=l),s&&!["GET","HEAD"].includes(e.method)&&(a.body=s);let r=performance.now();if(o.inTab&&f.tabId){let c=await x({action:"executeInTab",tabId:f.tabId,fetchArgs:[i,a]});if(!c?.ok||!c.result)return{ok:!1,error:c?.error||"Tab execution failed",timeMs:Math.round(performance.now()-r),url:i};let d=c.result;return!d.ok&&d.error?{ok:!1,error:d.error,timeMs:d.elapsed||Math.round(performance.now()-r),url:i}:{ok:!0,status:d.status,statusText:d.statusText,headers:d.headers||{},body:d.text,timeMs:d.elapsed,url:i}}try{let c=await fetch(i,a),d=await c.text(),w={};return c.headers.forEach((_,L)=>{w[L]=_}),{ok:!0,status:c.status,statusText:c.statusText,headers:w,body:d,timeMs:Math.round(performance.now()-r),url:i}}catch(c){return{ok:!1,error:String(c.message||c),timeMs:Math.round(performance.now()-r),url:i}}}function C(e,t){if(!t.ok)return{request:e,res:t,assertions:(e.assertions||[]).map(l=>({...l,passed:!1,actual:t.error})),extracted:{},passed:!1,timeMs:t.timeMs,name:e.name};let n=m.evalAssertions(t,e.assertions||[]),i=m.extractVars(t,e.extracts||[]);Object.assign(o.runtimeVars,i);for(let l of e.extracts||[])l.toEnv&&i[l.name]!==void 0&&p.setEnvVar(l.name,i[l.name]);return{request:e,res:t,assertions:n,extracted:i,passed:n.every(l=>l.passed),timeMs:t.timeMs,name:e.name}}async function F(e,t){if(!e||!e.requests.length||o.running)return;o.running=!0,o.results=[],o.runtimeVars={},I();let n=new Set;e.requests.forEach(l=>m.findMissingVars([l.url,JSON.stringify(l.headers||{}),l.body||""].join(" "),E()).forEach(s=>n.add(s))),n.size&&b(`Note: variables not defined yet: ${[...n].slice(0,5).join(", ")}${n.size>5?"\u2026":""} \u2014 they may be extracted during the run`);let i=performance.now();try{if(t==="parallel"){let l=await Promise.all(e.requests.map(async s=>C(s,await R(s))));o.results=l}else for(let l of e.requests){let s=await R(l);o.results.push(C(l,s)),I(),l.delayMs&&await new Promise(a=>setTimeout(a,Math.min(1e4,l.delayMs)))}}finally{o.running=!1,o.lastRun={collection:e.name,mode:t,totalMs:Math.round(performance.now()-i),at:Date.now()},I();let l=o.results.filter(s=>!s.passed).length;b(l?`Run finished \u2014 ${l} of ${o.results.length} failed`:`Run finished \u2014 all ${o.results.length} passed`),p.fireAlertBanner(l?`\u{1F9EA} ${l}/${o.results.length} tests failed in \u201C${e.name}\u201D`:`\u{1F9EA} All ${o.results.length} tests passed in \u201C${e.name}\u201D`,l?"high":"info")}}function B(){return o.results.map(e=>({name:e.name,classname:o.lastRun?.collection||"collection",passed:e.passed,timeMs:e.timeMs,message:e.passed?"":e.res.ok?e.assertions.filter(t=>!t.passed).map(t=>`${m.describeAssertion(t)} (actual: ${t.actual})`).join("; "):e.res.error,details:e.res.ok?`${e.res.status} ${e.res.statusText} ${e.res.url}`:e.res.url}))}async function H(e,t){let n=m.detectImportFormat(e),i;if(n==="curl"){let s=m.parseCurl(e);i={name:"cURL import",requests:[{name:`${s.method} ${s.url}`,...s}]}}else if(n==="postman")i=m.importPostman(e);else if(n==="openapi")i=m.importOpenApi(e);else if(n==="insomnia")i=m.importInsomnia(e);else if(n==="har")i={name:"HAR import",requests:(JSON.parse(e).log?.entries||[]).map(a=>({name:`${a.request?.method} ${a.request?.url}`,method:a.request?.method,url:a.request?.url,headers:Object.fromEntries((a.request?.headers||[]).filter(r=>!/^:|^(content-length|host|cookie)$/i.test(r.name)).map(r=>[r.name,r.value])),body:a.request?.postData?.text||null}))};else if(n==="tdm")i={name:"TDM export",requests:(JSON.parse(e).requests||[]).filter(m.isApi).map(a=>D(a))};else throw n==="openapi-yaml"?new Error("YAML specs are not supported yet \u2014 convert to JSON (e.g. with the Toolbox \u2192 YAML\u2192JSON) and retry"):new Error("Unrecognised format. Paste a cURL command, Postman v2.1 collection, OpenAPI 3 JSON, Insomnia export, HAR, or TDM JSON export.");if(!i.requests.length)throw new Error("No requests found in the import");let l=t&&S()?S():(()=>{let s={id:M(),name:i.name||"Imported",created:Date.now(),requests:[]};return y.push(s),o.colId=s.id,s})();if(i.requests.forEach(s=>l.requests.push(s.assertions?s:Y(s))),i.variables&&Object.keys(i.variables).length)for(let[s,a]of Object.entries(i.variables))s in p.activeEnv()||p.setEnvVar(s,String(a));await q(),b(`Imported ${i.requests.length} request${i.requests.length>1?"s":""} (${n})`)}function U(){let e=document.createElement("div");e.className="modal-backdrop",e.innerHTML=`<div class="modal" style="max-width:640px"><div class="modal-header"><span class="modal-title">\u2B06 Import requests</span><button class="modal-close">&times;</button></div>
+(() => {
+  // src/ws-api.js
+  (function() {
+    "use strict";
+    const T = window.TDM;
+    const L = window.TDMLib;
+    const WS = window.TDMWS;
+    if (!T || !L || !WS) return;
+    const { state, escHtml, escAttr, showToast } = T;
+    const { table, download, fmtMs, storageGet, storageSet, send, confirmBox } = WS;
+    let collections = [];
+    let ui = { tab: "collections", colId: null, reqId: null, runMode: "sequential", inTab: true, results: [], running: false, runtimeVars: {}, lastResult: null, mockFilter: "" };
+    let hostEl = null;
+    const uid = () => "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const ASSERTION_TYPES = [
+      ["status", "Status equals", ["value"]],
+      ["statusRange", "Status in range", ["min", "max"]],
+      ["timeBelow", "Time below (ms)", ["value"]],
+      ["bodyContains", "Body contains", ["value"]],
+      ["headerExists", "Header exists", ["name"]],
+      ["headerEquals", "Header equals", ["name", "value"]],
+      ["jsonPathExists", "JSONPath exists", ["path"]],
+      ["jsonPathEquals", "JSONPath equals", ["path", "value"]],
+      ["jsonPathType", "JSONPath type is", ["path", "value"]],
+      ["jsonPathCount", "JSONPath count", ["path", "value"]],
+      ["isJson", "Body is JSON", []]
+    ];
+    async function load() {
+      const d = await storageGet(["__collections"]);
+      collections = Array.isArray(d.__collections) ? d.__collections : [];
+      if (!ui.colId && collections[0]) ui.colId = collections[0].id;
+    }
+    function save() {
+      return storageSet({ __collections: collections });
+    }
+    const col = () => collections.find((c) => c.id === ui.colId) || null;
+    const req = () => col()?.requests.find((r) => r.id === ui.reqId) || null;
+    function fromCaptured(r) {
+      const headers = {};
+      for (const [k, v] of Object.entries(r.requestHeaders || {})) if (!/^(content-length|host|connection|accept-encoding)$/i.test(k)) headers[k] = String(v);
+      return {
+        id: uid(),
+        name: L.isApi(r) ? (() => {
+          try {
+            return `${r.method} ${new URL(r.url).pathname}`;
+          } catch (_) {
+            return `${r.method} ${r.url}`;
+          }
+        })().slice(0, 80) : r.url,
+        method: r.method || "GET",
+        url: r.url,
+        headers,
+        body: r.requestBody == null ? "" : typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody, null, 2),
+        assertions: [{ type: "statusRange", min: 200, max: 299 }, { type: "timeBelow", value: Math.max(1e3, Math.round((r.responseTime || 500) * 3)) }],
+        extracts: [],
+        delayMs: 0,
+        sourceId: String(r.id)
+      };
+    }
+    function fromImported(x) {
+      return { id: uid(), name: x.name || `${x.method} ${x.url}`, method: x.method || "GET", url: x.url || "", headers: x.headers || {}, body: x.body == null ? "" : String(x.body), assertions: [{ type: "statusRange", min: 200, max: 299 }], extracts: [], delayMs: 0, description: x.description || "", folder: x.folder || "" };
+    }
+    async function addToCollection(requests, colName) {
+      if (!requests?.length) return showToast("Nothing selected to add");
+      await load();
+      let target = col();
+      if (colName || !target) {
+        target = { id: uid(), name: colName || `Collection ${collections.length + 1}`, created: Date.now(), requests: [] };
+        collections.push(target);
+        ui.colId = target.id;
+      }
+      requests.forEach((r) => target.requests.push(r.assertions ? r : fromCaptured(r)));
+      await save();
+      showToast(`Added ${requests.length} request${requests.length > 1 ? "s" : ""} to \u201C${target.name}\u201D`);
+      if (WS.activeModule() === "api" && hostEl) render(hostEl);
+      else if (WS.activeModule() !== "api") WS.switchModule("api");
+    }
+    on("addToCollection", (reqs) => addToCollection(reqs));
+    function allVars() {
+      return { ...T.activeEnv(), ...ui.runtimeVars };
+    }
+    async function execute(r, vars) {
+      const v = vars || allVars();
+      const url = L.substituteVars(r.url, v);
+      let headers = {};
+      for (const [k, val] of Object.entries(r.headers || {})) headers[L.substituteVars(k, v)] = L.substituteVars(String(val), v);
+      const body = r.body ? L.substituteVars(r.body, v) : "";
+      const opts = { method: r.method };
+      if (Object.keys(headers).length) opts.headers = headers;
+      if (body && !["GET", "HEAD"].includes(r.method)) opts.body = body;
+      const t0 = performance.now();
+      if (ui.inTab && state.tabId) {
+        const res = await send({ action: "executeInTab", tabId: state.tabId, fetchArgs: [url, opts] });
+        if (!res?.ok || !res.result) return { ok: false, error: res?.error || "Tab execution failed", timeMs: Math.round(performance.now() - t0), url };
+        const x = res.result;
+        if (!x.ok && x.error) return { ok: false, error: x.error, timeMs: x.elapsed || Math.round(performance.now() - t0), url };
+        return { ok: true, status: x.status, statusText: x.statusText, headers: x.headers || {}, body: x.text, timeMs: x.elapsed, url };
+      }
+      try {
+        const res = await fetch(url, opts);
+        const text = await res.text();
+        const hd = {};
+        res.headers.forEach((val, k) => {
+          hd[k] = val;
+        });
+        return { ok: true, status: res.status, statusText: res.statusText, headers: hd, body: text, timeMs: Math.round(performance.now() - t0), url };
+      } catch (err) {
+        return { ok: false, error: String(err.message || err), timeMs: Math.round(performance.now() - t0), url };
+      }
+    }
+    function evaluate(r, res) {
+      if (!res.ok) return { request: r, res, assertions: (r.assertions || []).map((a) => ({ ...a, passed: false, actual: res.error })), extracted: {}, passed: false, timeMs: res.timeMs, name: r.name };
+      const assertions = L.evalAssertions(res, r.assertions || []);
+      const extracted = L.extractVars(res, r.extracts || []);
+      Object.assign(ui.runtimeVars, extracted);
+      for (const e of r.extracts || []) if (e.toEnv && extracted[e.name] !== void 0) T.setEnvVar(e.name, extracted[e.name]);
+      return { request: r, res, assertions, extracted, passed: assertions.every((a) => a.passed), timeMs: res.timeMs, name: r.name };
+    }
+    async function runCollection(c, mode) {
+      if (!c || !c.requests.length || ui.running) return;
+      ui.running = true;
+      ui.results = [];
+      ui.runtimeVars = {};
+      renderRunner();
+      const missing = /* @__PURE__ */ new Set();
+      c.requests.forEach((r) => L.findMissingVars([r.url, JSON.stringify(r.headers || {}), r.body || ""].join(" "), allVars()).forEach((m) => missing.add(m)));
+      if (missing.size) showToast(`Note: variables not defined yet: ${[...missing].slice(0, 5).join(", ")}${missing.size > 5 ? "\u2026" : ""} \u2014 they may be extracted during the run`);
+      const t0 = performance.now();
+      try {
+        if (mode === "parallel") {
+          const settled = await Promise.all(c.requests.map(async (r) => evaluate(r, await execute(r))));
+          ui.results = settled;
+        } else {
+          for (const r of c.requests) {
+            const res = await execute(r);
+            ui.results.push(evaluate(r, res));
+            renderRunner();
+            if (r.delayMs) await new Promise((x) => setTimeout(x, Math.min(1e4, r.delayMs)));
+          }
+        }
+      } finally {
+        ui.running = false;
+        ui.lastRun = { collection: c.name, mode, totalMs: Math.round(performance.now() - t0), at: Date.now() };
+        renderRunner();
+        const failed = ui.results.filter((x) => !x.passed).length;
+        showToast(failed ? `Run finished \u2014 ${failed} of ${ui.results.length} failed` : `Run finished \u2014 all ${ui.results.length} passed`);
+        T.fireAlertBanner(failed ? `\u{1F9EA} ${failed}/${ui.results.length} tests failed in \u201C${c.name}\u201D` : `\u{1F9EA} All ${ui.results.length} tests passed in \u201C${c.name}\u201D`, failed ? "high" : "info");
+      }
+    }
+    function resultsForExport() {
+      return ui.results.map((x) => ({ name: x.name, classname: ui.lastRun?.collection || "collection", passed: x.passed, timeMs: x.timeMs, message: x.passed ? "" : x.res.ok ? x.assertions.filter((a) => !a.passed).map((a) => `${L.describeAssertion(a)} (actual: ${a.actual})`).join("; ") : x.res.error, details: x.res.ok ? `${x.res.status} ${x.res.statusText} ${x.res.url}` : x.res.url }));
+    }
+    async function importText(text, into) {
+      const fmt = L.detectImportFormat(text);
+      let parsed;
+      if (fmt === "curl") {
+        const c = L.parseCurl(text);
+        parsed = { name: "cURL import", requests: [{ name: `${c.method} ${c.url}`, ...c }] };
+      } else if (fmt === "postman") parsed = L.importPostman(text);
+      else if (fmt === "openapi") parsed = L.importOpenApi(text);
+      else if (fmt === "insomnia") parsed = L.importInsomnia(text);
+      else if (fmt === "har") {
+        const har = JSON.parse(text);
+        parsed = { name: "HAR import", requests: (har.log?.entries || []).map((e) => ({ name: `${e.request?.method} ${e.request?.url}`, method: e.request?.method, url: e.request?.url, headers: Object.fromEntries((e.request?.headers || []).filter((x) => !/^:|^(content-length|host|cookie)$/i.test(x.name)).map((x) => [x.name, x.value])), body: e.request?.postData?.text || null })) };
+      } else if (fmt === "tdm") {
+        const j = JSON.parse(text);
+        parsed = { name: "TDM export", requests: (j.requests || []).filter(L.isApi).map((r) => fromCaptured(r)) };
+      } else if (fmt === "openapi-yaml") throw new Error("YAML specs are not supported yet \u2014 convert to JSON (e.g. with the Toolbox \u2192 YAML\u2192JSON) and retry");
+      else throw new Error("Unrecognised format. Paste a cURL command, Postman v2.1 collection, OpenAPI 3 JSON, Insomnia export, HAR, or TDM JSON export.");
+      if (!parsed.requests.length) throw new Error("No requests found in the import");
+      const target = into && col() ? col() : (() => {
+        const c = { id: uid(), name: parsed.name || "Imported", created: Date.now(), requests: [] };
+        collections.push(c);
+        ui.colId = c.id;
+        return c;
+      })();
+      parsed.requests.forEach((x) => target.requests.push(x.assertions ? x : fromImported(x)));
+      if (parsed.variables && Object.keys(parsed.variables).length) {
+        for (const [k, v] of Object.entries(parsed.variables)) if (!(k in T.activeEnv())) T.setEnvVar(k, String(v));
+      }
+      await save();
+      showToast(`Imported ${parsed.requests.length} request${parsed.requests.length > 1 ? "s" : ""} (${fmt})`);
+    }
+    function openImportDialog() {
+      const wrap = document.createElement("div");
+      wrap.className = "modal-backdrop";
+      wrap.innerHTML = `<div class="modal" style="max-width:640px"><div class="modal-header"><span class="modal-title">\u2B06 Import requests</span><button class="modal-close">&times;</button></div>
       <div class="modal-body"><p class="ws-note" style="margin-bottom:8px">Paste a <b>cURL</b> command, <b>Postman v2.1</b> collection, <b>OpenAPI 3</b> (JSON), <b>Insomnia</b> export, <b>HAR</b> or a TDM JSON export \u2014 the format is detected automatically.</p>
       <textarea class="field-textarea mono" id="impText" rows="10" placeholder="curl -X POST https://api.example.com/login -H 'Content-Type: application/json' -d '{&quot;user&quot;:&quot;a&quot;}'"></textarea>
-      <div class="ws-inline" style="margin-top:8px"><button class="btn" id="impFileBtn">\u{1F4C2} Choose file\u2026</button><input type="file" id="impFile" accept=".json,.har,.txt,.sh,.yaml,.yml" hidden/><label style="font-size:11px"><input type="checkbox" id="impInto" ${S()?"checked":""}/> Add to current collection</label><span class="ws-note" id="impFmt"></span></div></div>
-      <div class="modal-footer"><button class="btn" id="impCancel">Cancel</button><button class="btn accent" id="impGo">Import</button></div></div>`,document.body.appendChild(e);let t=()=>e.remove();e.querySelector(".modal-close").onclick=t,e.querySelector("#impCancel").onclick=t,e.addEventListener("click",i=>{i.target===e&&t()});let n=e.querySelector("#impText");n.addEventListener("input",()=>{e.querySelector("#impFmt").textContent=n.value.trim()?"Detected: "+m.detectImportFormat(n.value):""}),e.querySelector("#impFileBtn").onclick=()=>e.querySelector("#impFile").click(),e.querySelector("#impFile").onchange=i=>{let l=i.target.files?.[0];if(!l)return;let s=new FileReader;s.onload=()=>{n.value=s.result,n.dispatchEvent(new Event("input"))},s.readAsText(l)},e.querySelector("#impGo").onclick=async()=>{try{await H(n.value,e.querySelector("#impInto").checked),t(),h(v)}catch(i){b(i.message||String(i))}},setTimeout(()=>n.focus(),0)}function X(e,t){if(!e)return;let n=e.requests.map(i=>({type:"fetch",method:i.method,url:i.url,requestHeaders:i.headers,requestBody:i.body||null}));t==="postman"?p.exportPostman(n):t==="insomnia"?k(`insomnia-${e.name}.json`,JSON.stringify(m.toInsomnia(n,e.name),null,2),"application/json"):t==="json"?k(`tdm-collection-${e.name}.json`,JSON.stringify({exportedAt:new Date().toISOString(),collection:e},null,2),"application/json"):t==="curl"?k(`${e.name}.sh`,e.requests.map(i=>p.buildCurl({method:i.method,url:i.url,requestHeaders:i.headers,requestBody:i.body||null})).join(`
-
-`),"text/plain"):t==="k6"&&k(`k6-${e.name}.js`,K(e),"text/javascript")}function K(e){return`import http from 'k6/http';
+      <div class="ws-inline" style="margin-top:8px"><button class="btn" id="impFileBtn">\u{1F4C2} Choose file\u2026</button><input type="file" id="impFile" accept=".json,.har,.txt,.sh,.yaml,.yml" hidden/><label style="font-size:11px"><input type="checkbox" id="impInto" ${col() ? "checked" : ""}/> Add to current collection</label><span class="ws-note" id="impFmt"></span></div></div>
+      <div class="modal-footer"><button class="btn" id="impCancel">Cancel</button><button class="btn accent" id="impGo">Import</button></div></div>`;
+      document.body.appendChild(wrap);
+      const close = () => wrap.remove();
+      wrap.querySelector(".modal-close").onclick = close;
+      wrap.querySelector("#impCancel").onclick = close;
+      wrap.addEventListener("click", (e) => {
+        if (e.target === wrap) close();
+      });
+      const ta = wrap.querySelector("#impText");
+      ta.addEventListener("input", () => {
+        wrap.querySelector("#impFmt").textContent = ta.value.trim() ? "Detected: " + L.detectImportFormat(ta.value) : "";
+      });
+      wrap.querySelector("#impFileBtn").onclick = () => wrap.querySelector("#impFile").click();
+      wrap.querySelector("#impFile").onchange = (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => {
+          ta.value = rd.result;
+          ta.dispatchEvent(new Event("input"));
+        };
+        rd.readAsText(f);
+      };
+      wrap.querySelector("#impGo").onclick = async () => {
+        try {
+          await importText(ta.value, wrap.querySelector("#impInto").checked);
+          close();
+          render(hostEl);
+        } catch (err) {
+          showToast(err.message || String(err));
+        }
+      };
+      setTimeout(() => ta.focus(), 0);
+    }
+    function exportCollection(c, fmt) {
+      if (!c) return;
+      const reqs = c.requests.map((r) => ({ type: "fetch", method: r.method, url: r.url, requestHeaders: r.headers, requestBody: r.body || null }));
+      if (fmt === "postman") T.exportPostman(reqs);
+      else if (fmt === "insomnia") download(`insomnia-${c.name}.json`, JSON.stringify(L.toInsomnia(reqs, c.name), null, 2), "application/json");
+      else if (fmt === "json") download(`tdm-collection-${c.name}.json`, JSON.stringify({ exportedAt: (/* @__PURE__ */ new Date()).toISOString(), collection: c }, null, 2), "application/json");
+      else if (fmt === "curl") download(`${c.name}.sh`, c.requests.map((r) => T.buildCurl({ method: r.method, url: r.url, requestHeaders: r.headers, requestBody: r.body || null })).join("\n\n"), "text/plain");
+      else if (fmt === "k6") download(`k6-${c.name}.js`, buildK6(c), "text/javascript");
+    }
+    function buildK6(c) {
+      return `import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 export const options = { vus: 10, duration: '30s', thresholds: { http_req_failed: ['rate<0.01'], http_req_duration: ['p(95)<800'] } };
 
 export default function () {
-${e.requests.map(t=>`  {
-    const res = http.request(${JSON.stringify(t.method)}, ${JSON.stringify(t.url)}, ${t.body&&!["GET","HEAD"].includes(t.method)?JSON.stringify(t.body):"null"}, { headers: ${JSON.stringify(t.headers||{})} });
-    check(res, { ${(t.assertions||[]).map(n=>n.type==="status"?`'status is ${n.value}': (x) => x.status === ${Number(n.value)}`:n.type==="statusRange"?`'status ${n.min}-${n.max}': (x) => x.status >= ${Number(n.min??200)} && x.status <= ${Number(n.max??299)}`:n.type==="timeBelow"?`'time < ${n.value}ms': (x) => x.timings.duration < ${Number(n.value)}`:n.type==="bodyContains"?`'body contains': (x) => String(x.body).includes(${JSON.stringify(String(n.value))})`:null).filter(Boolean).join(", ")||"'status 2xx': (x) => x.status >= 200 && x.status < 300"} });
-  }`).join(`
-`)}
+${c.requests.map((r) => `  {
+    const res = http.request(${JSON.stringify(r.method)}, ${JSON.stringify(r.url)}, ${r.body && !["GET", "HEAD"].includes(r.method) ? JSON.stringify(r.body) : "null"}, { headers: ${JSON.stringify(r.headers || {})} });
+    check(res, { ${(r.assertions || []).map((a) => a.type === "status" ? `'status is ${a.value}': (x) => x.status === ${Number(a.value)}` : a.type === "statusRange" ? `'status ${a.min}-${a.max}': (x) => x.status >= ${Number(a.min ?? 200)} && x.status <= ${Number(a.max ?? 299)}` : a.type === "timeBelow" ? `'time < ${a.value}ms': (x) => x.timings.duration < ${Number(a.value)}` : a.type === "bodyContains" ? `'body contains': (x) => String(x.body).includes(${JSON.stringify(String(a.value))})` : null).filter(Boolean).join(", ") || `'status 2xx': (x) => x.status >= 200 && x.status < 300`} });
+  }`).join("\n")}
   sleep(1);
 }
-`}function Q(e){return`import { test, expect } from '@playwright/test';
+`;
+    }
+    function buildPlaywrightTest(c) {
+      return `import { test, expect } from '@playwright/test';
 
-test.describe(${JSON.stringify(e.name)}, () => {
-${e.requests.map(t=>`  test(${JSON.stringify(t.name)}, async ({ request }) => {
-    const res = await request.fetch(${JSON.stringify(t.url)}, { method: ${JSON.stringify(t.method)}, headers: ${JSON.stringify(t.headers||{})}${t.body&&!["GET","HEAD"].includes(t.method)?`, data: ${JSON.stringify(t.body)}`:""} });
-${(t.assertions||[]).map(n=>n.type==="status"?`    expect(res.status()).toBe(${Number(n.value)});`:n.type==="statusRange"?`    expect(res.status()).toBeGreaterThanOrEqual(${Number(n.min??200)});
-    expect(res.status()).toBeLessThanOrEqual(${Number(n.max??299)});`:n.type==="bodyContains"?`    expect(await res.text()).toContain(${JSON.stringify(String(n.value))});`:n.type==="headerExists"?`    expect(res.headers()[${JSON.stringify(String(n.name).toLowerCase())}]).toBeDefined();`:n.type==="isJson"?"    expect(await res.json()).toBeTruthy();":`    // ${m.describeAssertion(n)}`).join(`
-`)}
-  });`).join(`
-
-`)}
+test.describe(${JSON.stringify(c.name)}, () => {
+${c.requests.map((r) => `  test(${JSON.stringify(r.name)}, async ({ request }) => {
+    const res = await request.fetch(${JSON.stringify(r.url)}, { method: ${JSON.stringify(r.method)}, headers: ${JSON.stringify(r.headers || {})}${r.body && !["GET", "HEAD"].includes(r.method) ? `, data: ${JSON.stringify(r.body)}` : ""} });
+${(r.assertions || []).map((a) => a.type === "status" ? `    expect(res.status()).toBe(${Number(a.value)});` : a.type === "statusRange" ? `    expect(res.status()).toBeGreaterThanOrEqual(${Number(a.min ?? 200)});
+    expect(res.status()).toBeLessThanOrEqual(${Number(a.max ?? 299)});` : a.type === "bodyContains" ? `    expect(await res.text()).toContain(${JSON.stringify(String(a.value))});` : a.type === "headerExists" ? `    expect(res.headers()[${JSON.stringify(String(a.name).toLowerCase())}]).toBeDefined();` : a.type === "isJson" ? `    expect(await res.json()).toBeTruthy();` : `    // ${L.describeAssertion(a)}`).join("\n")}
+  });`).join("\n\n")}
 });
-`}function h(e){v=e,e.innerHTML=`<div class="ws">
+`;
+    }
+    function render(el) {
+      hostEl = el;
+      el.innerHTML = `<div class="ws">
       <div class="ws-head"><div><h1>API Workspace</h1><p>Collections, runner with assertions &amp; chaining, mock engine analytics and contract testing.</p></div>
         <div class="ws-actions"><button class="btn" id="apiImportBtn">\u2B06 Import</button><button class="btn accent" id="apiNewColBtn">+ New collection</button></div></div>
-      <div class="ws-tabs">${[["collections","\u{1F4DA} Collections & Runner"],["mocks","\u26A1 Mocks"],["contract","\u{1F4DC} Contract testing"]].map(([n,i])=>`<button class="ws-tab ${o.tab===n?"active":""}" data-tab="${n}">${i}</button>`).join("")}</div>
-      <div id="apiBody"></div></div>`,e.querySelector("#apiImportBtn").onclick=U,e.querySelector("#apiNewColBtn").onclick=async()=>{let n=prompt("Collection name:",`Collection ${y.length+1}`);if(!n)return;let i={id:M(),name:n,created:Date.now(),requests:[]};y.push(i),o.colId=i.id,o.reqId=null,await q(),h(e)},e.querySelectorAll(".ws-tab").forEach(n=>n.onclick=()=>{o.tab=n.dataset.tab,h(e)});let t=e.querySelector("#apiBody");o.tab==="collections"?Z(t):o.tab==="mocks"?ee(t):te(t)}function Z(e){let t=S();e.innerHTML=`<div class="ws-split">
+      <div class="ws-tabs">${[["collections", "\u{1F4DA} Collections & Runner"], ["mocks", "\u26A1 Mocks"], ["contract", "\u{1F4DC} Contract testing"]].map(([id, lbl]) => `<button class="ws-tab ${ui.tab === id ? "active" : ""}" data-tab="${id}">${lbl}</button>`).join("")}</div>
+      <div id="apiBody"></div></div>`;
+      el.querySelector("#apiImportBtn").onclick = openImportDialog;
+      el.querySelector("#apiNewColBtn").onclick = async () => {
+        const name = prompt("Collection name:", `Collection ${collections.length + 1}`);
+        if (!name) return;
+        const c = { id: uid(), name, created: Date.now(), requests: [] };
+        collections.push(c);
+        ui.colId = c.id;
+        ui.reqId = null;
+        await save();
+        render(el);
+      };
+      el.querySelectorAll(".ws-tab").forEach((b) => b.onclick = () => {
+        ui.tab = b.dataset.tab;
+        render(el);
+      });
+      const body = el.querySelector("#apiBody");
+      if (ui.tab === "collections") renderCollections(body);
+      else if (ui.tab === "mocks") renderMocks(body);
+      else renderContract(body);
+    }
+    function renderCollections(body) {
+      const c = col();
+      body.innerHTML = `<div class="ws-split">
       <div>
-        <div class="ws-list" style="margin-bottom:10px"><div class="ws-list-head"><span class="grow">Collections</span></div>${y.length?y.map(l=>`<div class="ws-list-item ${l.id===o.colId?"active":""}" data-col="${l.id}"><span>\u{1F4DA}</span><span class="grow">${u(l.name)}</span><span class="nav-badge">${l.requests.length}</span></div>`).join(""):'<div class="ws-empty">No collections yet.<br/>Select requests in Network \u2192 \u201CAdd to collection\u201D, or Import.</div>'}</div>
-        ${t?`<div class="ws-list"><div class="ws-list-head"><span class="grow">${u(t.name)}</span><button class="btn" data-act="addSel" title="Add requests selected in Network Explorer">+ selected</button><button class="btn" data-act="runner" title="Open runner">\u25B6</button></div>${t.requests.length?t.requests.map((l,s)=>{let a=o.results.find(r=>r.request.id===l.id);return`<div class="ws-list-item ${l.id===o.reqId?"active":""}" data-req="${l.id}" draggable="true" data-idx="${s}"><span class="method-badge ${g(l.method)}" style="min-width:36px">${u(l.method)}</span><span class="grow" title="${g(l.url)}">${u(l.name)}</span>${a?`<span class="${a.passed?"pass":"fail"}">${a.passed?"\u2713":"\u2717"}</span>`:""}</div>`}).join(""):'<div class="ws-empty">Empty collection</div>'}</div>`:""}
+        <div class="ws-list" style="margin-bottom:10px"><div class="ws-list-head"><span class="grow">Collections</span></div>${collections.length ? collections.map((x) => `<div class="ws-list-item ${x.id === ui.colId ? "active" : ""}" data-col="${x.id}"><span>\u{1F4DA}</span><span class="grow">${escHtml(x.name)}</span><span class="nav-badge">${x.requests.length}</span></div>`).join("") : '<div class="ws-empty">No collections yet.<br/>Select requests in Network \u2192 \u201CAdd to collection\u201D, or Import.</div>'}</div>
+        ${c ? `<div class="ws-list"><div class="ws-list-head"><span class="grow">${escHtml(c.name)}</span><button class="btn" data-act="addSel" title="Add requests selected in Network Explorer">+ selected</button><button class="btn" data-act="runner" title="Open runner">\u25B6</button></div>${c.requests.length ? c.requests.map((r, i) => {
+        const last = ui.results.find((x) => x.request.id === r.id);
+        return `<div class="ws-list-item ${r.id === ui.reqId ? "active" : ""}" data-req="${r.id}" draggable="true" data-idx="${i}"><span class="method-badge ${escAttr(r.method)}" style="min-width:36px">${escHtml(r.method)}</span><span class="grow" title="${escAttr(r.url)}">${escHtml(r.name)}</span>${last ? `<span class="${last.passed ? "pass" : "fail"}">${last.passed ? "\u2713" : "\u2717"}</span>` : ""}</div>`;
+      }).join("") : '<div class="ws-empty">Empty collection</div>'}</div>` : ""}
       </div>
-      <div id="apiRight"></div></div>`,e.querySelectorAll("[data-col]").forEach(l=>l.onclick=()=>{o.colId=l.dataset.col,o.reqId=null,o.results=[],h(v)}),e.querySelectorAll("[data-req]").forEach(l=>l.onclick=()=>{o.reqId=l.dataset.req,o.lastResult=null,h(v)}),e.querySelector('[data-act="addSel"]')?.addEventListener("click",()=>j(p.selectedRequests())),e.querySelector('[data-act="runner"]')?.addEventListener("click",()=>{o.reqId=null,h(v)});let n=null;e.querySelectorAll("[data-req]").forEach(l=>{l.addEventListener("dragstart",()=>{n=Number(l.dataset.idx)}),l.addEventListener("dragover",s=>s.preventDefault()),l.addEventListener("drop",async s=>{s.preventDefault();let a=Number(l.dataset.idx);if(n==null||n===a)return;let r=S().requests,[c]=r.splice(n,1);r.splice(a,0,c),await q(),h(v)})});let i=e.querySelector("#apiRight");P()?A(i):I(i)}function A(e){let t=P(),n=S(),i=(t.assertions||[]).map((a,r)=>{let c=T.find(d=>d[0]===a.type)||T[0];return`<div class="ws-inline" data-ai="${r}" style="margin-bottom:4px"><select class="filter a-type">${T.map(d=>`<option value="${d[0]}" ${d[0]===a.type?"selected":""}>${d[1]}</option>`).join("")}</select>${c[2].map(d=>`<input class="field-input a-${d}" placeholder="${d}" value="${g(String(a[d]??""))}" style="width:${d==="path"?180:110}px"/>`).join("")}<button class="btn danger a-del">\xD7</button></div>`}).join(""),l=(t.extracts||[]).map((a,r)=>`<div class="ws-inline" data-ei="${r}" style="margin-bottom:4px"><input class="field-input e-name" placeholder="variable" value="${g(a.name||"")}" style="width:120px"/><select class="filter e-source">${["json","header","regex","status"].map(c=>`<option ${a.source===c?"selected":""}>${c}</option>`).join("")}</select><input class="field-input e-path" placeholder="$.data.token / header-name / (regex)" value="${g(a.path||"")}" style="width:220px"/><label style="font-size:10.5px"><input type="checkbox" class="e-env" ${a.toEnv?"checked":""}/> save to env</label><button class="btn danger e-del">\xD7</button></div>`).join("");e.innerHTML=`<div class="ws-card ws-form">
-      <div class="ws-inline" style="margin-bottom:8px"><input class="field-input" id="edName" value="${g(t.name)}" style="flex:1;font-weight:600"/><button class="btn accent" id="edSend">\u25B6 Send</button><button class="btn" id="edSave">\u{1F4BE} Save</button><button class="btn" id="edDup">\u29C9</button><button class="btn" id="edCurl" title="Copy as cURL">cURL</button><button class="btn danger" id="edDel">\u{1F5D1}</button></div>
-      <div class="ws-inline" style="margin-bottom:8px"><select class="filter" id="edMethod">${["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"].map(a=>`<option ${a===t.method?"selected":""}>${a}</option>`).join("")}</select><input class="field-input mono" id="edUrl" value="${g(t.url)}" style="flex:1" placeholder="https://{{baseUrl}}/path"/></div>
-      <div class="two-col"><div class="field-row"><label>Headers (JSON)</label><textarea class="field-textarea mono" id="edHeaders" rows="5">${u(JSON.stringify(t.headers||{},null,2))}</textarea></div><div class="field-row"><label>Body</label><textarea class="field-textarea mono" id="edBody" rows="5">${u(t.body||"")}</textarea></div></div>
-      <div class="field-row"><label>Assertions <span class="ws-note">(all must pass)</span></label><div id="edAsserts">${i}</div><button class="btn" id="edAddAssert">+ assertion</button></div>
-      <div class="field-row"><label>Extract variables from response <span class="ws-note">(use as {{name}} in later requests)</span></label><div id="edExtracts">${l}</div><button class="btn" id="edAddExtract">+ extract</button></div>
-      <div class="ws-inline"><label style="font-size:11px">Delay after (ms) <input type="number" class="field-input" id="edDelay" value="${t.delayMs||0}" style="width:90px"/></label><label style="font-size:11px"><input type="checkbox" id="edInTab" ${o.inTab?"checked":""}/> run inside inspected tab (keeps cookies/session)</label><span class="ws-note">Vars: ${Object.keys(E()).slice(0,8).map(a=>`<code>{{${u(a)}}}</code>`).join(" ")||"none defined"}</span></div>
-      <div id="edResult" style="margin-top:10px">${o.lastResult?V(o.lastResult):""}</div></div>`;let s=()=>{t.name=e.querySelector("#edName").value.trim()||t.name,t.method=e.querySelector("#edMethod").value,t.url=e.querySelector("#edUrl").value.trim();try{t.headers=JSON.parse(e.querySelector("#edHeaders").value||"{}")}catch{return b("Headers must be valid JSON"),!1}return t.body=e.querySelector("#edBody").value,t.delayMs=parseInt(e.querySelector("#edDelay").value,10)||0,t.assertions=[...e.querySelectorAll("#edAsserts [data-ai]")].map(a=>{let r={type:a.querySelector(".a-type").value};return a.querySelectorAll("input").forEach(c=>{let d=c.className.replace("field-input a-","");r[d]=c.value}),r}),t.extracts=[...e.querySelectorAll("#edExtracts [data-ei]")].map(a=>({name:a.querySelector(".e-name").value.trim(),source:a.querySelector(".e-source").value,path:a.querySelector(".e-path").value.trim(),toEnv:a.querySelector(".e-env").checked})).filter(a=>a.name),o.inTab=e.querySelector("#edInTab").checked,!0};e.querySelector("#edSave").onclick=async()=>{s()&&(await q(),b("Saved"),h(v))},e.querySelector("#edSend").onclick=async()=>{if(!s())return;await q();let a=e.querySelector("#edSend");a.disabled=!0,a.textContent="Sending\u2026";let r=await R(t);o.lastResult=C(t,r),a.disabled=!1,a.textContent="\u25B6 Send",e.querySelector("#edResult").innerHTML=V(o.lastResult)},e.querySelector("#edDup").onclick=async()=>{n.requests.splice(n.requests.indexOf(t)+1,0,{...JSON.parse(JSON.stringify(t)),id:M(),name:t.name+" (copy)"}),await q(),h(v)},e.querySelector("#edDel").onclick=async()=>{await J(`Delete \u201C${t.name}\u201D?`)&&(n.requests=n.requests.filter(a=>a!==t),o.reqId=null,await q(),h(v))},e.querySelector("#edCurl").onclick=()=>{s();let a=E(),r=p.buildCurl({method:t.method,url:m.substituteVars(t.url,a),requestHeaders:Object.fromEntries(Object.entries(t.headers||{}).map(([c,d])=>[c,m.substituteVars(String(d),a)])),requestBody:t.body?m.substituteVars(t.body,a):null});navigator.clipboard.writeText(r).then(()=>b("cURL copied")).catch(()=>b("Copy failed"))},e.querySelector("#edAddAssert").onclick=()=>{s(),t.assertions.push({type:"status",value:200}),A(e)},e.querySelector("#edAddExtract").onclick=()=>{s(),t.extracts.push({name:"",source:"json",path:"$."}),A(e)},e.querySelectorAll(".a-del").forEach(a=>a.onclick=()=>{s(),t.assertions.splice(Number(a.closest("[data-ai]").dataset.ai),1),A(e)}),e.querySelectorAll(".e-del").forEach(a=>a.onclick=()=>{s(),t.extracts.splice(Number(a.closest("[data-ei]").dataset.ei),1),A(e)}),e.querySelectorAll(".a-type").forEach(a=>a.onchange=()=>{s(),A(e)})}function V(e){let t=e.res;if(!t.ok)return`<div class="error-banner">Request failed: ${u(t.error||"unknown")} (${t.timeMs} ms)</div>`;let n=t.body;try{n=JSON.stringify(JSON.parse(t.body),null,2)}catch{}return`<div class="ws-inline" style="margin-bottom:6px"><span class="status-badge ${t.status<300?"s2":t.status<400?"s3":t.status<500?"s4":"s5"}">${t.status} ${u(t.statusText||"")}</span><span class="ws-note">${t.timeMs} ms \xB7 ${m.fmtBytes((t.body||"").length)} \xB7 ${u(t.headers?.["content-type"]||"")}</span><span class="${e.passed?"pass":"fail"}">${e.passed?"PASS":"FAIL"}</span></div>
-      ${e.assertions.length?`<ul class="plain-list">${e.assertions.map(l=>`<li class="${l.passed?"pass":"fail"}">${l.passed?"\u2713":"\u2717"} ${u(m.describeAssertion(l))}${l.passed?"":` \u2014 actual: <code>${u(String(l.actual))}</code>`}</li>`).join("")}</ul>`:""}
-      ${Object.keys(e.extracted).length?`<div class="ws-note">Extracted: ${Object.entries(e.extracted).map(([l,s])=>`<code>${u(l)}=${u(p.maybeMask(String(s)).slice(0,40))}</code>`).join(" ")}</div>`:""}
-      <details class="section" open style="margin-top:6px"><summary>Response body</summary><div class="section-body"><div class="code-wrap"><button class="copy-float" data-copy="${g(n)}">Copy</button><div class="ws-pre">${u(p.maybeMask(n).slice(0,6e4))}</div></div></div></details>
-      <details class="section" style="margin-top:4px"><summary>Response headers</summary><div class="section-body">${p.kvBlock(t.headers||{})}</div></details>`}function I(e){if(e=e||v?.querySelector("#apiRight"),!e)return;let t=S();if(!t){e.innerHTML='<div class="ws-card"><div class="ws-empty">Create or select a collection to start.</div></div>';return}let n=o.results.length,i=o.results.filter(s=>s.passed).length;e.innerHTML=`<div class="ws-card">
-      <div class="ws-inline" style="margin-bottom:10px"><strong style="flex:1">${u(t.name)} \xB7 ${t.requests.length} request${t.requests.length===1?"":"s"}</strong>
-        <select class="filter" id="runMode"><option value="sequential" ${o.runMode==="sequential"?"selected":""}>Sequential (chaining)</option><option value="parallel" ${o.runMode==="parallel"?"selected":""}>Parallel</option></select>
-        <label style="font-size:11px"><input type="checkbox" id="runInTab" ${o.inTab?"checked":""}/> in tab</label>
-        <button class="btn accent" id="runBtn" ${o.running||!t.requests.length?"disabled":""}>${o.running?"\u23F3 Running\u2026":"\u25B6 Run collection"}</button>
+      <div id="apiRight"></div></div>`;
+      body.querySelectorAll("[data-col]").forEach((x) => x.onclick = () => {
+        ui.colId = x.dataset.col;
+        ui.reqId = null;
+        ui.results = [];
+        render(hostEl);
+      });
+      body.querySelectorAll("[data-req]").forEach((x) => x.onclick = () => {
+        ui.reqId = x.dataset.req;
+        ui.lastResult = null;
+        render(hostEl);
+      });
+      body.querySelector('[data-act="addSel"]')?.addEventListener("click", () => addToCollection(T.selectedRequests()));
+      body.querySelector('[data-act="runner"]')?.addEventListener("click", () => {
+        ui.reqId = null;
+        render(hostEl);
+      });
+      let dragIdx = null;
+      body.querySelectorAll("[data-req]").forEach((x) => {
+        x.addEventListener("dragstart", () => {
+          dragIdx = Number(x.dataset.idx);
+        });
+        x.addEventListener("dragover", (e) => e.preventDefault());
+        x.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          const to = Number(x.dataset.idx);
+          if (dragIdx == null || dragIdx === to) return;
+          const arr = col().requests;
+          const [m] = arr.splice(dragIdx, 1);
+          arr.splice(to, 0, m);
+          await save();
+          render(hostEl);
+        });
+      });
+      const right = body.querySelector("#apiRight");
+      if (req()) renderEditor(right);
+      else renderRunner(right);
+    }
+    function renderEditor(right) {
+      const r = req();
+      const c = col();
+      const aRows = (r.assertions || []).map((a, i) => {
+        const def = ASSERTION_TYPES.find((t) => t[0] === a.type) || ASSERTION_TYPES[0];
+        return `<div class="ws-inline" data-ai="${i}" style="margin-bottom:4px"><select class="filter a-type">${ASSERTION_TYPES.map((t) => `<option value="${t[0]}" ${t[0] === a.type ? "selected" : ""}>${t[1]}</option>`).join("")}</select>${def[2].map((f) => `<input class="field-input a-${f}" placeholder="${f}" value="${escAttr(String(a[f] ?? ""))}" style="width:${f === "path" ? 180 : 110}px"/>`).join("")}<button class="btn danger a-del">\xD7</button></div>`;
+      }).join("");
+      const eRows = (r.extracts || []).map((e, i) => `<div class="ws-inline" data-ei="${i}" style="margin-bottom:4px"><input class="field-input e-name" placeholder="variable" value="${escAttr(e.name || "")}" style="width:120px"/><select class="filter e-source">${["json", "header", "regex", "status"].map((s) => `<option ${e.source === s ? "selected" : ""}>${s}</option>`).join("")}</select><input class="field-input e-path" placeholder="$.data.token / header-name / (regex)" value="${escAttr(e.path || "")}" style="width:220px"/><label style="font-size:10.5px"><input type="checkbox" class="e-env" ${e.toEnv ? "checked" : ""}/> save to env</label><button class="btn danger e-del">\xD7</button></div>`).join("");
+      right.innerHTML = `<div class="ws-card ws-form">
+      <div class="ws-inline" style="margin-bottom:8px"><input class="field-input" id="edName" value="${escAttr(r.name)}" style="flex:1;font-weight:600"/><button class="btn accent" id="edSend">\u25B6 Send</button><button class="btn" id="edSave">\u{1F4BE} Save</button><button class="btn" id="edDup">\u29C9</button><button class="btn" id="edCurl" title="Copy as cURL">cURL</button><button class="btn danger" id="edDel">\u{1F5D1}</button></div>
+      <div class="ws-inline" style="margin-bottom:8px"><select class="filter" id="edMethod">${["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map((m) => `<option ${m === r.method ? "selected" : ""}>${m}</option>`).join("")}</select><input class="field-input mono" id="edUrl" value="${escAttr(r.url)}" style="flex:1" placeholder="https://{{baseUrl}}/path"/></div>
+      <div class="two-col"><div class="field-row"><label>Headers (JSON)</label><textarea class="field-textarea mono" id="edHeaders" rows="5">${escHtml(JSON.stringify(r.headers || {}, null, 2))}</textarea></div><div class="field-row"><label>Body</label><textarea class="field-textarea mono" id="edBody" rows="5">${escHtml(r.body || "")}</textarea></div></div>
+      <div class="field-row"><label>Assertions <span class="ws-note">(all must pass)</span></label><div id="edAsserts">${aRows}</div><button class="btn" id="edAddAssert">+ assertion</button></div>
+      <div class="field-row"><label>Extract variables from response <span class="ws-note">(use as {{name}} in later requests)</span></label><div id="edExtracts">${eRows}</div><button class="btn" id="edAddExtract">+ extract</button></div>
+      <div class="ws-inline"><label style="font-size:11px">Delay after (ms) <input type="number" class="field-input" id="edDelay" value="${r.delayMs || 0}" style="width:90px"/></label><label style="font-size:11px"><input type="checkbox" id="edInTab" ${ui.inTab ? "checked" : ""}/> run inside inspected tab (keeps cookies/session)</label><span class="ws-note">Vars: ${Object.keys(allVars()).slice(0, 8).map((k) => `<code>{{${escHtml(k)}}}</code>`).join(" ") || "none defined"}</span></div>
+      <div id="edResult" style="margin-top:10px">${ui.lastResult ? resultHtml(ui.lastResult) : ""}</div></div>`;
+      const readForm = () => {
+        r.name = right.querySelector("#edName").value.trim() || r.name;
+        r.method = right.querySelector("#edMethod").value;
+        r.url = right.querySelector("#edUrl").value.trim();
+        try {
+          r.headers = JSON.parse(right.querySelector("#edHeaders").value || "{}");
+        } catch (_) {
+          showToast("Headers must be valid JSON");
+          return false;
+        }
+        r.body = right.querySelector("#edBody").value;
+        r.delayMs = parseInt(right.querySelector("#edDelay").value, 10) || 0;
+        r.assertions = [...right.querySelectorAll("#edAsserts [data-ai]")].map((row) => {
+          const a = { type: row.querySelector(".a-type").value };
+          row.querySelectorAll("input").forEach((inp) => {
+            const f = inp.className.replace("field-input a-", "");
+            a[f] = inp.value;
+          });
+          return a;
+        });
+        r.extracts = [...right.querySelectorAll("#edExtracts [data-ei]")].map((row) => ({ name: row.querySelector(".e-name").value.trim(), source: row.querySelector(".e-source").value, path: row.querySelector(".e-path").value.trim(), toEnv: row.querySelector(".e-env").checked })).filter((e) => e.name);
+        ui.inTab = right.querySelector("#edInTab").checked;
+        return true;
+      };
+      right.querySelector("#edSave").onclick = async () => {
+        if (readForm()) {
+          await save();
+          showToast("Saved");
+          render(hostEl);
+        }
+      };
+      right.querySelector("#edSend").onclick = async () => {
+        if (!readForm()) return;
+        await save();
+        const btn = right.querySelector("#edSend");
+        btn.disabled = true;
+        btn.textContent = "Sending\u2026";
+        const res = await execute(r);
+        ui.lastResult = evaluate(r, res);
+        btn.disabled = false;
+        btn.textContent = "\u25B6 Send";
+        right.querySelector("#edResult").innerHTML = resultHtml(ui.lastResult);
+      };
+      right.querySelector("#edDup").onclick = async () => {
+        c.requests.splice(c.requests.indexOf(r) + 1, 0, { ...JSON.parse(JSON.stringify(r)), id: uid(), name: r.name + " (copy)" });
+        await save();
+        render(hostEl);
+      };
+      right.querySelector("#edDel").onclick = async () => {
+        if (!await confirmBox(`Delete \u201C${r.name}\u201D?`)) return;
+        c.requests = c.requests.filter((x) => x !== r);
+        ui.reqId = null;
+        await save();
+        render(hostEl);
+      };
+      right.querySelector("#edCurl").onclick = () => {
+        readForm();
+        const v = allVars();
+        const txt = T.buildCurl({ method: r.method, url: L.substituteVars(r.url, v), requestHeaders: Object.fromEntries(Object.entries(r.headers || {}).map(([k, x]) => [k, L.substituteVars(String(x), v)])), requestBody: r.body ? L.substituteVars(r.body, v) : null });
+        navigator.clipboard.writeText(txt).then(() => showToast("cURL copied")).catch(() => showToast("Copy failed"));
+      };
+      right.querySelector("#edAddAssert").onclick = () => {
+        readForm();
+        r.assertions.push({ type: "status", value: 200 });
+        renderEditor(right);
+      };
+      right.querySelector("#edAddExtract").onclick = () => {
+        readForm();
+        r.extracts.push({ name: "", source: "json", path: "$." });
+        renderEditor(right);
+      };
+      right.querySelectorAll(".a-del").forEach((b) => b.onclick = () => {
+        readForm();
+        r.assertions.splice(Number(b.closest("[data-ai]").dataset.ai), 1);
+        renderEditor(right);
+      });
+      right.querySelectorAll(".e-del").forEach((b) => b.onclick = () => {
+        readForm();
+        r.extracts.splice(Number(b.closest("[data-ei]").dataset.ei), 1);
+        renderEditor(right);
+      });
+      right.querySelectorAll(".a-type").forEach((s) => s.onchange = () => {
+        readForm();
+        renderEditor(right);
+      });
+    }
+    function resultHtml(x) {
+      const res = x.res;
+      if (!res.ok) return `<div class="error-banner">Request failed: ${escHtml(res.error || "unknown")} (${res.timeMs} ms)</div>`;
+      let pretty = res.body;
+      try {
+        pretty = JSON.stringify(JSON.parse(res.body), null, 2);
+      } catch (_) {
+      }
+      const cls = res.status < 300 ? "s2" : res.status < 400 ? "s3" : res.status < 500 ? "s4" : "s5";
+      return `<div class="ws-inline" style="margin-bottom:6px"><span class="status-badge ${cls}">${res.status} ${escHtml(res.statusText || "")}</span><span class="ws-note">${res.timeMs} ms \xB7 ${L.fmtBytes((res.body || "").length)} \xB7 ${escHtml(res.headers?.["content-type"] || "")}</span><span class="${x.passed ? "pass" : "fail"}">${x.passed ? "PASS" : "FAIL"}</span></div>
+      ${x.assertions.length ? `<ul class="plain-list">${x.assertions.map((a) => `<li class="${a.passed ? "pass" : "fail"}">${a.passed ? "\u2713" : "\u2717"} ${escHtml(L.describeAssertion(a))}${a.passed ? "" : ` \u2014 actual: <code>${escHtml(String(a.actual))}</code>`}</li>`).join("")}</ul>` : ""}
+      ${Object.keys(x.extracted).length ? `<div class="ws-note">Extracted: ${Object.entries(x.extracted).map(([k, v]) => `<code>${escHtml(k)}=${escHtml(T.maybeMask(String(v)).slice(0, 40))}</code>`).join(" ")}</div>` : ""}
+      <details class="section" open style="margin-top:6px"><summary>Response body</summary><div class="section-body"><div class="code-wrap"><button class="copy-float" data-copy="${escAttr(pretty)}">Copy</button><div class="ws-pre">${escHtml(T.maybeMask(pretty).slice(0, 6e4))}</div></div></div></details>
+      <details class="section" style="margin-top:4px"><summary>Response headers</summary><div class="section-body">${T.kvBlock(res.headers || {})}</div></details>`;
+    }
+    function renderRunner(right) {
+      right = right || hostEl?.querySelector("#apiRight");
+      if (!right) return;
+      const c = col();
+      if (!c) {
+        right.innerHTML = '<div class="ws-card"><div class="ws-empty">Create or select a collection to start.</div></div>';
+        return;
+      }
+      const total = ui.results.length;
+      const passed = ui.results.filter((x) => x.passed).length;
+      right.innerHTML = `<div class="ws-card">
+      <div class="ws-inline" style="margin-bottom:10px"><strong style="flex:1">${escHtml(c.name)} \xB7 ${c.requests.length} request${c.requests.length === 1 ? "" : "s"}</strong>
+        <select class="filter" id="runMode"><option value="sequential" ${ui.runMode === "sequential" ? "selected" : ""}>Sequential (chaining)</option><option value="parallel" ${ui.runMode === "parallel" ? "selected" : ""}>Parallel</option></select>
+        <label style="font-size:11px"><input type="checkbox" id="runInTab" ${ui.inTab ? "checked" : ""}/> in tab</label>
+        <button class="btn accent" id="runBtn" ${ui.running || !c.requests.length ? "disabled" : ""}>${ui.running ? "\u23F3 Running\u2026" : "\u25B6 Run collection"}</button>
         <div class="dropdown-wrap"><button class="btn" id="colExportBtn">Export \u25BE</button><div class="dropdown-menu hidden" id="colExportMenu"><button class="dropdown-item" data-fmt="postman">\u{1F4EE} Postman</button><button class="dropdown-item" data-fmt="insomnia">\u{1F6CC} Insomnia</button><button class="dropdown-item" data-fmt="json">\u{1F4C4} TDM JSON</button><button class="dropdown-item" data-fmt="curl">\u{1F4BB} cURL script</button><button class="dropdown-item" data-fmt="k6">\u26A1 k6 load test</button><button class="dropdown-item" data-fmt="playwright">\u{1F3AD} Playwright test</button></div></div>
         <button class="btn" id="colRename">\u270E</button><button class="btn danger" id="colDelete">\u{1F5D1}</button></div>
-      ${o.lastRun?`<div class="ws-kpis"><div class="ws-kpi"><div class="k">Tests</div><div class="v">${n}</div></div><div class="ws-kpi"><div class="k">Passed</div><div class="v stat-good">${i}</div></div><div class="ws-kpi"><div class="k">Failed</div><div class="v ${n-i?"stat-bad2":""}">${n-i}</div></div><div class="ws-kpi"><div class="k">Duration</div><div class="v">${o.lastRun.totalMs} ms</div></div><div class="ws-kpi"><div class="k">Pass rate</div><div class="v">${n?Math.round(i/n*100):0}%</div></div></div>
-        <div class="ws-inline" style="margin-bottom:8px"><span class="ws-note">Export results:</span><button class="btn" data-res="junit">JUnit XML</button><button class="btn" data-res="json">JSON</button><button class="btn" data-res="md">Markdown</button></div>`:'<p class="ws-note" style="margin-bottom:8px">Sequential runs extract variables from each response and pass them to the next request ({{name}}). Parallel runs are independent.</p>'}
-      ${O([{label:"#"},{label:"Request"},{label:"Status",num:!0},{label:"Time",num:!0},{label:"Result"},{label:"Details"}],o.results.map((s,a)=>({id:s.request.id,cells:[a+1,`<span class="method-badge ${g(s.request.method)}">${u(s.request.method)}</span> ${u(s.request.name)}`,s.res.ok?s.res.status:"\u2014",G(s.timeMs),`<span class="${s.passed?"pass":"fail"}">${s.passed?"PASS":"FAIL"}</span>`,s.res.ok?u(s.assertions.filter(r=>!r.passed).map(r=>`${m.describeAssertion(r)} (got ${r.actual})`).join("; ")||"all assertions passed"):`<span class="fail">${u(s.res.error||"")}</span>`]})),{empty:t.requests.length?"Run the collection to see results":"Add requests first"})}
-      ${Object.keys(o.runtimeVars).length?`<div class="ws-note" style="margin-top:8px">Runtime variables: ${Object.entries(o.runtimeVars).map(([s,a])=>`<code>${u(s)}=${u(p.maybeMask(String(a)).slice(0,30))}</code>`).join(" ")}</div>`:""}
-    </div>`,e.querySelector("#runMode").onchange=s=>{o.runMode=s.target.value},e.querySelector("#runInTab").onchange=s=>{o.inTab=s.target.checked},e.querySelector("#runBtn").onclick=()=>F(t,o.runMode);let l=e.querySelector("#colExportMenu");e.querySelector("#colExportBtn").onclick=s=>{s.stopPropagation(),l.classList.toggle("hidden")},document.addEventListener("click",()=>l.classList.add("hidden"),{once:!0}),l.querySelectorAll("[data-fmt]").forEach(s=>s.onclick=()=>{s.dataset.fmt==="playwright"?k(`${t.name}.spec.ts`,Q(t),"text/plain"):X(t,s.dataset.fmt)}),e.querySelector("#colRename").onclick=async()=>{let s=prompt("Rename collection:",t.name);s&&(t.name=s,await q(),h(v))},e.querySelector("#colDelete").onclick=async()=>{await J(`Delete collection \u201C${t.name}\u201D and its ${t.requests.length} requests?`)&&(y=y.filter(s=>s!==t),o.colId=y[0]?.id||null,await q(),h(v))},e.querySelectorAll("[data-res]").forEach(s=>s.onclick=()=>{let a=s.dataset.res,r=Date.now();a==="junit"?k(`tdm-tests-${r}.xml`,m.toJUnit(B(),t.name),"application/xml"):a==="json"?k(`tdm-tests-${r}.json`,JSON.stringify({run:o.lastRun,results:B()},null,2),"application/json"):k(`tdm-tests-${r}.md`,`# Test report \u2014 ${t.name}
+      ${ui.lastRun ? `<div class="ws-kpis"><div class="ws-kpi"><div class="k">Tests</div><div class="v">${total}</div></div><div class="ws-kpi"><div class="k">Passed</div><div class="v stat-good">${passed}</div></div><div class="ws-kpi"><div class="k">Failed</div><div class="v ${total - passed ? "stat-bad2" : ""}">${total - passed}</div></div><div class="ws-kpi"><div class="k">Duration</div><div class="v">${ui.lastRun.totalMs} ms</div></div><div class="ws-kpi"><div class="k">Pass rate</div><div class="v">${total ? Math.round(passed / total * 100) : 0}%</div></div></div>
+        <div class="ws-inline" style="margin-bottom:8px"><span class="ws-note">Export results:</span><button class="btn" data-res="junit">JUnit XML</button><button class="btn" data-res="json">JSON</button><button class="btn" data-res="md">Markdown</button></div>` : '<p class="ws-note" style="margin-bottom:8px">Sequential runs extract variables from each response and pass them to the next request ({{name}}). Parallel runs are independent.</p>'}
+      ${table([{ label: "#" }, { label: "Request" }, { label: "Status", num: true }, { label: "Time", num: true }, { label: "Result" }, { label: "Details" }], ui.results.map((x, i) => ({ id: x.request.id, cells: [i + 1, `<span class="method-badge ${escAttr(x.request.method)}">${escHtml(x.request.method)}</span> ${escHtml(x.request.name)}`, x.res.ok ? x.res.status : "\u2014", fmtMs(x.timeMs), `<span class="${x.passed ? "pass" : "fail"}">${x.passed ? "PASS" : "FAIL"}</span>`, x.res.ok ? escHtml(x.assertions.filter((a) => !a.passed).map((a) => `${L.describeAssertion(a)} (got ${a.actual})`).join("; ") || "all assertions passed") : `<span class="fail">${escHtml(x.res.error || "")}</span>`] })), { empty: c.requests.length ? "Run the collection to see results" : "Add requests first" })}
+      ${Object.keys(ui.runtimeVars).length ? `<div class="ws-note" style="margin-top:8px">Runtime variables: ${Object.entries(ui.runtimeVars).map(([k, v]) => `<code>${escHtml(k)}=${escHtml(T.maybeMask(String(v)).slice(0, 30))}</code>`).join(" ")}</div>` : ""}
+    </div>`;
+      right.querySelector("#runMode").onchange = (e) => {
+        ui.runMode = e.target.value;
+      };
+      right.querySelector("#runInTab").onchange = (e) => {
+        ui.inTab = e.target.checked;
+      };
+      right.querySelector("#runBtn").onclick = () => runCollection(c, ui.runMode);
+      const menu = right.querySelector("#colExportMenu");
+      right.querySelector("#colExportBtn").onclick = (e) => {
+        e.stopPropagation();
+        menu.classList.toggle("hidden");
+      };
+      document.addEventListener("click", () => menu.classList.add("hidden"), { once: true });
+      menu.querySelectorAll("[data-fmt]").forEach((b) => b.onclick = () => {
+        if (b.dataset.fmt === "playwright") download(`${c.name}.spec.ts`, buildPlaywrightTest(c), "text/plain");
+        else exportCollection(c, b.dataset.fmt);
+      });
+      right.querySelector("#colRename").onclick = async () => {
+        const n = prompt("Rename collection:", c.name);
+        if (n) {
+          c.name = n;
+          await save();
+          render(hostEl);
+        }
+      };
+      right.querySelector("#colDelete").onclick = async () => {
+        if (!await confirmBox(`Delete collection \u201C${c.name}\u201D and its ${c.requests.length} requests?`)) return;
+        collections = collections.filter((x) => x !== c);
+        ui.colId = collections[0]?.id || null;
+        await save();
+        render(hostEl);
+      };
+      right.querySelectorAll("[data-res]").forEach((b) => b.onclick = () => {
+        const f = b.dataset.res;
+        const stamp = Date.now();
+        if (f === "junit") download(`tdm-tests-${stamp}.xml`, L.toJUnit(resultsForExport(), c.name), "application/xml");
+        else if (f === "json") download(`tdm-tests-${stamp}.json`, JSON.stringify({ run: ui.lastRun, results: resultsForExport() }, null, 2), "application/json");
+        else download(`tdm-tests-${stamp}.md`, `# Test report \u2014 ${c.name}
 
-${n} tests \xB7 ${i} passed \xB7 ${n-i} failed \xB7 ${o.lastRun.totalMs} ms
+${total} tests \xB7 ${passed} passed \xB7 ${total - passed} failed \xB7 ${ui.lastRun.totalMs} ms
 
 | # | Request | Status | Time | Result | Details |
 |---|---|---|---|---|---|
-${o.results.map((c,d)=>`| ${d+1} | ${c.request.method} ${c.request.name} | ${c.res.ok?c.res.status:"\u2014"} | ${c.timeMs} ms | ${c.passed?"PASS":"FAIL"} | ${(c.res.ok?c.assertions.filter(w=>!w.passed).map(w=>m.describeAssertion(w)).join("; "):c.res.error||"").replace(/\|/g,"\\|")} |`).join(`
-`)}
-`,"text/markdown")}),e.querySelectorAll("tr[data-id]").forEach(s=>s.onclick=()=>{o.reqId=s.dataset.id,o.lastResult=o.results.find(a=>a.request.id===o.reqId)||null,h(v)})}function ee(e){let t={},n={};f.all.forEach(s=>{if(s.mocked&&s.mockId!=null){let a=String(s.mockId);t[a]=(t[a]||0)+1,n[a]=Math.max(n[a]||0,s.timestamp||0)}});let i=(f.mocks||[]).filter(s=>!o.mockFilter||(s.pattern||"").toLowerCase().includes(o.mockFilter.toLowerCase())),l=f.all.filter(s=>s.mocked).length;e.innerHTML=`<div class="ws-kpis"><div class="ws-kpi"><div class="k">Rules</div><div class="v">${f.mocks.length}</div></div><div class="ws-kpi"><div class="k">Active</div><div class="v stat-good">${f.mocks.filter(s=>s.enabled).length}</div></div><div class="ws-kpi"><div class="k">Mocked responses</div><div class="v">${l}</div></div><div class="ws-kpi"><div class="k">Mock share</div><div class="v">${f.all.filter(m.isApi).length?Math.round(l/f.all.filter(m.isApi).length*100):0}%</div></div></div>
-      <div class="ws-toolbar"><button class="btn accent" id="mkOpen">+ New rule</button><button class="btn" id="mkFromSel">\u{1F4E6} Fixtures from selected (${p.selectedRequests().filter(m.isApi).length})</button><button class="btn" id="mkExport">\u2B07 Export rules</button><button class="btn" id="mkImport">\u2B06 Import rules</button><input type="file" id="mkFile" accept=".json" hidden/><button class="btn" id="mkOffline" title="Add a catch-all rule that fails every API request">\u26D4 Simulate offline</button><input class="field-input" id="mkFilter" placeholder="filter pattern\u2026" value="${g(o.mockFilter)}" style="width:160px;margin-left:auto"/></div>
-      ${O([{label:"On"},{label:"Method"},{label:"Pattern",mono:!0},{label:"Mode"},{label:"Response"},{label:"Conditions"},{label:"Hits",num:!0},{label:"Last hit"},{label:""}],i.map(s=>({cells:[`<input type="checkbox" data-toggle="${s.id}" ${s.enabled?"checked":""}/>`,u(s.method||"ALL"),`${u(s.pattern)} <span class="ws-note">(${u(s.matchType||"contains")})</span>`,s.mode==="error"?"\u26D4 network error":s.mode==="timeout"?"\u23F3 timeout":Array.isArray(s.sequence)&&s.sequence.length?`\u21BB sequence \xD7${s.sequence.length}`:"response",`${s.status} ${u(s.statusText||"")}${s.delayMs?` \xB7 ${s.delayMs} ms`:""}`,u([s.headerMatch?"hdr "+s.headerMatch:"",s.bodyContains?"body \u220B "+s.bodyContains:""].filter(Boolean).join(" \xB7 ")||"\u2014"),t[String(s.id)]||0,n[String(s.id)]?new Date(n[String(s.id)]).toLocaleTimeString():"\u2014",`<button class="btn" data-dup="${s.id}" title="Duplicate">\u29C9</button> <button class="btn danger" data-del="${s.id}">\xD7</button>`]})),{empty:"No mock rules. Create one, or select captured requests and click \u201CFixtures from selected\u201D."})}
-      <p class="ws-note" style="margin-top:8px">Fixtures replay the captured response for the exact URL. Sequences return step N on the N-th call (then loop). Conditional rules only match when the request header / body predicate holds. Mode \u201Cnetwork failure\u201D rejects like an offline browser; \u201Ctimeout\u201D waits \u22655 s and then fails.</p>`,e.querySelector("#mkOpen").onclick=()=>p.openMocksModal(),e.querySelector("#mkFromSel").onclick=()=>{let s=p.selectedRequests().filter(m.isApi);if(!s.length)return b("Select captured requests in Network Explorer first");s.forEach(a=>p.mockFromRequest(a)),setTimeout(()=>{f.seq=0,p.refresh().then(()=>h(v))},400)},e.querySelector("#mkExport").onclick=()=>k(`tdm-mocks-${Date.now()}.json`,JSON.stringify({exportedAt:new Date().toISOString(),mocks:f.mocks},null,2),"application/json"),e.querySelector("#mkImport").onclick=()=>e.querySelector("#mkFile").click(),e.querySelector("#mkFile").onchange=s=>{let a=s.target.files?.[0];if(!a)return;let r=new FileReader;r.onload=async()=>{try{let c=JSON.parse(r.result),d=Array.isArray(c)?c:c.mocks||[];for(let w of d){let{id:_,...L}=w;await x({action:"addMock",tabId:f.tabId,mock:L})}b(`Imported ${d.length} rule(s)`),f.seq=0,await p.refresh(),h(v)}catch{b("Invalid rules file")}},r.readAsText(a),s.target.value=""},e.querySelector("#mkOffline").onclick=async()=>{await x({action:"addMock",tabId:f.tabId,mock:{method:"ALL",matchType:"regex",pattern:"^https?://",status:0,statusText:"Offline",delayMs:0,headers:null,body:"",mode:"error",headerMatch:"",bodyContains:"",sequence:null}}),b("Offline simulation rule added \u2014 disable it to go back online"),f.seq=0,await p.refresh(),h(v)},e.querySelector("#mkFilter").oninput=s=>{o.mockFilter=s.target.value;let a=s.target.value;h(v),v.querySelector("#mkFilter")?.focus();let r=v.querySelector("#mkFilter");r&&r.setSelectionRange(a.length,a.length)},e.querySelectorAll("[data-toggle]").forEach(s=>s.onchange=async()=>{await x({action:"toggleMock",id:Number(s.dataset.toggle),tabId:f.tabId}),f.seq=0,await p.refresh(),p.updateMocksChip(),h(v)}),e.querySelectorAll("[data-del]").forEach(s=>s.onclick=async()=>{await x({action:"removeMock",id:Number(s.dataset.del),tabId:f.tabId}),f.seq=0,await p.refresh(),p.updateMocksChip(),h(v)}),e.querySelectorAll("[data-dup]").forEach(s=>s.onclick=async()=>{let a=f.mocks.find(d=>String(d.id)===s.dataset.dup);if(!a)return;let{id:r,...c}=a;await x({action:"addMock",tabId:f.tabId,mock:c}),f.seq=0,await p.refresh(),h(v)})}function te(e){let t=f.openapiSpec,n=[];t&&(n=f.all.filter(m.isApi).map(a=>({r:a,v:m.contractValidate(t,a)})));let i=n.filter(a=>a.v.matched),l=i.filter(a=>a.v.errors.length);e.innerHTML=`<div class="two-col" style="margin-bottom:12px"><div class="ws-card"><h3>OpenAPI specification</h3>${t?`<div class="ws-note">Loaded: <b>${u(t.info?.title||"untitled")}</b> ${u(t.info?.version||"")} \xB7 ${Object.keys(t.paths||{}).length} paths \xB7 servers: ${u((t.servers||[]).map(a=>a.url).join(", ")||"\u2014")}</div><div class="ws-inline" style="margin-top:8px"><button class="btn" id="ctReplace">Replace spec</button><button class="btn" id="ctCollection">+ Collection from spec</button><button class="btn danger" id="ctClear">Remove</button></div>`:'<p class="ws-note">Paste or upload an OpenAPI 3.x / Swagger 2 JSON document. Captured responses are validated against the documented response schema for their path, method and status.</p>'}
-      <div id="ctInput" ${t?"hidden":""} style="margin-top:8px"><textarea class="field-textarea mono" id="ctText" rows="6" placeholder='{"openapi":"3.0.0","paths":{...}}'></textarea><div class="ws-inline" style="margin-top:6px"><button class="btn" id="ctFileBtn">\u{1F4C2} File\u2026</button><input type="file" id="ctFile" accept=".json" hidden/><button class="btn accent" id="ctLoad">Load spec</button></div></div></div>
-      <div class="ws-card"><h3>Coverage</h3>${t?`<div class="ws-kpis"><div class="ws-kpi"><div class="k">Captured API calls</div><div class="v">${n.length}</div></div><div class="ws-kpi"><div class="k">Matched to spec</div><div class="v">${i.length}</div></div><div class="ws-kpi"><div class="k">Undocumented</div><div class="v ${n.length-i.length?"stat-warn":""}">${n.length-i.length}</div></div><div class="ws-kpi"><div class="k">Schema violations</div><div class="v ${l.length?"stat-bad2":"stat-good"}">${l.length}</div></div></div><div class="ws-note">Documented operations exercised: ${(()=>{let a=new Set;for(let[c,d]of Object.entries(t.paths||{}))for(let w of Object.keys(d))["get","post","put","patch","delete"].includes(w)&&a.add(w.toUpperCase()+" "+c);let r=new Set(i.map(c=>c.r.method+" "+c.v.template));return`${[...a].filter(c=>r.has(c)).length} / ${a.size}`})()}</div>`:'<div class="ws-empty">Load a spec to see coverage</div>'}</div></div>
-      ${t?O([{label:"Method"},{label:"URL",mono:!0},{label:"Status",num:!0},{label:"Spec path",mono:!0},{label:"Result"}],n.map(a=>({id:a.r.id,cells:[u(a.r.method),u(p.shortUrl(a.r.url,70)),a.r.statusCode??"\u2026",u(a.v.template||"\u2014"),a.v.matched?a.v.errors.length?`<span class="fail">${a.v.errors.length} violation${a.v.errors.length>1?"s":""}</span> <span class="ws-note">${u(a.v.errors.slice(0,2).map(r=>`${r.path}: ${r.message}`).join("; "))}</span>`:`<span class="pass">\u2713 valid</span>${a.v.note?` <span class="ws-note">${u(a.v.note)}</span>`:""}`:'<span class="stat-warn">undocumented</span>']})),{empty:"No API traffic captured yet"}):""}`;let s=a=>{try{let r=JSON.parse(a);if(!r.paths)throw new Error('No "paths" object');p.setOpenApiSpec(r),b("Spec loaded"),h(v)}catch(r){b("Invalid OpenAPI JSON: "+r.message)}};e.querySelector("#ctLoad")?.addEventListener("click",()=>s(e.querySelector("#ctText").value)),e.querySelector("#ctFileBtn")?.addEventListener("click",()=>e.querySelector("#ctFile").click()),e.querySelector("#ctFile")?.addEventListener("change",a=>{let r=a.target.files?.[0];if(!r)return;let c=new FileReader;c.onload=()=>s(c.result),c.readAsText(r)}),e.querySelector("#ctReplace")?.addEventListener("click",()=>{e.querySelector("#ctInput").hidden=!1}),e.querySelector("#ctClear")?.addEventListener("click",()=>{p.setOpenApiSpec(null),h(v)}),e.querySelector("#ctCollection")?.addEventListener("click",async()=>{try{await H(JSON.stringify(t),!1),o.tab="collections",h(v)}catch(a){b(a.message)}}),e.querySelectorAll("tr[data-id]").forEach(a=>a.onclick=()=>{$.switchModule("network"),p.selectRequest(a.dataset.id),f.tab="security",p.renderDetail()})}$.registerModule("api",{async render(e){await N(),h(e)},onRefresh(e){(o.tab==="mocks"||o.tab==="contract")&&h(e)}}),$.registerCommand({id:"api-import",label:"Import requests (cURL / Postman / OpenAPI / Insomnia)",icon:"\u2B06",group:"API",run:()=>{$.switchModule("api"),setTimeout(U,100)}}),$.registerCommand({id:"api-add",label:"Add selected requests to a collection",icon:"\u2795",group:"API",run:()=>j(p.selectedRequests())}),$.registerCommand({id:"api-run",label:"Run current collection",icon:"\u25B6",group:"API",run:async()=>{await N(),$.switchModule("api"),setTimeout(()=>F(S(),o.runMode),150)}}),$.registerCommand({id:"mock-offline",label:"Simulate offline (fail all API requests)",icon:"\u26D4",group:"API",run:()=>{$.switchModule("api"),o.tab="mocks",setTimeout(()=>v?.querySelector("#mkOffline")?.click(),150)}})})();})();
+${ui.results.map((x, i) => `| ${i + 1} | ${x.request.method} ${x.request.name} | ${x.res.ok ? x.res.status : "\u2014"} | ${x.timeMs} ms | ${x.passed ? "PASS" : "FAIL"} | ${(x.res.ok ? x.assertions.filter((a) => !a.passed).map((a) => L.describeAssertion(a)).join("; ") : x.res.error || "").replace(/\|/g, "\\|")} |`).join("\n")}
+`, "text/markdown");
+      });
+      right.querySelectorAll("tr[data-id]").forEach((tr) => tr.onclick = () => {
+        ui.reqId = tr.dataset.id;
+        ui.lastResult = ui.results.find((x) => x.request.id === ui.reqId) || null;
+        render(hostEl);
+      });
+    }
+    function renderMocks(body) {
+      const hits = {};
+      const lastHit = {};
+      state.all.forEach((r) => {
+        if (r.mocked && r.mockId != null) {
+          const k = String(r.mockId);
+          hits[k] = (hits[k] || 0) + 1;
+          lastHit[k] = Math.max(lastHit[k] || 0, r.timestamp || 0);
+        }
+      });
+      const mocks = (state.mocks || []).filter((m) => !ui.mockFilter || (m.pattern || "").toLowerCase().includes(ui.mockFilter.toLowerCase()));
+      const totalMocked = state.all.filter((r) => r.mocked).length;
+      body.innerHTML = `<div class="ws-kpis"><div class="ws-kpi"><div class="k">Rules</div><div class="v">${state.mocks.length}</div></div><div class="ws-kpi"><div class="k">Active</div><div class="v stat-good">${state.mocks.filter((m) => m.enabled).length}</div></div><div class="ws-kpi"><div class="k">Mocked responses</div><div class="v">${totalMocked}</div></div><div class="ws-kpi"><div class="k">Mock share</div><div class="v">${state.all.filter(L.isApi).length ? Math.round(totalMocked / state.all.filter(L.isApi).length * 100) : 0}%</div></div></div>
+      <div class="ws-toolbar"><button class="btn accent" id="mkOpen">+ New rule</button><button class="btn" id="mkFromSel">\u{1F4E6} Fixtures from selected (${T.selectedRequests().filter(L.isApi).length})</button><button class="btn" id="mkExport">\u2B07 Export rules</button><button class="btn" id="mkImport">\u2B06 Import rules</button><input type="file" id="mkFile" accept=".json" hidden/><button class="btn" id="mkOffline" title="Add a catch-all rule that fails every API request">\u26D4 Simulate offline</button><input class="field-input" id="mkFilter" placeholder="filter pattern\u2026" value="${escAttr(ui.mockFilter)}" style="width:160px;margin-left:auto"/></div>
+      ${table([{ label: "On" }, { label: "Method" }, { label: "Pattern", mono: true }, { label: "Mode" }, { label: "Response" }, { label: "Conditions" }, { label: "Hits", num: true }, { label: "Last hit" }, { label: "" }], mocks.map((m) => ({ cells: [`<input type="checkbox" data-toggle="${m.id}" ${m.enabled ? "checked" : ""}/>`, escHtml(m.method || "ALL"), `${escHtml(m.pattern)} <span class="ws-note">(${escHtml(m.matchType || "contains")})</span>`, m.mode === "error" ? "\u26D4 network error" : m.mode === "timeout" ? "\u23F3 timeout" : Array.isArray(m.sequence) && m.sequence.length ? `\u21BB sequence \xD7${m.sequence.length}` : "response", `${m.status} ${escHtml(m.statusText || "")}${m.delayMs ? ` \xB7 ${m.delayMs} ms` : ""}`, escHtml([m.headerMatch ? "hdr " + m.headerMatch : "", m.bodyContains ? "body \u220B " + m.bodyContains : ""].filter(Boolean).join(" \xB7 ") || "\u2014"), hits[String(m.id)] || 0, lastHit[String(m.id)] ? new Date(lastHit[String(m.id)]).toLocaleTimeString() : "\u2014", `<button class="btn" data-dup="${m.id}" title="Duplicate">\u29C9</button> <button class="btn danger" data-del="${m.id}">\xD7</button>`] })), { empty: "No mock rules. Create one, or select captured requests and click \u201CFixtures from selected\u201D." })}
+      <p class="ws-note" style="margin-top:8px">Fixtures replay the captured response for the exact URL. Sequences return step N on the N-th call (then loop). Conditional rules only match when the request header / body predicate holds. Mode \u201Cnetwork failure\u201D rejects like an offline browser; \u201Ctimeout\u201D waits \u22655 s and then fails.</p>`;
+      body.querySelector("#mkOpen").onclick = () => T.openMocksModal();
+      body.querySelector("#mkFromSel").onclick = () => {
+        const sel = T.selectedRequests().filter(L.isApi);
+        if (!sel.length) return showToast("Select captured requests in Network Explorer first");
+        sel.forEach((r) => T.mockFromRequest(r));
+        setTimeout(() => {
+          state.seq = 0;
+          T.refresh().then(() => render(hostEl));
+        }, 400);
+      };
+      body.querySelector("#mkExport").onclick = () => download(`tdm-mocks-${Date.now()}.json`, JSON.stringify({ exportedAt: (/* @__PURE__ */ new Date()).toISOString(), mocks: state.mocks }, null, 2), "application/json");
+      body.querySelector("#mkImport").onclick = () => body.querySelector("#mkFile").click();
+      body.querySelector("#mkFile").onchange = (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = async () => {
+          try {
+            const j = JSON.parse(rd.result);
+            const list = Array.isArray(j) ? j : j.mocks || [];
+            for (const m of list) {
+              const { id: _id, ...rest } = m;
+              await send({ action: "addMock", tabId: state.tabId, mock: rest });
+            }
+            showToast(`Imported ${list.length} rule(s)`);
+            state.seq = 0;
+            await T.refresh();
+            render(hostEl);
+          } catch (_err) {
+            showToast("Invalid rules file");
+          }
+        };
+        rd.readAsText(f);
+        e.target.value = "";
+      };
+      body.querySelector("#mkOffline").onclick = async () => {
+        await send({ action: "addMock", tabId: state.tabId, mock: { method: "ALL", matchType: "regex", pattern: "^https?://", status: 0, statusText: "Offline", delayMs: 0, headers: null, body: "", mode: "error", headerMatch: "", bodyContains: "", sequence: null } });
+        showToast("Offline simulation rule added \u2014 disable it to go back online");
+        state.seq = 0;
+        await T.refresh();
+        render(hostEl);
+      };
+      body.querySelector("#mkFilter").oninput = (e) => {
+        ui.mockFilter = e.target.value;
+        const v = e.target.value;
+        render(hostEl);
+        hostEl.querySelector("#mkFilter")?.focus();
+        const inp = hostEl.querySelector("#mkFilter");
+        if (inp) inp.setSelectionRange(v.length, v.length);
+      };
+      body.querySelectorAll("[data-toggle]").forEach((cb) => cb.onchange = async () => {
+        await send({ action: "toggleMock", id: Number(cb.dataset.toggle), tabId: state.tabId });
+        state.seq = 0;
+        await T.refresh();
+        T.updateMocksChip();
+        render(hostEl);
+      });
+      body.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+        await send({ action: "removeMock", id: Number(b.dataset.del), tabId: state.tabId });
+        state.seq = 0;
+        await T.refresh();
+        T.updateMocksChip();
+        render(hostEl);
+      });
+      body.querySelectorAll("[data-dup]").forEach((b) => b.onclick = async () => {
+        const m = state.mocks.find((x) => String(x.id) === b.dataset.dup);
+        if (!m) return;
+        const { id: _id, ...rest } = m;
+        await send({ action: "addMock", tabId: state.tabId, mock: rest });
+        state.seq = 0;
+        await T.refresh();
+        render(hostEl);
+      });
+    }
+    function renderContract(body) {
+      const spec = state.openapiSpec;
+      let results = [];
+      if (spec) results = state.all.filter(L.isApi).map((r) => ({ r, v: L.contractValidate(spec, r) }));
+      const matched = results.filter((x) => x.v.matched);
+      const violations = matched.filter((x) => x.v.errors.length);
+      body.innerHTML = `<div class="two-col" style="margin-bottom:12px"><div class="ws-card"><h3>OpenAPI specification</h3>${spec ? `<div class="ws-note">Loaded: <b>${escHtml(spec.info?.title || "untitled")}</b> ${escHtml(spec.info?.version || "")} \xB7 ${Object.keys(spec.paths || {}).length} paths \xB7 servers: ${escHtml((spec.servers || []).map((s) => s.url).join(", ") || "\u2014")}</div><div class="ws-inline" style="margin-top:8px"><button class="btn" id="ctReplace">Replace spec</button><button class="btn" id="ctCollection">+ Collection from spec</button><button class="btn danger" id="ctClear">Remove</button></div>` : '<p class="ws-note">Paste or upload an OpenAPI 3.x / Swagger 2 JSON document. Captured responses are validated against the documented response schema for their path, method and status.</p>'}
+      <div id="ctInput" ${spec ? "hidden" : ""} style="margin-top:8px"><textarea class="field-textarea mono" id="ctText" rows="6" placeholder='{"openapi":"3.0.0","paths":{...}}'></textarea><div class="ws-inline" style="margin-top:6px"><button class="btn" id="ctFileBtn">\u{1F4C2} File\u2026</button><input type="file" id="ctFile" accept=".json" hidden/><button class="btn accent" id="ctLoad">Load spec</button></div></div></div>
+      <div class="ws-card"><h3>Coverage</h3>${spec ? `<div class="ws-kpis"><div class="ws-kpi"><div class="k">Captured API calls</div><div class="v">${results.length}</div></div><div class="ws-kpi"><div class="k">Matched to spec</div><div class="v">${matched.length}</div></div><div class="ws-kpi"><div class="k">Undocumented</div><div class="v ${results.length - matched.length ? "stat-warn" : ""}">${results.length - matched.length}</div></div><div class="ws-kpi"><div class="k">Schema violations</div><div class="v ${violations.length ? "stat-bad2" : "stat-good"}">${violations.length}</div></div></div><div class="ws-note">Documented operations exercised: ${(() => {
+        const ops = /* @__PURE__ */ new Set();
+        for (const [p, item] of Object.entries(spec.paths || {})) for (const m of Object.keys(item)) if (["get", "post", "put", "patch", "delete"].includes(m)) ops.add(m.toUpperCase() + " " + p);
+        const hit = new Set(matched.map((x) => x.r.method + " " + x.v.template));
+        return `${[...ops].filter((o) => hit.has(o)).length} / ${ops.size}`;
+      })()}</div>` : '<div class="ws-empty">Load a spec to see coverage</div>'}</div></div>
+      ${spec ? table([{ label: "Method" }, { label: "URL", mono: true }, { label: "Status", num: true }, { label: "Spec path", mono: true }, { label: "Result" }], results.map((x) => ({ id: x.r.id, cells: [escHtml(x.r.method), escHtml(T.shortUrl(x.r.url, 70)), x.r.statusCode ?? "\u2026", escHtml(x.v.template || "\u2014"), x.v.matched ? x.v.errors.length ? `<span class="fail">${x.v.errors.length} violation${x.v.errors.length > 1 ? "s" : ""}</span> <span class="ws-note">${escHtml(x.v.errors.slice(0, 2).map((e) => `${e.path}: ${e.message}`).join("; "))}</span>` : `<span class="pass">\u2713 valid</span>${x.v.note ? ` <span class="ws-note">${escHtml(x.v.note)}</span>` : ""}` : `<span class="stat-warn">undocumented</span>`] })), { empty: "No API traffic captured yet" }) : ""}`;
+      const loadSpec = (text) => {
+        try {
+          const j = JSON.parse(text);
+          if (!j.paths) throw new Error('No "paths" object');
+          T.setOpenApiSpec(j);
+          showToast("Spec loaded");
+          render(hostEl);
+        } catch (err) {
+          showToast("Invalid OpenAPI JSON: " + err.message);
+        }
+      };
+      body.querySelector("#ctLoad")?.addEventListener("click", () => loadSpec(body.querySelector("#ctText").value));
+      body.querySelector("#ctFileBtn")?.addEventListener("click", () => body.querySelector("#ctFile").click());
+      body.querySelector("#ctFile")?.addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = () => loadSpec(rd.result);
+        rd.readAsText(f);
+      });
+      body.querySelector("#ctReplace")?.addEventListener("click", () => {
+        body.querySelector("#ctInput").hidden = false;
+      });
+      body.querySelector("#ctClear")?.addEventListener("click", () => {
+        T.setOpenApiSpec(null);
+        render(hostEl);
+      });
+      body.querySelector("#ctCollection")?.addEventListener("click", async () => {
+        try {
+          await importText(JSON.stringify(spec), false);
+          ui.tab = "collections";
+          render(hostEl);
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+      body.querySelectorAll("tr[data-id]").forEach((tr) => tr.onclick = () => {
+        WS.switchModule("network");
+        T.selectRequest(tr.dataset.id);
+        state.tab = "security";
+        T.renderDetail();
+      });
+    }
+    WS.registerModule("api", {
+      async render(el) {
+        await load();
+        render(el);
+      },
+      onRefresh(el) {
+        if (ui.tab === "mocks" || ui.tab === "contract") render(el);
+      }
+    });
+    WS.registerCommand({ id: "api-import", label: "Import requests (cURL / Postman / OpenAPI / Insomnia)", icon: "\u2B06", group: "API", run: () => {
+      WS.switchModule("api");
+      setTimeout(openImportDialog, 100);
+    } });
+    WS.registerCommand({ id: "api-add", label: "Add selected requests to a collection", icon: "\u2795", group: "API", run: () => addToCollection(T.selectedRequests()) });
+    WS.registerCommand({ id: "api-run", label: "Run current collection", icon: "\u25B6", group: "API", run: async () => {
+      await load();
+      WS.switchModule("api");
+      setTimeout(() => runCollection(col(), ui.runMode), 150);
+    } });
+    WS.registerCommand({ id: "mock-offline", label: "Simulate offline (fail all API requests)", icon: "\u26D4", group: "API", run: () => {
+      WS.switchModule("api");
+      ui.tab = "mocks";
+      setTimeout(() => hostEl?.querySelector("#mkOffline")?.click(), 150);
+    } });
+  })();
+})();

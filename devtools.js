@@ -1,1 +1,114 @@
-(()=>{var i=chrome.devtools.inspectedWindow.tabId;chrome.devtools.panels.create("TDM Inspector","anime_icon.ico","popup.html?tabId="+i,function(e){e&&e.onShown&&e.onShown.addListener(()=>{d()})});function u(e){if(!e||!Array.isArray(e))return{};let s={};for(let t of e)t&&t.name&&(s[t.name.toLowerCase()]=t.value);return s}function m(e){if(!e||!e.request)return;let s=e.request,t=e.response||{},n=s.url||"";if(!n||n.startsWith("data:")||n.startsWith("chrome-extension:"))return;let l=(s.method||"GET").toUpperCase(),c=u(s.headers),h=u(t.headers),f=e._resourceType||(c["x-requested-with"]?"xhr":"fetch"),r=s.postData?.text||null;if(r&&(r[0]==="{"||r[0]==="["))try{r=JSON.parse(r)}catch{}let a={id:"dt_"+(e._requestId||Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)),type:f,method:l,url:n,requestHeaders:c,requestBody:r,timestamp:e.startedDateTime?new Date(e.startedDateTime).getTime():Date.now(),statusCode:typeof t.status=="number"?t.status:0,statusText:t.statusText||(t.status===0?"Failed":"OK"),responseTime:Math.round(e.time||1),responseHeaders:h,responseBody:null,error:t.status>=400||t.status===0?t.statusText||(t.status===0?"Network Failed":"HTTP "+t.status):null,fromDevTools:!0};if(typeof e.getContent=="function")try{e.getContent((o,p)=>{if(o!=null)if(typeof o=="string"&&(o[0]==="{"||o[0]==="["))try{a.responseBody=JSON.parse(o)}catch{a.responseBody=o}else a.responseBody=o;chrome.runtime.sendMessage({action:"captureAPI",request:a,tabId:i},()=>{chrome.runtime.lastError})});return}catch{}chrome.runtime.sendMessage({action:"captureAPI",request:a,tabId:i},()=>{chrome.runtime.lastError})}function d(){if(chrome.devtools.network&&chrome.devtools.network.getHAR)try{chrome.devtools.network.getHAR(e=>{e&&e.entries&&Array.isArray(e.entries)&&e.entries.forEach(m)})}catch{}}d();chrome.devtools.network&&chrome.devtools.network.onRequestFinished&&chrome.devtools.network.onRequestFinished.addListener(m);chrome.devtools.network&&chrome.devtools.network.onNavigated&&chrome.devtools.network.onNavigated.addListener(()=>{setTimeout(d,300)});})();
+(() => {
+  // src/devtools.js
+  var tabId = chrome.devtools.inspectedWindow.tabId;
+  chrome.devtools.panels.create(
+    "TDM Inspector",
+    "anime_icon.ico",
+    "popup.html?tabId=" + tabId,
+    function(panel) {
+      if (panel && panel.onShown) {
+        panel.onShown.addListener(() => {
+          backfillHar();
+        });
+      }
+    }
+  );
+  function normalizeHeaders(headersArray) {
+    if (!headersArray || !Array.isArray(headersArray)) return {};
+    const obj = {};
+    for (const h of headersArray) {
+      if (h && h.name) obj[h.name.toLowerCase()] = h.value;
+    }
+    return obj;
+  }
+  function processHarEntry(entry) {
+    if (!entry || !entry.request) return;
+    const req = entry.request;
+    const res = entry.response || {};
+    const url = req.url || "";
+    if (!url || url.startsWith("data:") || url.startsWith("chrome-extension:")) return;
+    const method = (req.method || "GET").toUpperCase();
+    const reqHeaders = normalizeHeaders(req.headers);
+    const resHeaders = normalizeHeaders(res.headers);
+    const resourceType = entry._resourceType || (reqHeaders["x-requested-with"] ? "xhr" : "fetch");
+    let reqBody = req.postData?.text || null;
+    if (reqBody && (reqBody[0] === "{" || reqBody[0] === "[")) {
+      try {
+        reqBody = JSON.parse(reqBody);
+      } catch (_) {
+      }
+    }
+    const payload = {
+      id: "dt_" + (entry._requestId || Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8)),
+      type: resourceType,
+      method,
+      url,
+      requestHeaders: reqHeaders,
+      requestBody: reqBody,
+      timestamp: entry.startedDateTime ? new Date(entry.startedDateTime).getTime() : Date.now(),
+      statusCode: typeof res.status === "number" ? res.status : 0,
+      statusText: res.statusText || (res.status === 0 ? "Failed" : "OK"),
+      responseTime: Math.round(entry.time || 1),
+      responseHeaders: resHeaders,
+      responseBody: null,
+      error: res.status >= 400 || res.status === 0 ? res.statusText || (res.status === 0 ? "Network Failed" : "HTTP " + res.status) : null,
+      fromDevTools: true
+    };
+    if (typeof entry.getContent === "function") {
+      try {
+        entry.getContent((content, _encoding) => {
+          if (content != null) {
+            if (typeof content === "string" && (content[0] === "{" || content[0] === "[")) {
+              try {
+                payload.responseBody = JSON.parse(content);
+              } catch (_) {
+                payload.responseBody = content;
+              }
+            } else {
+              payload.responseBody = content;
+            }
+          }
+          chrome.runtime.sendMessage({
+            action: "captureAPI",
+            request: payload,
+            tabId
+          }, () => {
+            if (chrome.runtime.lastError) {
+            }
+          });
+        });
+        return;
+      } catch (_) {
+      }
+    }
+    chrome.runtime.sendMessage({
+      action: "captureAPI",
+      request: payload,
+      tabId
+    }, () => {
+      if (chrome.runtime.lastError) {
+      }
+    });
+  }
+  function backfillHar() {
+    if (chrome.devtools.network && chrome.devtools.network.getHAR) {
+      try {
+        chrome.devtools.network.getHAR((harLog) => {
+          if (harLog && harLog.entries && Array.isArray(harLog.entries)) {
+            harLog.entries.forEach(processHarEntry);
+          }
+        });
+      } catch (_) {
+      }
+    }
+  }
+  backfillHar();
+  if (chrome.devtools.network && chrome.devtools.network.onRequestFinished) {
+    chrome.devtools.network.onRequestFinished.addListener(processHarEntry);
+  }
+  if (chrome.devtools.network && chrome.devtools.network.onNavigated) {
+    chrome.devtools.network.onNavigated.addListener(() => {
+      setTimeout(backfillHar, 300);
+    });
+  }
+})();

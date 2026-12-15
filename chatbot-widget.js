@@ -1,25 +1,2381 @@
-(()=>{var _e={CONFIG:"app_ai_config_v3",SESSIONS:"app_ai_sessions_v3",ACTIVE:"app_ai_active_v3",USAGE:"app_ai_usage_v3",USAGE_LOGS:"app_ai_usage_history_v3",MEMORY:"app_ai_memory_v3",DOCS:"app_ai_docs_v3"};var Wt={gemini:[{id:"gemini-hydrogen",name:"Gemini Hydrogen (Latest)"},{id:"gemini-3.8-flash",name:"Gemini 3.8 Flash (Recommended - Active)"},{id:"gemini-3.8-pro",name:"Gemini 3.8 Pro (Deep Reasoning)"},{id:"gemini-2.5-flash",name:"Gemini 2.5 Flash"},{id:"gemini-2.5-pro",name:"Gemini 2.5 Pro"},{id:"gemini-2.0-flash",name:"Gemini 2.0 Flash"},{id:"gemini-1.5-flash",name:"Gemini 1.5 Flash (Legacy)"}],groq:[{id:"qwen/qwen3.8-27b",name:"Qwen 3.8 27B (Recommended - Active)"},{id:"llama-3.1-8b-instant",name:"Llama 3.1 8B Instant (Ultra Fast)"},{id:"llama-3.1-70b-versatile",name:"Llama 3.1 70B Versatile"},{id:"meta-llama/llama-prompt-guard-2-86m",name:"Llama Prompt Guard 2 86M"},{id:"meta-llama/llama-prompt-guard-2-22m",name:"Llama Prompt Guard 2 22M"},{id:"deepseek-r1-distill-llama-70b",name:"DeepSeek R1 Distill 70B"},{id:"mixtral-8x7b-32768",name:"Mixtral 8x7B"},{id:"gemma2-9b-it",name:"Gemma 2 9B IT"}],openai:[{id:"gpt-4o-mini",name:"GPT-4o Mini (Recommended)"},{id:"gpt-4o",name:"GPT-4o (Omni)"},{id:"gpt-4-turbo",name:"GPT-4 Turbo"}],copilot:[{id:"gpt-4o",name:"Copilot GPT-4o (Recommended)"},{id:"gpt-4o-mini",name:"Copilot GPT-4o Mini (Fast)"},{id:"o3-mini",name:"Copilot o3-mini (Reasoning)"},{id:"Phi-4",name:"Microsoft Phi-4"}],ollama:[{id:"llama3.2",name:"Llama 3.2 (Localhost)"},{id:"deepseek-r1:8b",name:"DeepSeek R1 8B (Localhost)"},{id:"qwen2.5-coder",name:"Qwen 2.5 Coder (Localhost)"},{id:"mistral",name:"Mistral (Localhost)"}],custom:[{id:"custom-model",name:"Custom Endpoint Model"}]},St="https://models.inference.ai.azure.com/chat/completions";function Os(T,m="gpt-4o",P=""){let C=String(P||"").trim()||St,y=String(T||"").trim(),r=/\.openai\.azure\.com/i.test(C)||/api-version=/i.test(C),E={"Content-Type":"application/json"};return y&&(r?E["api-key"]=y:E.Authorization=`Bearer ${y}`),{endpoint:C,headers:E,model:String(m||"gpt-4o").trim()||"gpt-4o",isAzureOpenAi:r}}function s(T,m={},P=[]){let C=document.createElement(T);for(let[y,r]of Object.entries(m||{}))if(!(r==null||r===!1))if(y==="className"||y==="class")C.className=String(r);else if(y==="textContent"||y==="text")C.textContent=String(r);else if(y==="dataset"&&typeof r=="object")for(let[E,M]of Object.entries(r))M!=null&&(C.dataset[E]=String(M));else y.startsWith("on")&&typeof r=="function"?C.addEventListener(y.slice(2).toLowerCase(),r):r===!0?C.setAttribute(y,""):C.setAttribute(y,String(r));for(let y of P||[])y!=null&&C.appendChild(typeof y=="string"?document.createTextNode(y):y);return C}function $t(T){if(T)for(;T.firstChild;)T.removeChild(T.firstChild)}var Yt={smallest:{label:"Smallest",sizePx:11},small:{label:"Small",sizePx:12},normal:{label:"Normal",sizePx:13.5},medium:{label:"Medium",sizePx:15},large:{label:"Large",sizePx:17},largest:{label:"Largest",sizePx:19}};function Ns(T){return(Yt[T]||Yt.normal).sizePx}var zs=[{id:"activeTab",label:"Active Tab"},{id:"selectedReq",label:"Selected Request"},{id:"pageErrors",label:"Page Errors"},{id:"domSelection",label:"DOM Selection"}];function qs(T){let m=new Set(zs.map(C=>C.id));function P(){$t(T);for(let C of zs){let y=m.has(C.id),r=s("span",{class:`gcb-ctx-chip ${y?"active":"muted"}`,title:y?`Click \xD7 to detach ${C.label}`:`Click to attach ${C.label}`},[s("button",{type:"button",class:"gcb-ctx-lbl",text:C.label,onClick:()=>{m.has(C.id)||(m.add(C.id),P())}}),y?s("button",{type:"button",class:"gcb-ctx-x","aria-label":`Remove ${C.label} context`,text:"\xD7",onClick:()=>{m.delete(C.id),P()}}):null]);T.appendChild(r)}}return P(),{isEnabled:C=>m.has(C),getEnabledIds:()=>Array.from(m),render:P}}function K(T){let m=typeof window<"u"?window:null;return m?.TDM_LIB&&typeof m.TDM_LIB.escHtml=="function"?m.TDM_LIB.escHtml(T||""):String(T||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function uo(T){let m=String(T||"").trim();return/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(m)||/^blob:/i.test(m)||/^https?:\/\//i.test(m)}function Bs(T){try{let m=new DOMParser().parseFromString(String(T||""),"image/svg+xml");if(m.querySelector("parsererror"))return"";let P=m.documentElement;if(!P||P.tagName.toLowerCase()!=="svg")return"";let C=new Set(["svg","g","path","rect","circle","ellipse","line","polyline","polygon","text","tspan","defs","lineargradient","radialgradient","stop","clippath","mask","pattern","title","desc","symbol","marker"]),y=new Set(["href","xlink:href","src"]),r=E=>{for(let M of Array.from(E.children)){let $=M.tagName.toLowerCase();if(!C.has($)){M.remove();continue}for(let I of Array.from(M.attributes)){let L=I.name.toLowerCase(),Q=I.value.trim();(L.startsWith("on")||y.has(L)&&!/^#/.test(Q)||L==="style"&&/expression\s*\(|javascript:|@import|url\s*\(/i.test(Q))&&M.removeAttribute(I.name)}r(M)}};for(let E of Array.from(P.attributes))E.name.toLowerCase().startsWith("on")&&P.removeAttribute(E.name);return r(P),new XMLSerializer().serializeToString(P)}catch{return""}}function ot(T){let m=[],P=[];return T=T.replace(/`([^`\n]+)`/g,(C,y)=>{let r=m.length;return m.push(y),"INL"+r+""}),T=T.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;|\s+"([^"]*)")?\)/g,(C,y,r)=>{let E=String(r||"").trim().replace(/&amp;/g,"&");if(!uo(E))return K(y||E);let M=P.length,$=y||"Generated Image";return P.push(`<div class="gcb-image-card"><div class="gcb-image-header"><span class="gcb-image-badge">\u{1F3A8} ${$}</span><div class="gcb-image-actions"><button type="button" class="gcb-img-btn" data-act="download-img">\u{1F4BE} Download</button><button type="button" class="gcb-img-btn" data-act="zoom-img">\u{1F50D} Zoom</button></div></div><div class="gcb-image-preview"><img src="${K(E)}" alt="${$}" class="gcb-rendered-img" loading="lazy" /></div></div>`),"IMG"+M+""}),T=T.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>"),T=T.replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>"),T=T.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(C,y,r)=>{let E=String(r||"").trim().replace(/&amp;/g,"&");return`<a href="${/^https?:\/\//i.test(E)?K(E):"#"}" target="_blank" rel="noopener noreferrer">${y}</a>`}),T=T.replace(/\u0003IMG(\d+)\u0003/g,(C,y)=>P[parseInt(y,10)]||""),T=T.replace(/\u0003INL(\d+)\u0003/g,(C,y)=>'<code class="gcb-inline-code">'+K(m[parseInt(y,10)])+"</code>"),T}function Ko(T,m){let P=typeof m=="string"?m:JSON.stringify(m,null,2),C=document.createElement("a"),y=URL.createObjectURL(new Blob([P],{type:"application/json"}));C.href=y,C.download=T,C.click(),setTimeout(()=>URL.revokeObjectURL(y),1e3)}function Jo(T){let m=typeof T=="string"?T:JSON.stringify(T,null,2);navigator.clipboard?.writeText(m).catch(()=>{})}function mo(T){if(typeof T!="string")return T;try{return JSON.parse(T)}catch{return T}}function _s(T,m,P,C){let y=[];async function r(){let E=await T({action:"listTabs"});if(!E?.ok||!Array.isArray(E.tabs))return y;y=E.tabs;let M=m(),I=M!=null&&y.some(L=>L.id===M)?M:y.find(L=>L.active)?.id??y[0]?.id??null;if(I!==M&&P(I),$t(C),!y.length)return C.appendChild(s("span",{class:"gcb-tab-empty",text:"No inspectable http(s) tabs open"})),y;for(let L of y){let Q=L.id===I,de="";try{de=new URL(L.url).hostname.replace(/^www\./,"")}catch{}let J=(L.title||de||`Tab ${L.id}`).slice(0,22),we=s("div",{class:`gcb-tab-pill ${Q?"active":""}`,title:`${L.title||""}
-${L.url||""}`}),N=s("button",{type:"button",class:"gcb-tab-switch","aria-label":`Control tab ${L.title||L.id}`,onClick:async()=>{P(L.id),await T({action:"switchTab",tabId:L.id}),r()}},[s("span",{class:`gcb-tab-dot ${Q?"live":""}`}),s("span",{class:"gcb-tab-title",text:J})]),O=s("button",{type:"button",class:"gcb-tab-x",title:"Close tab","aria-label":`Close tab ${L.title||L.id}`,text:"\xD7",onClick:async $e=>{$e.stopPropagation(),await T({action:"closeTab",tabId:L.id}),m()===L.id&&P(null),setTimeout(r,150)}});we.appendChild(N),we.appendChild(O),C.appendChild(we)}return y}return{refresh:r,getTabs:()=>y}}function Us(T){let m=`${T.type||""} ${T.label||""} ${T.selector||""}`.toLowerCase();return/email|e-mail/.test(m)?"qa.user@example.com":/phone|mobile|tel|contact/.test(m)?"+1-555-019-2834":/url|website|link/.test(m)?"https://example.com":/date/.test(m)?"2026-12-13":/number|qty|amount|age|zip|code/.test(m)?"42":/search|query|find/.test(m)?"dashboard":/first.?name/.test(m)?"Alex":/last.?name/.test(m)?"Morgan":/name|user/.test(m)?"Alex Morgan":T.tag==="textarea"||/comment|message|note|desc/.test(m)?"Automated test note from STARAGENT.":"Sample text"}function Wo(T,m,P,C,y,r){let E=s("div",{class:"gcb-msg bot"}),M=s("div",{class:"gcb-op-card-list"}),$=s("input",{type:"text",class:"gcb-op-input",placeholder:`Filter ${m}\u2026`,style:"max-width:140px;padding:2px 7px;font-size:0.68rem"});M.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F9ED} Found ${P.length} ${m}`}),s("div",{style:"display:flex;gap:6px;align-items:center"},[P.length>5?$:null,s("button",{type:"button",class:"gcb-img-btn",title:`Export all ${P.length} ${m} as JSON`,text:"\u2B07 JSON",onClick:()=>Ko(`${m}-${Date.now()}.json`,P)}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Interactive"})])]));let I=s("div",{style:"display:flex;flex-direction:column;gap:8px"}),L=async de=>{let J=await y({action:"operatorElementAction",tabId:C,op:"click",selector:de.clickSelector||de.selector});return J?.ok&&J.revealedJson!=null?Tt(T,{title:`Revealed JSON (${de.label||de.tag})`,path:"$",matches:[J.revealedJson],sourceUrl:de.selector},r):J?.ok&&J.revealedText&&Qo(T,de.label||de.selector,J.revealedText,r),J},Q=de=>{$t(I);let J=de.trim().toLowerCase(),we=J?P.filter(N=>`${N.label||""} ${N.href||""} ${N.selector||""}`.toLowerCase().includes(J)):P;if(!we.length){I.appendChild(s("div",{class:"gcb-op-empty",text:`No matching ${m} found.`}));return}for(let N of we.slice(0,J?120:60)){let O=s("div",{class:"gcb-op-el-card"}),$e=s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-op-tag",text:`<${N.tag}>`}),s("span",{class:"gcb-op-lbl",text:N.label||N.selector}),s("button",{type:"button",class:"gcb-img-btn",title:"Inspect full attributes, styles, ARIA & XPath",text:"\u{1F50E} Details",onClick:async()=>{let Y=await y({action:"operatorInspectElement",tabId:C,query:N.selector});Y?.ok&&Y.element&&Da(T,Y.element,C,y,r)}}),s("button",{type:"button",class:"gcb-img-btn",title:"Highlight element on page",text:"\u{1F3AF} Highlight",onClick:()=>y({action:"operatorElementAction",tabId:C,op:"highlight",selector:N.selector})})]);O.appendChild($e),O.appendChild(s("code",{class:"gcb-op-sel",text:N.href?`${N.href} \xB7 ${N.selector}`:N.selector}));let ae=s("div",{class:"gcb-op-el-ctrl"});if(N.tag==="select"&&Array.isArray(N.options)&&N.options.length){let Y=s("select",{class:"gcb-op-select","aria-label":N.label||"Select option"});for(let he of N.options)Y.appendChild(s("option",{value:he.value,selected:he.selected,text:he.text||he.value}));Y.addEventListener("change",()=>{y({action:"operatorElementAction",tabId:C,op:"select",selector:N.selector,value:Y.value})}),ae.appendChild(Y)}else if(N.type==="checkbox"||N.type==="radio"||m==="checkboxes"){let Y=s("input",{type:N.type==="radio"?"radio":"checkbox",checked:!!N.checked,"aria-label":N.label||"Toggle"}),he=s("span",{class:"ws-note",text:N.checked?"Checked":"Unchecked"});Y.addEventListener("change",async()=>{await y({action:"operatorElementAction",tabId:C,op:"toggle",selector:N.selector}),he.textContent=Y.checked?"Checked":"Unchecked"}),ae.appendChild(Y),ae.appendChild(he)}else if(N.tag==="input"||N.tag==="textarea"){let Y=s(N.tag==="textarea"?"textarea":"input",{type:N.tag==="textarea"?void 0:"text",rows:N.tag==="textarea"?"2":void 0,class:"gcb-op-input",value:N.value||"",placeholder:`Type value for ${N.label}\u2026`}),he=s("button",{type:"button",class:"gcb-img-btn",title:"Auto-fill smart sample value onto page",text:"\u26A1 Auto-Fill",onClick:async()=>{let ke=Us(N);Y.value=ke,await y({action:"operatorElementAction",tabId:C,op:"fill",selector:N.selector,value:ke})}}),Ue=s("button",{type:"button",class:"gcb-img-btn",text:"\u270F\uFE0F Fill",onClick:()=>y({action:"operatorElementAction",tabId:C,op:"fill",selector:N.selector,value:Y.value})}),Pe=s("button",{type:"button",class:"gcb-img-btn",title:N.relatedButtonSelector?`Fill & click related button (${N.relatedButtonLabel||"Search"})`:"Fill & submit",text:`\u{1F50D} ${N.relatedButtonLabel?N.relatedButtonLabel.slice(0,14):"Search"}`,onClick:async()=>{let ke=Y.value||Us(N);Y.value=ke,await y({action:"operatorElementAction",tabId:C,op:"fill",selector:N.selector,value:ke}),N.relatedButtonSelector?await y({action:"operatorElementAction",tabId:C,op:"click",selector:N.relatedButtonSelector}):await y({action:"operatorElementAction",tabId:C,op:"submit",selector:N.selector})}});ae.appendChild(Y),ae.appendChild(he),ae.appendChild(Ue),ae.appendChild(Pe)}else N.tag==="a"?(/^https?:\/\//i.test(N.href||"")&&ae.appendChild(s("a",{href:N.href,target:"_blank",rel:"noopener noreferrer",class:"gcb-img-btn",text:"\u{1F517} Open"})),ae.appendChild(s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} Copy",onClick:()=>{navigator.clipboard?.writeText(N.href||N.selector).catch(()=>{})}})),ae.appendChild(s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F446} Click",onClick:()=>L(N)}))):ae.appendChild(s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F446} Click",onClick:()=>L(N)}));let re=s("button",{type:"button",class:"gcb-img-btn",title:"Save as step in Automation Studio",text:"\u{1F4BE} Step",onClick:()=>{let Y=window;if(Y.TDMAU&&Array.isArray(Y.TDMAU.steps)){let he=N.tag==="select"?"select":N.tag==="input"||N.tag==="textarea"?"fill":"click";Y.TDMAU.steps.push({enabled:!0,type:he,selector:N.selector,label:`Op: ${N.label||N.tag}`,ts:Date.now()}),Y.TDM?.emit?.("automationState",Y.TDMWS?.automation?.getState?.()),re.textContent="\u2713 Saved"}}});ae.appendChild(re),O.appendChild(ae),I.appendChild(O)}if(!J&&P.length>60){let N=s("button",{type:"button",class:"gcb-img-btn",text:`Show all ${P.length} ${m}`,onClick:()=>{$t(I);for(let O of P){let $e=s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-op-tag",text:`<${O.tag}>`}),s("span",{class:"gcb-op-lbl",text:O.label||O.selector}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F446} Click",onClick:()=>L(O)})]),s("code",{class:"gcb-op-sel",text:O.href?`${O.href} \xB7 ${O.selector}`:O.selector})]);I.appendChild($e)}}});I.appendChild(N)}};Q(""),$.addEventListener("input",()=>Q($.value)),M.appendChild(I),E.appendChild(M),T.appendChild(E),r()}function Fs(T,m,P,C){let y=P.filter(M=>uo(M.src)).slice(0,36),r=s("div",{class:"gcb-msg bot"}),E=s("div",{class:"gcb-op-card-list"});if(E.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F5BC}\uFE0F Found ${P.length} image(s) (showing ${y.length})`}),s("div",{style:"display:flex;gap:4px;align-items:center"},[y.length?s("button",{type:"button",class:"gcb-img-btn",title:"Export image list JSON & trigger downloads",text:"\u2B07 Download All",onClick:()=>{let M=JSON.stringify(y.map(I=>({src:I.src,alt:I.alt||"",width:I.width||0,height:I.height||0})),null,2),$=document.createElement("a");$.href=URL.createObjectURL(new Blob([M],{type:"application/json"})),$.download=`images-${Date.now()}.json`,$.click(),URL.revokeObjectURL($.href)}}):null,s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])])),!y.length)E.appendChild(s("div",{class:"gcb-op-empty",text:"No displayable images found on this page."}));else{let M=s("div",{class:"gcb-op-img-grid"});for(let $ of y){let I=s("div",{class:"gcb-op-img-tile"}),L=s("img",{src:$.src,alt:$.alt||"Page image",loading:"lazy",class:"gcb-op-img-thumb"}),Q=s("div",{class:"gcb-op-img-meta",text:$.width&&$.height?`${$.width}\xD7${$.height}`:$.kind||"img"}),de=s("div",{class:"gcb-op-img-acts"},[s("button",{type:"button",class:"gcb-img-btn",title:"Preview image",text:"\u{1F441}\uFE0F",onClick:()=>{let J=s("div",{class:"gcb-lightbox open"},[s("div",{class:"gcb-lightbox-inner"},[s("img",{src:$.src,alt:$.alt||"Preview"}),s("div",{class:"gcb-lightbox-bar"},[s("span",{text:$.alt||`${$.width||"?"}\xD7${$.height||"?"}`}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2715 Close",onClick:()=>J.remove()})])])]);J.addEventListener("click",we=>{we.target===J&&J.remove()}),(m.getElementById("gcbPanel")||m).appendChild(J)}}),s("a",{href:$.src,download:($.alt||"image").replace(/[^a-z0-9_-]/gi,"_").slice(0,30)||"image",target:"_blank",rel:"noopener noreferrer",class:"gcb-img-btn",title:"Download image",text:"\u2B07"}),s("button",{type:"button",class:"gcb-img-btn",title:"Copy image URL",text:"\u{1F4CB}",onClick:()=>{navigator.clipboard?.writeText($.src).catch(()=>{})}})]);I.appendChild(L),I.appendChild(Q),I.appendChild(de),M.appendChild(I)}E.appendChild(M)}r.appendChild(E),T.appendChild(r),C()}function Un(T){let m=T?.requestBody;if(!m)return null;try{let P=typeof m=="string"?JSON.parse(m):m,C=typeof P?.query=="string"?P.query.trim():"";if(!C)return null;let y=/^mutation\b/i.test(C)?"mutation":/^subscription\b/i.test(C)?"subscription":"query",r=C.match(/^(?:query|mutation|subscription)\s+([A-Za-z0-9_]+)/i),E=P?.operationName||r?.[1]||"GraphQL";return{opType:y,opName:String(E)}}catch{return null}}function Qt(T,m,P,C){let y=s("input",{type:"text",class:"gcb-op-input",placeholder:"JSONPath e.g. $.data[*] or $..id",style:"flex:1;min-width:120px;padding:2px 7px;font-size:0.66rem;font-family:monospace"}),r=()=>{let M=y.value.trim(),$=T(),I=mo($);if(!M){let Q=typeof I=="string"?I:JSON.stringify(I,null,2);m.textContent=(Q||"(empty)").slice(0,4e3),C&&C.dataset.baseTitle&&(C.textContent=C.dataset.baseTitle);return}let L=globalThis.TDM_AI_OP;if(!L?.evalJsonPath||I==null||typeof I!="object"){m.textContent="\u26A0\uFE0F JSONPath requires a valid JSON object or array.";return}try{let Q=L.evalJsonPath(I,M),de=Q.length===1?Q[0]:Q;C&&(C.dataset.baseTitle||(C.dataset.baseTitle=C.textContent||""),C.textContent=`${C.dataset.baseTitle} \xB7 JSONPath (${Q.length} match${Q.length===1?"":"es"})`),m.textContent=JSON.stringify(de,null,2).slice(0,4e3)}catch(Q){m.textContent=`\u26A0\uFE0F ${Q instanceof Error?Q.message:String(Q)}`}};y.addEventListener("input",r);let E=()=>{let M=y.value.trim(),$=mo(T()),I=globalThis.TDM_AI_OP;if(M&&I?.evalJsonPath&&$&&typeof $=="object")try{let L=I.evalJsonPath($,M);return L.length===1?L[0]:L}catch{}return $};return s("div",{style:"display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0"},[y,s("button",{type:"button",class:"gcb-img-btn",title:"Copy full or filtered JSON",text:"\u{1F4CB} Copy JSON",onClick:()=>Jo(E())}),s("button",{type:"button",class:"gcb-img-btn",title:"Download full or filtered JSON file",text:"\u2B07 .json",onClick:()=>Ko(`${P}-${Date.now()}.json`,E())})])}function Yo(T,m,P,C,y,r){let E=s("div",{class:"gcb-msg bot"}),M=s("div",{class:"gcb-op-card-list"}),$=m.filter(O=>O.statusCode>=400||O.statusCode===0||!!O.error).length,I="all",L=[...m],Q=s("input",{type:"text",class:"gcb-op-input",placeholder:"Filter URL, method, status, body\u2026",style:"max-width:170px;padding:2px 7px;font-size:0.68rem"}),de=(O,$e)=>s("button",{type:"button",class:`gcb-img-btn${$e==="all"?" active":""}`,text:O,"data-api-mode":$e,onClick:ae=>{I=$e,M.querySelectorAll("[data-api-mode]").forEach(re=>re.classList.toggle("active",re===ae.currentTarget)),N(!1)}});M.appendChild(s("div",{class:"gcb-op-card-head",style:"flex-wrap:wrap"},[s("strong",{text:`\u{1F4E1} API Traffic (${m.length} total, ${$} errors)`}),s("div",{style:"display:flex;gap:4px;align-items:center;flex-wrap:wrap"},[Q,de("All","all"),de("Failed","err"),de("WS","ws"),s("button",{type:"button",class:"gcb-img-btn",title:"Download filtered API traffic as JSON",text:"\u2B07 JSON",onClick:()=>Ko(`api-traffic-${Date.now()}.json`,L)}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])]));let J=s("div",{style:"display:flex;flex-direction:column;gap:8px"}),we=O=>{let $e=O.statusCode??(O.error?"ERR":"pending"),ae=typeof O.statusCode=="number"&&O.statusCode>=400||!!O.error,re=O.responseTime!=null?`${Math.round(O.responseTime)}ms`:"\u2014",Y=O.url||"";try{let R=new URL(O.url);Y=R.pathname+R.search}catch{}let he=Un(O),Ue=O.type==="websocket"||O.type==="sse"?`${O.type.toUpperCase()}${Array.isArray(O.wsFrames)?` (${O.wsFrames.length})`:""}`:"",Pe=s("div",{class:"gcb-op-el-card"});Pe.appendChild(s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-op-tag",text:he?`GQL:${he.opType.toUpperCase()}`:Ue||String(O.method||"GET").toUpperCase()}),s("span",{class:"gcb-op-lbl",title:O.url||"",text:he?`${he.opName} \xB7 ${Y}`:Y.length>56?Y.slice(0,54)+"\u2026":Y}),s("span",{class:`gcb-api-st ${ae?"err":"ok"}`,text:`${$e} \xB7 ${re}`})]));let ke=O.responseBody??null,xe=s("summary",{text:"Live Response"}),Le=s("pre",{class:"gcb-api-run-out"}),ce=Qt(()=>ke,Le,"api-response",xe),Ce=s("details",{class:"gcb-api-details",open:!0,style:"display:none"},[xe,ce,Le]),ye=async(R,le,ge,Ne)=>{if(Ce.style.display="",Ce.open=!0,/^wss?:/i.test(le||"")||O.type==="websocket"){let F=Array.isArray(O.wsFrames)?O.wsFrames:[];ke=F,xe.dataset.baseTitle=`WebSocket Stream \xB7 ${F.length} frame(s)`,xe.textContent=xe.dataset.baseTitle,Le.textContent=F.length?F.slice(-30).map(Te=>`[${Te.dir||"msg"}] ${typeof Te.data=="string"?Te.data:JSON.stringify(Te.data)}`).join(`
-`):`WebSocket URL: ${le}
-(No frames captured yet \u2014 interact with the page to stream live frames.)`;return}if(!P){xe.textContent="Live Response \xB7 \u26A0\uFE0F No tab",Le.textContent="\u26A0\uFE0F No browser tab attached.";return}xe.textContent="Live Response \xB7 \u23F3 Running\u2026",Le.textContent="Executing request in controlled tab\u2026",Le.classList.add("running");let ut=Ne&&!["GET","HEAD"].includes(String(R||"GET").toUpperCase())?Ne:void 0,st;try{st=await C({action:"executeInTab",tabId:P,fetchArgs:[le,{method:R||"GET",headers:ge,...ut?{body:ut}:{}}]})}finally{Le.classList.remove("running")}let ue=st?.result;if(!st?.ok||!ue?.ok)ke={error:ue?.error||st?.error||"Request failed"},xe.dataset.baseTitle="Live Response \xB7 \u274C Failed",xe.textContent=xe.dataset.baseTitle,Le.textContent=`\u274C ${ue?.error||st?.error||"Request failed"}`;else{let F=ue.text||"";ke=F;try{let Te=JSON.parse(F);ke=Te,F=JSON.stringify(Te,null,2)}catch{}xe.dataset.baseTitle=`Live Response \xB7 HTTP ${ue.status} ${ue.statusText||""} (${ue.elapsed}ms)`,xe.textContent=xe.dataset.baseTitle,Le.textContent=F.slice(0,4e3)||"(empty body)"}},Fe={};for(let[R,le]of Object.entries(O.requestHeaders||{}))/^(host|content-length|connection|origin|referer)$/i.test(R)||(Fe[R]=le);let at=O.requestBody!=null?typeof O.requestBody=="string"?O.requestBody:JSON.stringify(O.requestBody,null,2):"",Me=s("div",{style:"display:none;flex-direction:column;gap:5px;padding:6px;margin-top:4px;border-radius:6px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.22)"}),me=s("select",{class:"gcb-op-select",style:"max-width:90px","aria-label":"HTTP Method"},["GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"].map(R=>s("option",{value:R,text:R,selected:String(O.method||"GET").toUpperCase()===R}))),bt=s("input",{type:"text",class:"gcb-op-input",value:O.url||"",style:"flex:1","aria-label":"Request URL"}),Xt=s("textarea",{class:"gcb-op-input",rows:"2",placeholder:"Headers JSON",style:"font-family:monospace;font-size:0.65rem",value:JSON.stringify(Fe,null,2)}),g=s("textarea",{class:"gcb-op-input",rows:"3",placeholder:"Request Body (JSON or raw text)",style:"font-family:monospace;font-size:0.65rem",value:at});Me.appendChild(s("div",{style:"display:flex;gap:5px"},[me,bt])),Me.appendChild(Xt),Me.appendChild(g),Me.appendChild(s("div",{style:"display:flex;gap:6px;justify-content:flex-end"},[s("button",{type:"button",class:"gcb-img-btn",text:"\u25B6 Execute Edited",onClick:async()=>{let R=Fe;try{R=JSON.parse(Xt.value||"{}")}catch{}await ye(me.value,bt.value.trim(),R,g.value)}})]));let At=s("div",{class:"gcb-op-el-ctrl"},[s("button",{type:"button",class:"gcb-img-btn",title:"Replay request in controlled browser tab",text:"\u25B6 Run",onClick:()=>ye(O.method||"GET",O.url,Fe,at)}),s("button",{type:"button",class:"gcb-img-btn",title:"Modify method, URL, headers or JSON body before running",text:"\u270F\uFE0F Edit",onClick:()=>{Me.style.display=Me.style.display==="none"?"flex":"none"}}),s("button",{type:"button",class:"gcb-img-btn",title:"Inspect request in Extension Runner / Network tab",text:"\u{1F50D} Inspect",onClick:()=>{r&&r(O)}}),s("button",{type:"button",class:"gcb-img-btn",title:"Copy as cURL command",text:"\u{1F4CB} cURL",onClick:()=>{let R=String(O.method||"GET").toUpperCase(),le=Object.entries(O.requestHeaders||{}).slice(0,12).map(([Ne,ut])=>`-H '${Ne}: ${String(ut).replace(/'/g,"'\\''")}'`).join(" "),ge=O.requestBody!=null&&!["GET","HEAD"].includes(R)?` -d '${(typeof O.requestBody=="string"?O.requestBody:JSON.stringify(O.requestBody)).replace(/'/g,"'\\''")}'`:"";navigator.clipboard?.writeText(`curl -X ${R} '${O.url}' ${le}${ge}`.trim()).catch(()=>{})}}),s("button",{type:"button",class:"gcb-img-btn",title:"Create 200 OK mock rule for this endpoint",text:"\u{1F3AD} Mock",onClick:async()=>{let R=O.responseBody!=null?typeof O.responseBody=="string"?O.responseBody:JSON.stringify(O.responseBody,null,2):JSON.stringify({mocked:!0,endpoint:Y},null,2),le=await C({action:"addMock",tabId:P,mock:{method:String(O.method||"GET").toUpperCase(),matchType:"contains",pattern:Y.split("?")[0]||O.url,status:ae?200:Number(O.statusCode)||200,statusText:"OK",delayMs:0,headers:{"content-type":"application/json"},body:R,mode:"mock",headerMatch:"",bodyContains:"",sequence:null}});Ce.style.display="",Ce.open=!0,xe.textContent=le?.ok?"\u{1F3AD} Mock Rule Active":"\u274C Mock Failed",Le.textContent=le?.ok?`Added active HTTP 200 mock matching "${Y.split("?")[0]||O.url}". Disable anytime in API Workspace -> Mocks.`:String(le?.error||"Could not add mock")}}),s("button",{type:"button",class:"gcb-img-btn",title:"Scan request & response for PII / tokens / secrets",text:"\u{1F6E1}\uFE0F PII",onClick:()=>{let R=globalThis.TDMLib,le=JSON.stringify({headers:O.requestHeaders,req:O.requestBody,res:O.responseBody}),ge=R?.detectSensitiveData?R.detectSensitiveData(le):[];ke=ge,Ce.style.display="",Ce.open=!0,xe.textContent=`\u{1F6E1}\uFE0F Secret/PII Scan \xB7 ${ge.length} match(es)`,Le.textContent=ge.length?ge.slice(0,15).map(Ne=>`[${Ne.severity}] ${Ne.type}: ${Ne.masked}`).join(`
-`):"\u2705 No tokens, emails, keys, or sensitive patterns detected in this API."}}),s("button",{type:"button",class:"gcb-img-btn",title:"Generate JSON Schema contract from response payload",text:"\u{1F4D0} Schema",onClick:()=>{let R=globalThis.TDM_AI_OP,le=mo(O.responseBody);if(Ce.style.display="",Ce.open=!0,le==null||typeof le>"u"){xe.textContent="\u{1F4D0} JSON Schema \xB7 No body",Le.textContent="Click \u25B6 Run first or choose a call with a JSON response body.";return}let ge=R?.inferJsonSchema?R.inferJsonSchema(le):{type:typeof le};ke=ge,xe.textContent="\u{1F4D0} Generated JSON Schema",Le.textContent=JSON.stringify(ge,null,2).slice(0,4e3)}})]);if(Pe.appendChild(At),Pe.appendChild(Me),Array.isArray(O.wsFrames)&&O.wsFrames.length){let R=s("pre",{class:"gcb-api-run-out",text:O.wsFrames.slice(-25).map(ge=>`[${ge.dir||"msg"}] ${typeof ge.data=="string"?ge.data:JSON.stringify(ge.data)}`).join(`
-`).slice(0,3e3)}),le=s("details",{class:"gcb-api-details"},[s("summary",{text:`WebSocket Frames (${O.wsFrames.length})`}),Qt(()=>O.wsFrames,R,"ws-frames"),R]);Pe.appendChild(le)}else if(O.responseBody!=null||O.requestBody!=null||O.requestHeaders!=null){let R={requestHeaders:O.requestHeaders??null,request:mo(O.requestBody)??null,response:mo(O.responseBody)??null},le=s("summary",{text:"Payload, Headers & Response JSON"}),ge=s("pre",{class:"gcb-api-run-out",text:JSON.stringify(R,null,2).slice(0,4e3)}),Ne=s("details",{class:"gcb-api-details"},[le,Qt(()=>R,ge,"api-payload-response",le),ge]);Pe.appendChild(Ne)}return Pe.appendChild(Ce),Pe},N=(O=!1)=>{$t(J);let $e=Q.value.trim().toLowerCase();if(L=m.filter(re=>{if(I==="err"&&!(re.statusCode>=400||re.statusCode===0||re.error)||I==="ws"&&re.type!=="websocket"&&re.type!=="sse")return!1;if($e){let Y=`${re.method||""} ${re.statusCode||""} ${re.url||""} ${typeof re.requestBody=="string"?re.requestBody:JSON.stringify(re.requestBody||"")} ${typeof re.responseBody=="string"?re.responseBody:JSON.stringify(re.responseBody||"")}`.toLowerCase();if(!$e.split(/\s+/).filter(Boolean).every(he=>Y.includes(he)))return!1}return!0}),!L.length){J.appendChild(s("div",{class:"gcb-op-empty",text:"No API requests matched this filter."}));return}let ae=O||$e?L.length:25;for(let re of L.slice(0,ae))J.appendChild(we(re));!O&&!$e&&L.length>25&&J.appendChild(s("button",{type:"button",class:"gcb-img-btn",text:`Show all ${L.length} matching requests`,onClick:()=>N(!0)}))};Q.addEventListener("input",()=>N(!1)),N(!1),M.appendChild(J),E.appendChild(M),T.appendChild(E),y()}function js(T,m,P){let C=m?.emails||[],y=m?.phones||[],r=s("div",{class:"gcb-msg bot"}),E=s("div",{class:"gcb-op-card-list"});if(E.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F4C7} Contacts (${C.length} email(s), ${y.length} phone(s))`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])),!C.length&&!y.length)E.appendChild(s("div",{class:"gcb-op-empty",text:"No email addresses or phone numbers found on this page."}));else{for(let M of C)E.appendChild(s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-op-tag",text:"EMAIL"}),s("a",{href:`mailto:${M}`,class:"gcb-op-lbl",text:M}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} Copy",onClick:()=>{navigator.clipboard?.writeText(M).catch(()=>{})}})])]));for(let M of y)E.appendChild(s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-op-tag",text:"PHONE"}),s("a",{href:`tel:${M}`,class:"gcb-op-lbl",text:M}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} Copy",onClick:()=>{navigator.clipboard?.writeText(M).catch(()=>{})}})])]))}r.appendChild(E),T.appendChild(r),P()}function Gs(T,m,P,C){let y=s("div",{class:"gcb-msg bot"}),r=s("div",{class:"gcb-op-card-list"});if(r.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F6A8} Console & Network Errors (${m.length})`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])),!m.length)r.appendChild(s("div",{class:"gcb-op-empty",text:"\u2705 No runtime or HTTP errors captured on this tab."}));else for(let E of m.slice(0,15)){let M=E.error||E.message||`${E.method||"REQ"} ${E.statusCode||"ERR"} ${E.url||""}`;r.appendChild(s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-api-st err",text:E.type==="error"?"JS ERR":`HTTP ${E.statusCode||"ERR"}`}),s("span",{class:"gcb-op-lbl",title:M,text:M.slice(0,72)}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2728 Fix with AI",onClick:()=>P(E)})])]))}y.appendChild(r),T.appendChild(y),C()}function Hs(T,m,P){let C=s("div",{class:"gcb-msg bot"}),y=s("div",{class:"gcb-op-card-list"});y.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:"\u{1F4F8} Tab Screenshot"}),s("div",{style:"display:flex;gap:4px;align-items:center"},[s("a",{href:m,download:`screenshot-${Date.now()}.png`,class:"gcb-img-btn",text:"\u2B07 Download PNG"}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])])),y.appendChild(s("img",{src:m,alt:"Tab screenshot",class:"gcb-rendered-img",style:"max-height:260px;object-fit:contain"})),C.appendChild(y),T.appendChild(C),P()}function Vs(T,m,P){let C=Object.entries(m?.localStorage||{}),y=Object.entries(m?.sessionStorage||{}),r=Array.isArray(m?.cookies)?m.cookies:[],E=s("div",{class:"gcb-msg bot"}),M=s("div",{class:"gcb-op-card-list"});M.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F5C4}\uFE0F Storage (${C.length} local, ${y.length} session, ${r.length} cookies)`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})]));let $=(I,L,Q)=>{M.appendChild(s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:"gcb-op-tag",text:I}),s("span",{class:"gcb-op-lbl",text:`${L}: ${String(Q).slice(0,60)}`}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} Copy",onClick:()=>{navigator.clipboard?.writeText(String(Q)).catch(()=>{})}})])]))};if(!C.length&&!y.length&&!r.length)M.appendChild(s("div",{class:"gcb-op-empty",text:"No localStorage, sessionStorage, or cookies found."}));else{for(let[I,L]of C.slice(0,15))$("LOCAL",I,L);for(let[I,L]of y.slice(0,15))$("SESSION",I,L);for(let I of r.slice(0,15))$("COOKIE",I.name||"",I.value||"")}E.appendChild(M),T.appendChild(E),P()}function Js(T,m,P,C){let{url:y,title:r,audit:E,focusKind:M="full"}=m||{},$=E?.perf||{},I=Array.isArray(E?.a11y?.issues)?E.a11y.issues:[],L=E?.seo||{},Q=Array.isArray(E?.requests)?E.requests:[],de=Array.isArray(E?.cookies)?E.cookies:[],J=E?.storage||{localStorage:{},sessionStorage:{}},we=Q.filter(ce=>ce.type==="fetch"||ce.type==="xhr"||ce.type==="websocket"),N=Q.filter(ce=>ce.type==="error"||ce.statusCode>=400||ce.statusCode===0||!!ce.error),O=globalThis.TDMLib,$e=O?.securityAudit?O.securityAudit(Q,J,de):{findings:[]},ae=Array.isArray($e?.findings)?$e.findings:[],re=I.filter(ce=>ce.severity==="high").length,Y=ae.filter(ce=>ce.severity==="high"||ce.severity==="critical").length,he=s("span",{class:"gcb-usage-pill",style:"display:none",text:""}),Ue=globalThis.TDM_AI_OP;Ue?.compareAndSaveAuditBaseline&&Ue.compareAndSaveAuditBaseline(y||r||"active",{loadMs:$.loadMs||0,a11yCount:I.length,secCount:ae.length,errCount:N.length}).then(ce=>{Array.isArray(ce?.deltas)&&ce.deltas.length&&(he.textContent=`\u0394 ${ce.deltas.join(" \xB7 ")}`,he.style.display="")});let Pe=s("div",{class:"gcb-msg bot"}),ke=s("div",{class:"gcb-op-card-list"});ke.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F9EA} Full Extension Audit \u2014 ${r||y||"Active Tab"}`}),s("div",{style:"display:flex;gap:4px;align-items:center"},[he,s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])])),y&&ke.appendChild(s("div",{class:"gcb-op-sel",text:y}));let xe=(ce,Ce,ye,Fe="",at=[])=>{let Me=s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:`gcb-api-st ${Fe}`,text:ce}),s("span",{class:"gcb-op-lbl",text:`${Ce} \u2014 ${ye}`})])]);if(at.length){let me=s("details",{class:"gcb-api-details",open:M!=="full"},[s("summary",{text:`View ${at.length} finding(s)`}),...at.slice(0,12).map(bt=>s("div",{class:"gcb-op-sel",text:`\u2022 ${bt}`}))]);Me.appendChild(me)}ke.appendChild(Me)};if(M==="full"||M==="perf"){let ce=[$.ttfb!=null?`TTFB ${$.ttfb}ms`:null,$.fcp!=null?`FCP ${$.fcp}ms`:null,$.loadMs!=null?`Load ${$.loadMs}ms`:null,`${$.resourceCount||0} res (${$.transferKB||0} KB)`,$.mem?`Heap ${$.mem.usedMB}MB`:null].filter(Boolean).join(" \xB7 "),Ce=($.slowResources||[]).map(Fe=>`${Fe.dur}ms [${Fe.type}] ${String(Fe.name).slice(0,75)}`),ye=($.loadMs||0)>3500||($.longTasks||0)>3?"err":"ok";xe("PERF","Performance",ce||"No timing entries",ye,Ce)}if(M==="full"||M==="a11y"){let ce=re>0?"err":I.length?"":"ok",Ce=I.map(ye=>`[${ye.severity}] ${ye.msg}${ye.selector?` (${ye.selector})`:""}`);xe("A11Y","Accessibility",`${I.length} issue(s) (${re} high)`,ce,Ce)}if(M==="full"||M==="seo"){let ce=[`Title: ${L.title||"(missing)"}`,`Description: ${L.description?L.description.slice(0,70):"(missing)"}`,`Canonical: ${L.canonical||"(none)"}`,`DOM: ${L.totalNodes||0} nodes \xB7 ${L.scripts||0} scripts \xB7 ${L.brokenImages||0} broken imgs`],Ce=!L.title||!L.description||L.h1Count===0||(L.brokenImages||0)>0?"err":"ok";xe("SEO","SEO & DOM",`${L.h1Count||0} <h1> \xB7 ${L.totalNodes||0} nodes \xB7 ${L.brokenImages||0} broken imgs`,Ce,ce)}if(M==="full"||M==="security"){let ce=ae.map(ye=>`[${ye.severity||"info"}] ${ye.title||ye.msg||ye.category||"Finding"}${ye.url?` \u2014 ${String(ye.url).slice(0,50)}`:""}`),Ce=Y>0?"err":ae.length?"":"ok";xe("SEC","Security Audit",`${ae.length} finding(s) (${Y} high)`,Ce,ce)}if(M==="full"||M==="network"){let ce=N.slice(0,10).map(ye=>`${ye.statusCode||"ERR"} ${ye.method||"JS"} ${String(ye.url||ye.message||"").slice(0,70)}`),Ce=N.length>0?"err":"ok";xe("NET","Network & Runtime",`${we.length} API/WS call(s) \xB7 ${N.length} error(s)`,Ce,ce)}let Le=s("div",{style:"display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"},[s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F310} Open Network",onClick:()=>P("network")}),s("button",{type:"button",class:"gcb-img-btn",text:"\u26A1 Open Perf Lab",onClick:()=>P("perf")}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F6E1}\uFE0F Open Security",onClick:()=>P("security")}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2328\uFE0F Open Console",onClick:()=>P("console")})]);ke.appendChild(Le),Pe.appendChild(ke),T.appendChild(Pe),C()}function Ks(T,m,P,C){let y=globalThis.TDM_AI_OP,r=Array.isArray(m?.assertions)?m.assertions:[],E=!!m?.passedAll,M=(L,Q,de)=>{let J=URL.createObjectURL(new Blob([Q],{type:de})),we=document.createElement("a");we.href=J,we.download=L,we.click(),setTimeout(()=>URL.revokeObjectURL(J),1e3)},$=s("div",{class:"gcb-msg bot"}),I=s("div",{class:"gcb-op-card-list"});I.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`${E?"\u2705 QA PASSED":"\u274C QA FAILED"} \u2014 ${m?.title||m?.url||"Active Tab"}`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F QA Pipeline \xB7 0 tok"})]));for(let L of r)I.appendChild(s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:`gcb-api-st ${L.passed?"ok":"err"}`,text:L.passed?"PASS":"FAIL"}),s("span",{class:"gcb-op-lbl",text:`${L.name} \u2014 ${L.detail}`})])]));I.appendChild(s("div",{style:"display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"},[s("button",{type:"button",class:"gcb-img-btn",text:"\u2B07 QA Report .md",onClick:()=>M(`qa-report-${Date.now()}.md`,y?.buildQaMarkdownReport?y.buildQaMarkdownReport(m):JSON.stringify(m,null,2),"text/markdown")}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2B07 JUnit .xml",onClick:()=>M(`qa-junit-${Date.now()}.xml`,y?.buildQaJunitXml?y.buildQaJunitXml(m):"","application/xml")}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F310} Network",onClick:()=>P("network")}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F3AF} Automation",onClick:()=>P("automation")})])),$.appendChild(I),T.appendChild($),C()}function Ws(T,m,P,C){let y=Array.isArray(m?.routes)?m.routes:[],r=y.filter($=>$.errCount>0||$.brokenImgs>0).length,E=s("div",{class:"gcb-msg bot"}),M=s("div",{class:"gcb-op-card-list"});M.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F577}\uFE0F Route Health Crawl (${y.length} routes \xB7 ${r} with issues)`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})]));for(let $ of y){let I=$.url;try{I=new URL($.url).pathname||"/"}catch{}let L=$.errCount>0||$.brokenImgs>0;M.appendChild(s("div",{class:"gcb-op-el-card"},[s("div",{class:"gcb-op-el-top"},[s("span",{class:`gcb-api-st ${L?"err":"ok"}`,text:L?`${$.errCount} ERR`:"OK"}),s("span",{class:"gcb-op-lbl",title:$.url,text:`${I} (${$.loadMs||0}ms \xB7 ${$.apiCount||0} API \xB7 ${$.brokenImgs||0} img)`}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2197 Open",onClick:()=>P($.url)})])]))}E.appendChild(M),T.appendChild(E),C()}function Ys(T,m,P,C,y){let r=s("div",{class:"gcb-msg bot"}),E=s("div",{class:"gcb-op-card-list"});E.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F4CE} Inject File Upload (${P.length} input found)`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})]));let M=s("select",{class:"gcb-op-select","aria-label":"Target file input"},(P.length?P:[{label:'First <input type="file"> on page',selector:'input[type="file"]'}]).map(L=>s("option",{value:L.selector||'input[type="file"]',text:`${L.label||"File input"} (${L.selector||'input[type="file"]'})`}))),$=s("div",{class:"gcb-op-sel",text:"Choose any file below to attach directly via DataTransfer."}),I=s("input",{type:"file",class:"gcb-op-input",onChange:async()=>{let L=I.files?.[0];if(!L)return;if(L.size>10*1024*1024){$.textContent="\u26A0\uFE0F File too large (>10 MB limit for extension bridge).";return}$.textContent=`\u23F3 Attaching ${L.name}\u2026`;let Q=await L.arrayBuffer(),de=new Uint8Array(Q),J="";for(let N=0;N<de.length;N++)J+=String.fromCharCode(de[N]);let we=await C({action:"operatorAttachFile",tabId:m,selector:M.value,fileName:L.name,mimeType:L.type||"application/octet-stream",base64:btoa(J)});$.textContent=we?.ok?`\u2705 Attached ${we.fileName} (${Math.round((we.size||0)/1024)} KB) to ${we.selector}`:`\u26A0\uFE0F ${we?.error||"Could not attach file"}`}});E.appendChild(s("div",{class:"gcb-op-el-card"},[M,I,$])),r.appendChild(E),T.appendChild(r),y()}function Da(T,m,P,C,y){let r=s("div",{class:"gcb-msg bot"}),E=s("div",{class:"gcb-op-card-list"}),M=m.rect?`${m.rect.width}\xD7${m.rect.height} @ (${m.rect.x}, ${m.rect.y})`:"\u2014";E.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F50E} Element Details: <${m.tag}>${m.id?`#${m.id}`:""}`}),s("span",{class:"gcb-usage-pill",text:`${m.visible?"Visible":"Hidden"} \xB7 ${M}`})]));let $=s("div",{class:"gcb-op-el-card"});$.appendChild(s("code",{class:"gcb-op-sel",text:`CSS: ${m.selector}
-XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Text: ${m.text.slice(0,260)}`})),$.appendChild(s("div",{class:"gcb-op-el-ctrl"},[s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F3AF} Highlight",onClick:()=>C({action:"operatorElementAction",tabId:P,op:"highlight",selector:m.selector})}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F446} Click",onClick:()=>C({action:"operatorElementAction",tabId:P,op:"click",selector:m.selector})}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} Selector",onClick:()=>Jo(m.selector)}),s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} XPath",onClick:()=>Jo(m.xpath)}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2B07 JSON",onClick:()=>Ko(`element-${m.tag}-${Date.now()}.json`,m)})]));let I=s("pre",{class:"gcb-api-run-out",text:JSON.stringify({attributes:m.attributes,dataset:m.dataset,aria:m.aria,styles:m.styles},null,2).slice(0,4e3)}),L=s("summary",{text:"Attributes, dataset (data-*), ARIA & Computed Styles"});$.appendChild(s("details",{class:"gcb-api-details",open:!0},[L,Qt(()=>m,I,"element-details",L),I])),m.outerHTML&&$.appendChild(s("details",{class:"gcb-api-details"},[s("summary",{text:"outerHTML snippet"}),s("pre",{class:"gcb-api-run-out",text:m.outerHTML})])),E.appendChild($),r.appendChild(E),T.appendChild(r),y()}function Qs(T,m,P){let C=s("div",{class:"gcb-msg bot"}),y=s("div",{class:"gcb-op-card-list"}),r=Array.isArray(m?.jsonLd)?m.jsonLd.length:0,E=Array.isArray(m?.embeddedJson)?m.embeddedJson.length:0,M=Object.keys(m?.globals||{}).length,$=Object.keys(m?.meta||{}).length;y.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F9EC} Exposed Page Data (JSON-LD: ${r}, Embedded JSON: ${E}, Globals: ${M}, Meta: ${$})`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})]));let I=s("pre",{class:"gcb-api-run-out",text:JSON.stringify(m,null,2).slice(0,4500)}),L=s("div",{class:"gcb-op-el-card"},[Qt(()=>m,I,"page-exposed-data"),I]);y.appendChild(L),C.appendChild(y),T.appendChild(C),P()}function Tt(T,m,P){let C=s("div",{class:"gcb-msg bot"}),y=s("div",{class:"gcb-op-card-list"}),r=Array.isArray(m?.matches)?m.matches:[],E=r.length===1?r[0]:r;y.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F9E9} ${m.title} \xB7 ${m.path} (${r.length} result${r.length===1?"":"s"})`}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})]));let M=s("pre",{class:"gcb-api-run-out",text:JSON.stringify(E,null,2).slice(0,4500)}),$=s("div",{class:"gcb-op-el-card"},[m.sourceUrl?s("code",{class:"gcb-op-sel",text:m.sourceUrl}):null,Qt(()=>E,M,"jsonpath-extract"),M]);y.appendChild($),C.appendChild(y),T.appendChild(C),P()}function Qo(T,m,P,C){let y=s("div",{class:"gcb-msg bot"}),r=s("div",{class:"gcb-op-card-list"});r.appendChild(s("div",{class:"gcb-op-card-head"},[s("strong",{text:`\u{1F4E6} Expanded / Revealed Data (${String(m||"Element").slice(0,48)})`}),s("div",{style:"display:flex;gap:5px;align-items:center"},[s("button",{type:"button",class:"gcb-img-btn",text:"\u{1F4CB} Copy",onClick:()=>Jo(P)}),s("button",{type:"button",class:"gcb-img-btn",text:"\u2B07 .txt",onClick:()=>{let E=document.createElement("a"),M=URL.createObjectURL(new Blob([P],{type:"text/plain"}));E.href=M,E.download=`revealed-data-${Date.now()}.txt`,E.click(),setTimeout(()=>URL.revokeObjectURL(M),1e3)}}),s("span",{class:"gcb-usage-pill",text:"\u{1F5A5}\uFE0F Local \xB7 0 tok"})])])),r.appendChild(s("div",{class:"gcb-op-el-card"},[s("pre",{class:"gcb-api-run-out",text:String(P||"").slice(0,5e3)})])),y.appendChild(r),T.appendChild(y),C()}var Ra={builtAt:"2026-12-15T12:18:07.872Z",builtShort:"17:48:07"};(function(){"use strict";let T=typeof location<"u"&&location.protocol!=="chrome-extension:";if(T&&!window.__tdmInjectedChatbot)return;if(window.__multiAiWidgetInjectedV3){window.dispatchEvent(new CustomEvent("tdm:open-chatbot"));return}window.__multiAiWidgetInjectedV3=!0;let m=[{id:"teams",icon:"\u{1F4BC}",name:"Teams",title:"Format for Microsoft Teams",prefix:`Format the following into a crisp Microsoft Teams message. Use bold topic headlines, 3-5 concise bullet points, key takeaways, and explicit action items with [@Owner] and [Target Date]:
+(() => {
+  // src/chatbot/config.js
+  var STORAGE_KEYS = {
+    CONFIG: "app_ai_config_v3",
+    SESSIONS: "app_ai_sessions_v3",
+    ACTIVE: "app_ai_active_v3",
+    USAGE: "app_ai_usage_v3",
+    USAGE_LOGS: "app_ai_usage_history_v3",
+    MEMORY: "app_ai_memory_v3",
+    DOCS: "app_ai_docs_v3"
+  };
 
-`,placeholder:"[Paste notes/updates to format for Teams...]"},{id:"mail",icon:"\u2709\uFE0F",name:"Mail",title:"Professional Corporate Email",prefix:`Draft a polished, professional email based on the following notes. Include: 1) A clear Subject Line, 2) Professional Greeting, 3) Executive Summary / Purpose, 4) Structured Body with bullet points, 5) Clear Call to Action / Next Steps, and 6) Formal Sign-off:
+  // src/chatbot/providers.js
+  var PROVIDER_MODELS = {
+    gemini: [
+      { id: "gemini-hydrogen", name: "Gemini Hydrogen (Latest)" },
+      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash (Recommended - Active)" },
+      { id: "gemini-3.8-pro", name: "Gemini 3.8 Pro (Deep Reasoning)" },
+      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
+      { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+      { id: "gemini-2.0-flash", name: "Gemini 2.0 Flash" },
+      { id: "gemini-1.5-flash", name: "Gemini 1.5 Flash (Legacy)" }
+    ],
+    groq: [
+      { id: "qwen/qwen3.8-27b", name: "Qwen 3.8 27B (Recommended - Active)" },
+      { id: "llama-3.1-8b-instant", name: "Llama 3.1 8B Instant (Ultra Fast)" },
+      { id: "llama-3.1-70b-versatile", name: "Llama 3.1 70B Versatile" },
+      { id: "meta-llama/llama-prompt-guard-2-86m", name: "Llama Prompt Guard 2 86M" },
+      { id: "meta-llama/llama-prompt-guard-2-22m", name: "Llama Prompt Guard 2 22M" },
+      { id: "deepseek-r1-distill-llama-70b", name: "DeepSeek R1 Distill 70B" },
+      { id: "mixtral-8x7b-32768", name: "Mixtral 8x7B" },
+      { id: "gemma2-9b-it", name: "Gemma 2 9B IT" }
+    ],
+    openai: [
+      { id: "gpt-4o-mini", name: "GPT-4o Mini (Recommended)" },
+      { id: "gpt-4o", name: "GPT-4o (Omni)" },
+      { id: "gpt-4-turbo", name: "GPT-4 Turbo" }
+    ],
+    copilot: [
+      { id: "gpt-4o", name: "Copilot GPT-4o (Recommended)" },
+      { id: "gpt-4o-mini", name: "Copilot GPT-4o Mini (Fast)" },
+      { id: "o3-mini", name: "Copilot o3-mini (Reasoning)" },
+      { id: "Phi-4", name: "Microsoft Phi-4" }
+    ],
+    ollama: [
+      { id: "llama3.2", name: "Llama 3.2 (Localhost)" },
+      { id: "deepseek-r1:8b", name: "DeepSeek R1 8B (Localhost)" },
+      { id: "qwen2.5-coder", name: "Qwen 2.5 Coder (Localhost)" },
+      { id: "mistral", name: "Mistral (Localhost)" }
+    ],
+    custom: [
+      { id: "custom-model", name: "Custom Endpoint Model" }
+    ]
+  };
+  var DEFAULT_COPILOT_ENDPOINT = "https://models.inference.ai.azure.com/chat/completions";
+  function resolveCopilotRequestConfig(apiKey, model = "gpt-4o", endpointUrl = "") {
+    const cleanUrl = String(endpointUrl || "").trim() || DEFAULT_COPILOT_ENDPOINT;
+    const key = String(apiKey || "").trim();
+    const isAzureOpenAi = /\.openai\.azure\.com/i.test(cleanUrl) || /api-version=/i.test(cleanUrl);
+    const headers = { "Content-Type": "application/json" };
+    if (key) {
+      if (isAzureOpenAi) headers["api-key"] = key;
+      else headers["Authorization"] = `Bearer ${key}`;
+    }
+    return {
+      endpoint: cleanUrl,
+      headers,
+      model: String(model || "gpt-4o").trim() || "gpt-4o",
+      isAzureOpenAi
+    };
+  }
 
-`,placeholder:"[Paste message/notes to draft into a professional email...]"},{id:"official",icon:"\u{1F3DB}\uFE0F",name:"Official",title:"Executive & Formal Brief",prefix:`Format the following into an official documentation brief / executive memo. Structure with standard headers: Executive Summary, Background & Business Context, Core Analysis & Findings, Risk & Impact Assessment, and Recommendations / Sign-off:
+  // src/popup/dom.js
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "className" || k === "class") node.className = String(v);
+      else if (k === "textContent" || k === "text") node.textContent = String(v);
+      else if (k === "dataset" && typeof v === "object") {
+        for (const [dk, dv] of Object.entries(v)) {
+          if (dv != null) node.dataset[dk] = String(dv);
+        }
+      } else if (k.startsWith("on") && typeof v === "function") {
+        node.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (v === true) {
+        node.setAttribute(k, "");
+      } else {
+        node.setAttribute(k, String(v));
+      }
+    }
+    for (const child of children || []) {
+      if (child == null) continue;
+      node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+  function clearEl(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
 
-`,placeholder:"[Paste briefing context to format officially...]"},{id:"format",icon:"\u270D\uFE0F",name:"Check Format",title:"Proofread & Review Formatting",prefix:`Review, proofread, and professionally reformat the following text. Fix grammatical, spelling, and punctuation errors. Organize into clean Markdown headings, structured tables, or bullet lists to maximize clarity and readability while preserving exact meaning:
+  // src/chatbot/ui.js
+  var FONT_SIZE_PRESETS = {
+    smallest: { label: "Smallest", sizePx: 11 },
+    small: { label: "Small", sizePx: 12 },
+    normal: { label: "Normal", sizePx: 13.5 },
+    medium: { label: "Medium", sizePx: 15 },
+    large: { label: "Large", sizePx: 17 },
+    largest: { label: "Largest", sizePx: 19 }
+  };
+  function resolveFontSizePx(key) {
+    return (FONT_SIZE_PRESETS[key] || FONT_SIZE_PRESETS.normal).sizePx;
+  }
+  var DEFAULT_CONTEXT_CHIPS = [
+    { id: "activeTab", label: "Active Tab" },
+    { id: "selectedReq", label: "Selected Request" },
+    { id: "pageErrors", label: "Page Errors" },
+    { id: "domSelection", label: "DOM Selection" }
+  ];
+  function createContextChipsController(container) {
+    const enabled = new Set(DEFAULT_CONTEXT_CHIPS.map((c) => c.id));
+    function render() {
+      clearEl(container);
+      for (const chip of DEFAULT_CONTEXT_CHIPS) {
+        const active = enabled.has(chip.id);
+        const pill = el(
+          "span",
+          {
+            class: `gcb-ctx-chip ${active ? "active" : "muted"}`,
+            title: active ? `Click \xD7 to detach ${chip.label}` : `Click to attach ${chip.label}`
+          },
+          [
+            el("button", {
+              type: "button",
+              class: "gcb-ctx-lbl",
+              text: chip.label,
+              onClick: () => {
+                if (!enabled.has(chip.id)) {
+                  enabled.add(chip.id);
+                  render();
+                }
+              }
+            }),
+            active ? el("button", {
+              type: "button",
+              class: "gcb-ctx-x",
+              "aria-label": `Remove ${chip.label} context`,
+              text: "\xD7",
+              onClick: () => {
+                enabled.delete(chip.id);
+                render();
+              }
+            }) : null
+          ]
+        );
+        container.appendChild(pill);
+      }
+    }
+    render();
+    return {
+      isEnabled: (id) => enabled.has(id),
+      getEnabledIds: () => Array.from(enabled),
+      render
+    };
+  }
 
-`,placeholder:"[Paste raw text to proofread and format...]"},{id:"table",icon:"\u{1F4CA}",name:"Table",title:"Comparative Markdown Table",prefix:`Analyze and organize the following information into a structured Markdown Table with clear columns (e.g., Item, Status/Value, Key Details, Impact), proper column alignments, and a concise takeaway below:
+  // src/chatbot/markdown.js
+  function escapeHtml(s) {
+    const win = (
+      /** @type {any} */
+      typeof window !== "undefined" ? window : null
+    );
+    if (win?.TDM_LIB && typeof win.TDM_LIB.escHtml === "function") {
+      return win.TDM_LIB.escHtml(s || "");
+    }
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function isSafeImageUrl(url) {
+    const s = String(url || "").trim();
+    return /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(s) || /^blob:/i.test(s) || /^https?:\/\//i.test(s);
+  }
+  function sanitizeSvg(rawSvg) {
+    try {
+      const doc = new DOMParser().parseFromString(String(rawSvg || ""), "image/svg+xml");
+      if (doc.querySelector("parsererror")) return "";
+      const root = doc.documentElement;
+      if (!root || root.tagName.toLowerCase() !== "svg") return "";
+      const ALLOWED_TAGS = /* @__PURE__ */ new Set([
+        "svg",
+        "g",
+        "path",
+        "rect",
+        "circle",
+        "ellipse",
+        "line",
+        "polyline",
+        "polygon",
+        "text",
+        "tspan",
+        "defs",
+        "lineargradient",
+        "radialgradient",
+        "stop",
+        "clippath",
+        "mask",
+        "pattern",
+        "title",
+        "desc",
+        "symbol",
+        "marker"
+      ]);
+      const URL_ATTRS = /* @__PURE__ */ new Set(["href", "xlink:href", "src"]);
+      const walk = (node) => {
+        for (const child of Array.from(node.children)) {
+          const tag = child.tagName.toLowerCase();
+          if (!ALLOWED_TAGS.has(tag)) {
+            child.remove();
+            continue;
+          }
+          for (const attr of Array.from(child.attributes)) {
+            const name = attr.name.toLowerCase();
+            const val = attr.value.trim();
+            if (name.startsWith("on")) {
+              child.removeAttribute(attr.name);
+            } else if (URL_ATTRS.has(name) && !/^#/.test(val)) {
+              child.removeAttribute(attr.name);
+            } else if (name === "style" && /expression\s*\(|javascript:|@import|url\s*\(/i.test(val)) {
+              child.removeAttribute(attr.name);
+            }
+          }
+          walk(child);
+        }
+      };
+      for (const attr of Array.from(root.attributes)) {
+        if (attr.name.toLowerCase().startsWith("on")) root.removeAttribute(attr.name);
+      }
+      walk(root);
+      return new XMLSerializer().serializeToString(root);
+    } catch (_) {
+      return "";
+    }
+  }
+  function inlineFmt(s) {
+    const inlines = [];
+    const rawHtmlTokens = [];
+    s = s.replace(/`([^`\n]+)`/g, (_m, code) => {
+      const i = inlines.length;
+      inlines.push(code);
+      return "INL" + i + "";
+    });
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;|\s+"([^"]*)")?\)/g, (_m, alt, rawHref) => {
+      const cleanHref = String(rawHref || "").trim().replace(/&amp;/g, "&");
+      if (!isSafeImageUrl(cleanHref)) {
+        return escapeHtml(alt || cleanHref);
+      }
+      const i = rawHtmlTokens.length;
+      const altText = alt || "Generated Image";
+      rawHtmlTokens.push(
+        `<div class="gcb-image-card"><div class="gcb-image-header"><span class="gcb-image-badge">\u{1F3A8} ${altText}</span><div class="gcb-image-actions"><button type="button" class="gcb-img-btn" data-act="download-img">\u{1F4BE} Download</button><button type="button" class="gcb-img-btn" data-act="zoom-img">\u{1F50D} Zoom</button></div></div><div class="gcb-image-preview"><img src="${escapeHtml(cleanHref)}" alt="${altText}" class="gcb-rendered-img" loading="lazy" /></div></div>`
+      );
+      return "IMG" + i + "";
+    });
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label, href) => {
+      const cleanHref = String(href || "").trim().replace(/&amp;/g, "&");
+      const safe = /^https?:\/\//i.test(cleanHref) ? escapeHtml(cleanHref) : "#";
+      return `<a href="${safe}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+    s = s.replace(
+      /\u0003IMG(\d+)\u0003/g,
+      (_m, i) => rawHtmlTokens[parseInt(i, 10)] || ""
+    );
+    s = s.replace(
+      /\u0003INL(\d+)\u0003/g,
+      (_m, i) => '<code class="gcb-inline-code">' + escapeHtml(inlines[parseInt(i, 10)]) + "</code>"
+    );
+    return s;
+  }
 
-`,placeholder:"[Paste data/topics to compare in a table...]"},{id:"diagram",icon:"\u{1F4D0}",name:"Diagram",title:"Mermaid Flowchart / Sequence",prefix:"Explain and visualize the following architecture or workflow using a clean Mermaid diagram (```mermaid ... ``` flowchart TD or sequenceDiagram). Provide a step-by-step breakdown below it:\n\n",placeholder:"[Describe the workflow or architecture to diagram...]"},{id:"image",icon:"\u{1F3A8}",name:"Image Gen",title:"Generate Image / Visual Asset",prefix:"/image ",placeholder:"a futuristic cyberpunk neural interface with glowing holograms..."},{id:"audit",icon:"\u26A1",name:"Code Audit",title:"Security & Bug Audit",prefix:`Perform a thorough code review on the following. Identify OWASP security risks, performance bottlenecks, and potential runtime bugs. Provide the refactored code and explanations:
+  // src/chatbot/operator-ui.js
+  function downloadJsonFile(filename, data) {
+    const txt = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(new Blob([txt], { type: "application/json" }));
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  }
+  function copyJsonText(data) {
+    const txt = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    navigator.clipboard?.writeText(txt).catch(() => {
+    });
+  }
+  function tryParseJson(val) {
+    if (typeof val !== "string") return val;
+    try {
+      return JSON.parse(val);
+    } catch (_) {
+      return val;
+    }
+  }
+  function createTabBarController(sendBg, getTabId, setTabId, tabBarEl) {
+    let cachedTabs = [];
+    async function refresh() {
+      const res = await sendBg({ action: "listTabs" });
+      if (!res?.ok || !Array.isArray(res.tabs)) return cachedTabs;
+      cachedTabs = res.tabs;
+      const prevId = getTabId();
+      const stillOpen = prevId != null && cachedTabs.some((t) => t.id === prevId);
+      const currentId = stillOpen ? prevId : cachedTabs.find((t) => t.active)?.id ?? cachedTabs[0]?.id ?? null;
+      if (currentId !== prevId) setTabId(currentId);
+      clearEl(tabBarEl);
+      if (!cachedTabs.length) {
+        tabBarEl.appendChild(el("span", { class: "gcb-tab-empty", text: "No inspectable http(s) tabs open" }));
+        return cachedTabs;
+      }
+      for (const t of cachedTabs) {
+        const isCtrl = t.id === currentId;
+        let host = "";
+        try {
+          host = new URL(t.url).hostname.replace(/^www\./, "");
+        } catch (_) {
+        }
+        const label = (t.title || host || `Tab ${t.id}`).slice(0, 22);
+        const pill = el("div", {
+          class: `gcb-tab-pill ${isCtrl ? "active" : ""}`,
+          title: `${t.title || ""}
+${t.url || ""}`
+        });
+        const switchBtn = el(
+          "button",
+          {
+            type: "button",
+            class: "gcb-tab-switch",
+            "aria-label": `Control tab ${t.title || t.id}`,
+            onClick: async () => {
+              setTabId(t.id);
+              await sendBg({ action: "switchTab", tabId: t.id });
+              refresh();
+            }
+          },
+          [
+            el("span", { class: `gcb-tab-dot ${isCtrl ? "live" : ""}` }),
+            el("span", { class: "gcb-tab-title", text: label })
+          ]
+        );
+        const closeBtn = el("button", {
+          type: "button",
+          class: "gcb-tab-x",
+          title: "Close tab",
+          "aria-label": `Close tab ${t.title || t.id}`,
+          text: "\xD7",
+          onClick: async (e) => {
+            e.stopPropagation();
+            await sendBg({ action: "closeTab", tabId: t.id });
+            if (getTabId() === t.id) setTabId(null);
+            setTimeout(refresh, 150);
+          }
+        });
+        pill.appendChild(switchBtn);
+        pill.appendChild(closeBtn);
+        tabBarEl.appendChild(pill);
+      }
+      return cachedTabs;
+    }
+    return { refresh, getTabs: () => cachedTabs };
+  }
+  function smartSampleValue(item) {
+    const hint = `${item.type || ""} ${item.label || ""} ${item.selector || ""}`.toLowerCase();
+    if (/email|e-mail/.test(hint)) return "qa.user@example.com";
+    if (/phone|mobile|tel|contact/.test(hint)) return "+1-555-019-2834";
+    if (/url|website|link/.test(hint)) return "https://example.com";
+    if (/date/.test(hint)) return "2026-12-13";
+    if (/number|qty|amount|age|zip|code/.test(hint)) return "42";
+    if (/search|query|find/.test(hint)) return "dashboard";
+    if (/first.?name/.test(hint)) return "Alex";
+    if (/last.?name/.test(hint)) return "Morgan";
+    if (/name|user/.test(hint)) return "Alex Morgan";
+    if (item.tag === "textarea" || /comment|message|note|desc/.test(hint)) return "Automated test note from STARAGENT.";
+    return "Sample text";
+  }
+  function appendOperatorElementsCard(streamEl, kind, items, tabId, sendBg, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    const filterInp = (
+      /** @type {HTMLInputElement} */
+      el("input", {
+        type: "text",
+        class: "gcb-op-input",
+        placeholder: `Filter ${kind}\u2026`,
+        style: "max-width:140px;padding:2px 7px;font-size:0.68rem"
+      })
+    );
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F9ED} Found ${items.length} ${kind}` }),
+        el("div", { style: "display:flex;gap:6px;align-items:center" }, [
+          items.length > 5 ? filterInp : null,
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: `Export all ${items.length} ${kind} as JSON`,
+            text: "\u2B07 JSON",
+            onClick: () => downloadJsonFile(`${kind}-${Date.now()}.json`, items)
+          }),
+          el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Interactive" })
+        ])
+      ])
+    );
+    const listWrap = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
+    const clickAndReveal = async (item) => {
+      const res = await sendBg({ action: "operatorElementAction", tabId, op: "click", selector: item.clickSelector || item.selector });
+      if (res?.ok && res.revealedJson != null) {
+        appendOperatorJsonResultCard(
+          streamEl,
+          { title: `Revealed JSON (${item.label || item.tag})`, path: "$", matches: [res.revealedJson], sourceUrl: item.selector },
+          scrollFn
+        );
+      } else if (res?.ok && res.revealedText) {
+        appendOperatorRevealedCard(streamEl, item.label || item.selector, res.revealedText, scrollFn);
+      }
+      return res;
+    };
+    const renderItems = (q) => {
+      clearEl(listWrap);
+      const ql = q.trim().toLowerCase();
+      const matched = ql ? items.filter(
+        (it) => `${it.label || ""} ${it.href || ""} ${it.selector || ""}`.toLowerCase().includes(ql)
+      ) : items;
+      if (!matched.length) {
+        listWrap.appendChild(el("div", { class: "gcb-op-empty", text: `No matching ${kind} found.` }));
+        return;
+      }
+      for (const item of matched.slice(0, ql ? 120 : 60)) {
+        const card = el("div", { class: "gcb-op-el-card" });
+        const titleRow = el("div", { class: "gcb-op-el-top" }, [
+          el("span", { class: "gcb-op-tag", text: `<${item.tag}>` }),
+          el("span", { class: "gcb-op-lbl", text: item.label || item.selector }),
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Inspect full attributes, styles, ARIA & XPath",
+            text: "\u{1F50E} Details",
+            onClick: async () => {
+              const dRes = await sendBg({ action: "operatorInspectElement", tabId, query: item.selector });
+              if (dRes?.ok && dRes.element) {
+                appendOperatorElementDetailCard(streamEl, dRes.element, tabId, sendBg, scrollFn);
+              }
+            }
+          }),
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Highlight element on page",
+            text: "\u{1F3AF} Highlight",
+            onClick: () => sendBg({ action: "operatorElementAction", tabId, op: "highlight", selector: item.selector })
+          })
+        ]);
+        card.appendChild(titleRow);
+        card.appendChild(
+          el("code", {
+            class: "gcb-op-sel",
+            text: item.href ? `${item.href} \xB7 ${item.selector}` : item.selector
+          })
+        );
+        const controls = el("div", { class: "gcb-op-el-ctrl" });
+        if (item.tag === "select" && Array.isArray(item.options) && item.options.length) {
+          const sel = (
+            /** @type {HTMLSelectElement} */
+            el("select", { class: "gcb-op-select", "aria-label": item.label || "Select option" })
+          );
+          for (const o of item.options) {
+            sel.appendChild(el("option", { value: o.value, selected: o.selected, text: o.text || o.value }));
+          }
+          sel.addEventListener("change", () => {
+            sendBg({ action: "operatorElementAction", tabId, op: "select", selector: item.selector, value: sel.value });
+          });
+          controls.appendChild(sel);
+        } else if (item.type === "checkbox" || item.type === "radio" || kind === "checkboxes") {
+          const chk = (
+            /** @type {HTMLInputElement} */
+            el("input", {
+              type: item.type === "radio" ? "radio" : "checkbox",
+              checked: Boolean(item.checked),
+              "aria-label": item.label || "Toggle"
+            })
+          );
+          const stateLbl = el("span", { class: "ws-note", text: item.checked ? "Checked" : "Unchecked" });
+          chk.addEventListener("change", async () => {
+            await sendBg({ action: "operatorElementAction", tabId, op: "toggle", selector: item.selector });
+            stateLbl.textContent = chk.checked ? "Checked" : "Unchecked";
+          });
+          controls.appendChild(chk);
+          controls.appendChild(stateLbl);
+        } else if (item.tag === "input" || item.tag === "textarea") {
+          const inp = (
+            /** @type {HTMLInputElement | HTMLTextAreaElement} */
+            el(item.tag === "textarea" ? "textarea" : "input", {
+              type: item.tag === "textarea" ? void 0 : "text",
+              rows: item.tag === "textarea" ? "2" : void 0,
+              class: "gcb-op-input",
+              value: item.value || "",
+              placeholder: `Type value for ${item.label}\u2026`
+            })
+          );
+          const autoFillBtn = el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Auto-fill smart sample value onto page",
+            text: "\u26A1 Auto-Fill",
+            onClick: async () => {
+              const val = smartSampleValue(item);
+              inp.value = val;
+              await sendBg({ action: "operatorElementAction", tabId, op: "fill", selector: item.selector, value: val });
+            }
+          });
+          const fillBtn = el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            text: "\u270F\uFE0F Fill",
+            onClick: () => sendBg({ action: "operatorElementAction", tabId, op: "fill", selector: item.selector, value: inp.value })
+          });
+          const searchBtn = el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: item.relatedButtonSelector ? `Fill & click related button (${item.relatedButtonLabel || "Search"})` : "Fill & submit",
+            text: `\u{1F50D} ${item.relatedButtonLabel ? item.relatedButtonLabel.slice(0, 14) : "Search"}`,
+            onClick: async () => {
+              const val = inp.value || smartSampleValue(item);
+              inp.value = val;
+              await sendBg({ action: "operatorElementAction", tabId, op: "fill", selector: item.selector, value: val });
+              if (item.relatedButtonSelector) {
+                await sendBg({ action: "operatorElementAction", tabId, op: "click", selector: item.relatedButtonSelector });
+              } else {
+                await sendBg({ action: "operatorElementAction", tabId, op: "submit", selector: item.selector });
+              }
+            }
+          });
+          controls.appendChild(inp);
+          controls.appendChild(autoFillBtn);
+          controls.appendChild(fillBtn);
+          controls.appendChild(searchBtn);
+        } else if (item.tag === "a") {
+          const hrefOk = /^https?:\/\//i.test(item.href || "");
+          if (hrefOk) {
+            controls.appendChild(
+              el("a", {
+                href: item.href,
+                target: "_blank",
+                rel: "noopener noreferrer",
+                class: "gcb-img-btn",
+                text: "\u{1F517} Open"
+              })
+            );
+          }
+          controls.appendChild(
+            el("button", {
+              type: "button",
+              class: "gcb-img-btn",
+              text: "\u{1F4CB} Copy",
+              onClick: () => {
+                navigator.clipboard?.writeText(item.href || item.selector).catch(() => {
+                });
+              }
+            })
+          );
+          controls.appendChild(
+            el("button", {
+              type: "button",
+              class: "gcb-img-btn",
+              text: "\u{1F446} Click",
+              onClick: () => clickAndReveal(item)
+            })
+          );
+        } else {
+          controls.appendChild(
+            el("button", {
+              type: "button",
+              class: "gcb-img-btn",
+              text: "\u{1F446} Click",
+              onClick: () => clickAndReveal(item)
+            })
+          );
+        }
+        const saveStepBtn = el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Save as step in Automation Studio",
+          text: "\u{1F4BE} Step",
+          onClick: () => {
+            const win = (
+              /** @type {any} */
+              window
+            );
+            if (win.TDMAU && Array.isArray(win.TDMAU.steps)) {
+              const type = item.tag === "select" ? "select" : item.tag === "input" || item.tag === "textarea" ? "fill" : "click";
+              win.TDMAU.steps.push({
+                enabled: true,
+                type,
+                selector: item.selector,
+                label: `Op: ${item.label || item.tag}`,
+                ts: Date.now()
+              });
+              win.TDM?.emit?.("automationState", win.TDMWS?.automation?.getState?.());
+              saveStepBtn.textContent = "\u2713 Saved";
+            }
+          }
+        });
+        controls.appendChild(saveStepBtn);
+        card.appendChild(controls);
+        listWrap.appendChild(card);
+      }
+      if (!ql && items.length > 60) {
+        const showMoreBtn = el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: `Show all ${items.length} ${kind}`,
+          onClick: () => {
+            clearEl(listWrap);
+            for (const item of items) {
+              const c = el("div", { class: "gcb-op-el-card" }, [
+                el("div", { class: "gcb-op-el-top" }, [
+                  el("span", { class: "gcb-op-tag", text: `<${item.tag}>` }),
+                  el("span", { class: "gcb-op-lbl", text: item.label || item.selector }),
+                  el("button", {
+                    type: "button",
+                    class: "gcb-img-btn",
+                    text: "\u{1F446} Click",
+                    onClick: () => clickAndReveal(item)
+                  })
+                ]),
+                el("code", { class: "gcb-op-sel", text: item.href ? `${item.href} \xB7 ${item.selector}` : item.selector })
+              ]);
+              listWrap.appendChild(c);
+            }
+          }
+        });
+        listWrap.appendChild(showMoreBtn);
+      }
+    };
+    renderItems("");
+    filterInp.addEventListener("input", () => renderItems(filterInp.value));
+    box.appendChild(listWrap);
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorImagesCard(streamEl, shadow, images, scrollFn) {
+    const safeImgs = images.filter((im) => isSafeImageUrl(im.src)).slice(0, 36);
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F5BC}\uFE0F Found ${images.length} image(s) (showing ${safeImgs.length})` }),
+        el("div", { style: "display:flex;gap:4px;align-items:center" }, [
+          safeImgs.length ? el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Export image list JSON & trigger downloads",
+            text: "\u2B07 Download All",
+            onClick: () => {
+              const manifest = JSON.stringify(safeImgs.map((im) => ({ src: im.src, alt: im.alt || "", width: im.width || 0, height: im.height || 0 })), null, 2);
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(new Blob([manifest], { type: "application/json" }));
+              a.download = `images-${Date.now()}.json`;
+              a.click();
+              URL.revokeObjectURL(a.href);
+            }
+          }) : null,
+          el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+        ])
+      ])
+    );
+    if (!safeImgs.length) {
+      box.appendChild(el("div", { class: "gcb-op-empty", text: "No displayable images found on this page." }));
+    } else {
+      const grid = el("div", { class: "gcb-op-img-grid" });
+      for (const im of safeImgs) {
+        const tile = el("div", { class: "gcb-op-img-tile" });
+        const thumb = el("img", {
+          src: im.src,
+          alt: im.alt || "Page image",
+          loading: "lazy",
+          class: "gcb-op-img-thumb"
+        });
+        const meta = el("div", {
+          class: "gcb-op-img-meta",
+          text: im.width && im.height ? `${im.width}\xD7${im.height}` : im.kind || "img"
+        });
+        const actions = el("div", { class: "gcb-op-img-acts" }, [
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Preview image",
+            text: "\u{1F441}\uFE0F",
+            onClick: () => {
+              const modal = el("div", { class: "gcb-lightbox open" }, [
+                el("div", { class: "gcb-lightbox-inner" }, [
+                  el("img", { src: im.src, alt: im.alt || "Preview" }),
+                  el("div", { class: "gcb-lightbox-bar" }, [
+                    el("span", { text: im.alt || `${im.width || "?"}\xD7${im.height || "?"}` }),
+                    el("button", {
+                      type: "button",
+                      class: "gcb-img-btn",
+                      text: "\u2715 Close",
+                      onClick: () => modal.remove()
+                    })
+                  ])
+                ])
+              ]);
+              modal.addEventListener("click", (e) => {
+                if (e.target === modal) modal.remove();
+              });
+              (shadow.getElementById("gcbPanel") || shadow).appendChild(modal);
+            }
+          }),
+          el("a", {
+            href: im.src,
+            download: (im.alt || "image").replace(/[^a-z0-9_-]/gi, "_").slice(0, 30) || "image",
+            target: "_blank",
+            rel: "noopener noreferrer",
+            class: "gcb-img-btn",
+            title: "Download image",
+            text: "\u2B07"
+          }),
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Copy image URL",
+            text: "\u{1F4CB}",
+            onClick: () => {
+              navigator.clipboard?.writeText(im.src).catch(() => {
+              });
+            }
+          })
+        ]);
+        tile.appendChild(thumb);
+        tile.appendChild(meta);
+        tile.appendChild(actions);
+        grid.appendChild(tile);
+      }
+      box.appendChild(grid);
+    }
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function parseGraphqlInfo(api) {
+    const raw = api?.requestBody;
+    if (!raw) return null;
+    try {
+      const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const queryStr = typeof obj?.query === "string" ? obj.query.trim() : "";
+      if (!queryStr) return null;
+      const opType = /^mutation\b/i.test(queryStr) ? "mutation" : /^subscription\b/i.test(queryStr) ? "subscription" : "query";
+      const nameMatch = queryStr.match(/^(?:query|mutation|subscription)\s+([A-Za-z0-9_]+)/i);
+      const opName = obj?.operationName || nameMatch?.[1] || "GraphQL";
+      return { opType, opName: String(opName) };
+    } catch (_) {
+      return null;
+    }
+  }
+  function buildJsonToolsBar(getData, outputPre, filePrefix, summaryEl) {
+    const jpInput = (
+      /** @type {HTMLInputElement} */
+      el("input", {
+        type: "text",
+        class: "gcb-op-input",
+        placeholder: "JSONPath e.g. $.data[*] or $..id",
+        style: "flex:1;min-width:120px;padding:2px 7px;font-size:0.66rem;font-family:monospace"
+      })
+    );
+    const applyJp = () => {
+      const q = jpInput.value.trim();
+      const raw = getData();
+      const parsed = tryParseJson(raw);
+      if (!q) {
+        const fullTxt = typeof parsed === "string" ? parsed : JSON.stringify(parsed, null, 2);
+        outputPre.textContent = (fullTxt || "(empty)").slice(0, 4e3);
+        if (summaryEl && summaryEl.dataset.baseTitle) summaryEl.textContent = summaryEl.dataset.baseTitle;
+        return;
+      }
+      const aiOp = (
+        /** @type {any} */
+        globalThis.TDM_AI_OP
+      );
+      if (!aiOp?.evalJsonPath || parsed == null || typeof parsed !== "object") {
+        outputPre.textContent = "\u26A0\uFE0F JSONPath requires a valid JSON object or array.";
+        return;
+      }
+      try {
+        const hits = aiOp.evalJsonPath(parsed, q);
+        const displayVal = hits.length === 1 ? hits[0] : hits;
+        if (summaryEl) {
+          if (!summaryEl.dataset.baseTitle) summaryEl.dataset.baseTitle = summaryEl.textContent || "";
+          summaryEl.textContent = `${summaryEl.dataset.baseTitle} \xB7 JSONPath (${hits.length} match${hits.length === 1 ? "" : "es"})`;
+        }
+        outputPre.textContent = JSON.stringify(displayVal, null, 2).slice(0, 4e3);
+      } catch (err) {
+        outputPre.textContent = `\u26A0\uFE0F ${err instanceof Error ? err.message : String(err)}`;
+      }
+    };
+    jpInput.addEventListener("input", applyJp);
+    const getActiveExport = () => {
+      const q = jpInput.value.trim();
+      const parsed = tryParseJson(getData());
+      const aiOp = (
+        /** @type {any} */
+        globalThis.TDM_AI_OP
+      );
+      if (q && aiOp?.evalJsonPath && parsed && typeof parsed === "object") {
+        try {
+          const hits = aiOp.evalJsonPath(parsed, q);
+          return hits.length === 1 ? hits[0] : hits;
+        } catch (_) {
+        }
+      }
+      return parsed;
+    };
+    return el("div", { style: "display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0" }, [
+      jpInput,
+      el("button", {
+        type: "button",
+        class: "gcb-img-btn",
+        title: "Copy full or filtered JSON",
+        text: "\u{1F4CB} Copy JSON",
+        onClick: () => copyJsonText(getActiveExport())
+      }),
+      el("button", {
+        type: "button",
+        class: "gcb-img-btn",
+        title: "Download full or filtered JSON file",
+        text: "\u2B07 .json",
+        onClick: () => downloadJsonFile(`${filePrefix}-${Date.now()}.json`, getActiveExport())
+      })
+    ]);
+  }
+  function appendOperatorApisCard(streamEl, apis, tabId, sendBg, scrollFn, onOpenInExtension) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    const errCount = apis.filter((r) => r.statusCode >= 400 || r.statusCode === 0 || !!r.error).length;
+    let modeFilter = "all";
+    let currentFiltered = [...apis];
+    const searchInp = (
+      /** @type {HTMLInputElement} */
+      el("input", {
+        type: "text",
+        class: "gcb-op-input",
+        placeholder: "Filter URL, method, status, body\u2026",
+        style: "max-width:170px;padding:2px 7px;font-size:0.68rem"
+      })
+    );
+    const mkFilterChip = (label, mode) => el("button", {
+      type: "button",
+      class: `gcb-img-btn${mode === "all" ? " active" : ""}`,
+      text: label,
+      "data-api-mode": mode,
+      onClick: (ev) => {
+        modeFilter = mode;
+        box.querySelectorAll("[data-api-mode]").forEach((b) => b.classList.toggle("active", b === ev.currentTarget));
+        renderApiList(false);
+      }
+    });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head", style: "flex-wrap:wrap" }, [
+        el("strong", { text: `\u{1F4E1} API Traffic (${apis.length} total, ${errCount} errors)` }),
+        el("div", { style: "display:flex;gap:4px;align-items:center;flex-wrap:wrap" }, [
+          searchInp,
+          mkFilterChip("All", "all"),
+          mkFilterChip("Failed", "err"),
+          mkFilterChip("WS", "ws"),
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            title: "Download filtered API traffic as JSON",
+            text: "\u2B07 JSON",
+            onClick: () => downloadJsonFile(`api-traffic-${Date.now()}.json`, currentFiltered)
+          }),
+          el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+        ])
+      ])
+    );
+    const listWrap = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
+    const renderSingleApiCard = (api) => {
+      const st = api.statusCode ?? (api.error ? "ERR" : "pending");
+      const isErr = typeof api.statusCode === "number" && api.statusCode >= 400 || !!api.error;
+      const ms = api.responseTime != null ? `${Math.round(api.responseTime)}ms` : "\u2014";
+      let shortPath = api.url || "";
+      try {
+        const u = new URL(api.url);
+        shortPath = u.pathname + u.search;
+      } catch (_) {
+      }
+      const gql = parseGraphqlInfo(api);
+      const wsBadge = api.type === "websocket" || api.type === "sse" ? `${api.type.toUpperCase()}${Array.isArray(api.wsFrames) ? ` (${api.wsFrames.length})` : ""}` : "";
+      const card = el("div", { class: "gcb-op-el-card" });
+      card.appendChild(
+        el("div", { class: "gcb-op-el-top" }, [
+          el("span", { class: "gcb-op-tag", text: gql ? `GQL:${gql.opType.toUpperCase()}` : wsBadge || String(api.method || "GET").toUpperCase() }),
+          el("span", {
+            class: "gcb-op-lbl",
+            title: api.url || "",
+            text: gql ? `${gql.opName} \xB7 ${shortPath}` : shortPath.length > 56 ? shortPath.slice(0, 54) + "\u2026" : shortPath
+          }),
+          el("span", {
+            class: `gcb-api-st ${isErr ? "err" : "ok"}`,
+            text: `${st} \xB7 ${ms}`
+          })
+        ])
+      );
+      let lastLiveResponseData = api.responseBody ?? null;
+      const runSummary = el("summary", { text: "Live Response" });
+      const runResultBox = el("pre", { class: "gcb-api-run-out" });
+      const liveJsonBar = buildJsonToolsBar(() => lastLiveResponseData, runResultBox, "api-response", runSummary);
+      const runDetails = (
+        /** @type {HTMLDetailsElement} */
+        el("details", { class: "gcb-api-details", open: true, style: "display:none" }, [runSummary, liveJsonBar, runResultBox])
+      );
+      const execReplay = async (method, url, hdrs, bodyStr) => {
+        runDetails.style.display = "";
+        runDetails.open = true;
+        if (/^wss?:/i.test(url || "") || api.type === "websocket") {
+          const frames = Array.isArray(api.wsFrames) ? api.wsFrames : [];
+          lastLiveResponseData = frames;
+          runSummary.dataset.baseTitle = `WebSocket Stream \xB7 ${frames.length} frame(s)`;
+          runSummary.textContent = runSummary.dataset.baseTitle;
+          runResultBox.textContent = frames.length ? frames.slice(-30).map((f) => `[${f.dir || "msg"}] ${typeof f.data === "string" ? f.data : JSON.stringify(f.data)}`).join("\n") : `WebSocket URL: ${url}
+(No frames captured yet \u2014 interact with the page to stream live frames.)`;
+          return;
+        }
+        if (!tabId) {
+          runSummary.textContent = "Live Response \xB7 \u26A0\uFE0F No tab";
+          runResultBox.textContent = "\u26A0\uFE0F No browser tab attached.";
+          return;
+        }
+        runSummary.textContent = "Live Response \xB7 \u23F3 Running\u2026";
+        runResultBox.textContent = "Executing request in controlled tab\u2026";
+        runResultBox.classList.add("running");
+        const sendBody = bodyStr && !["GET", "HEAD"].includes(String(method || "GET").toUpperCase()) ? bodyStr : void 0;
+        let res;
+        try {
+          res = await sendBg({
+            action: "executeInTab",
+            tabId,
+            fetchArgs: [url, { method: method || "GET", headers: hdrs, ...sendBody ? { body: sendBody } : {} }]
+          });
+        } finally {
+          runResultBox.classList.remove("running");
+        }
+        const r = res?.result;
+        if (!res?.ok || !r?.ok) {
+          lastLiveResponseData = { error: r?.error || res?.error || "Request failed" };
+          runSummary.dataset.baseTitle = "Live Response \xB7 \u274C Failed";
+          runSummary.textContent = runSummary.dataset.baseTitle;
+          runResultBox.textContent = `\u274C ${r?.error || res?.error || "Request failed"}`;
+        } else {
+          let formatted = r.text || "";
+          lastLiveResponseData = formatted;
+          try {
+            const parsed = JSON.parse(formatted);
+            lastLiveResponseData = parsed;
+            formatted = JSON.stringify(parsed, null, 2);
+          } catch (_) {
+          }
+          runSummary.dataset.baseTitle = `Live Response \xB7 HTTP ${r.status} ${r.statusText || ""} (${r.elapsed}ms)`;
+          runSummary.textContent = runSummary.dataset.baseTitle;
+          runResultBox.textContent = formatted.slice(0, 4e3) || "(empty body)";
+        }
+      };
+      const defaultHdrs = {};
+      for (const [k, v] of Object.entries(api.requestHeaders || {})) {
+        if (!/^(host|content-length|connection|origin|referer)$/i.test(k)) {
+          defaultHdrs[k] = v;
+        }
+      }
+      const defaultBody = api.requestBody != null ? typeof api.requestBody === "string" ? api.requestBody : JSON.stringify(api.requestBody, null, 2) : "";
+      const editBox = el("div", {
+        style: "display:none;flex-direction:column;gap:5px;padding:6px;margin-top:4px;border-radius:6px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.22)"
+      });
+      const edMethod = (
+        /** @type {HTMLSelectElement} */
+        el(
+          "select",
+          { class: "gcb-op-select", style: "max-width:90px", "aria-label": "HTTP Method" },
+          ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].map(
+            (m) => el("option", { value: m, text: m, selected: String(api.method || "GET").toUpperCase() === m })
+          )
+        )
+      );
+      const edUrl = (
+        /** @type {HTMLInputElement} */
+        el("input", { type: "text", class: "gcb-op-input", value: api.url || "", style: "flex:1", "aria-label": "Request URL" })
+      );
+      const edHdrs = (
+        /** @type {HTMLTextAreaElement} */
+        el("textarea", { class: "gcb-op-input", rows: "2", placeholder: "Headers JSON", style: "font-family:monospace;font-size:0.65rem", value: JSON.stringify(defaultHdrs, null, 2) })
+      );
+      const edBody = (
+        /** @type {HTMLTextAreaElement} */
+        el("textarea", { class: "gcb-op-input", rows: "3", placeholder: "Request Body (JSON or raw text)", style: "font-family:monospace;font-size:0.65rem", value: defaultBody })
+      );
+      editBox.appendChild(el("div", { style: "display:flex;gap:5px" }, [edMethod, edUrl]));
+      editBox.appendChild(edHdrs);
+      editBox.appendChild(edBody);
+      editBox.appendChild(
+        el("div", { style: "display:flex;gap:6px;justify-content:flex-end" }, [
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            text: "\u25B6 Execute Edited",
+            onClick: async () => {
+              let parsedHdrs = defaultHdrs;
+              try {
+                parsedHdrs = JSON.parse(edHdrs.value || "{}");
+              } catch (_) {
+              }
+              await execReplay(edMethod.value, edUrl.value.trim(), parsedHdrs, edBody.value);
+            }
+          })
+        ])
+      );
+      const btnRow = el("div", { class: "gcb-op-el-ctrl" }, [
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Replay request in controlled browser tab",
+          text: "\u25B6 Run",
+          onClick: () => execReplay(api.method || "GET", api.url, defaultHdrs, defaultBody)
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Modify method, URL, headers or JSON body before running",
+          text: "\u270F\uFE0F Edit",
+          onClick: () => {
+            editBox.style.display = editBox.style.display === "none" ? "flex" : "none";
+          }
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Inspect request in Extension Runner / Network tab",
+          text: "\u{1F50D} Inspect",
+          onClick: () => {
+            if (onOpenInExtension) onOpenInExtension(api);
+          }
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Copy as cURL command",
+          text: "\u{1F4CB} cURL",
+          onClick: () => {
+            const m = String(api.method || "GET").toUpperCase();
+            const hdrFlags = Object.entries(api.requestHeaders || {}).slice(0, 12).map(([k, v]) => `-H '${k}: ${String(v).replace(/'/g, "'\\''")}'`).join(" ");
+            const b = api.requestBody != null && !["GET", "HEAD"].includes(m) ? ` -d '${(typeof api.requestBody === "string" ? api.requestBody : JSON.stringify(api.requestBody)).replace(/'/g, "'\\''")}'` : "";
+            navigator.clipboard?.writeText(`curl -X ${m} '${api.url}' ${hdrFlags}${b}`.trim()).catch(() => {
+            });
+          }
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Create 200 OK mock rule for this endpoint",
+          text: "\u{1F3AD} Mock",
+          onClick: async () => {
+            const bodyText = api.responseBody != null ? typeof api.responseBody === "string" ? api.responseBody : JSON.stringify(api.responseBody, null, 2) : JSON.stringify({ mocked: true, endpoint: shortPath }, null, 2);
+            const mRes = await sendBg({
+              action: "addMock",
+              tabId,
+              mock: {
+                method: String(api.method || "GET").toUpperCase(),
+                matchType: "contains",
+                pattern: shortPath.split("?")[0] || api.url,
+                status: isErr ? 200 : Number(api.statusCode) || 200,
+                statusText: "OK",
+                delayMs: 0,
+                headers: { "content-type": "application/json" },
+                body: bodyText,
+                mode: "mock",
+                headerMatch: "",
+                bodyContains: "",
+                sequence: null
+              }
+            });
+            runDetails.style.display = "";
+            runDetails.open = true;
+            runSummary.textContent = mRes?.ok ? "\u{1F3AD} Mock Rule Active" : "\u274C Mock Failed";
+            runResultBox.textContent = mRes?.ok ? `Added active HTTP 200 mock matching "${shortPath.split("?")[0] || api.url}". Disable anytime in API Workspace -> Mocks.` : String(mRes?.error || "Could not add mock");
+          }
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Scan request & response for PII / tokens / secrets",
+          text: "\u{1F6E1}\uFE0F PII",
+          onClick: () => {
+            const lib = (
+              /** @type {any} */
+              globalThis.TDMLib
+            );
+            const payloadStr = JSON.stringify({ headers: api.requestHeaders, req: api.requestBody, res: api.responseBody });
+            const findings = lib?.detectSensitiveData ? lib.detectSensitiveData(payloadStr) : [];
+            lastLiveResponseData = findings;
+            runDetails.style.display = "";
+            runDetails.open = true;
+            runSummary.textContent = `\u{1F6E1}\uFE0F Secret/PII Scan \xB7 ${findings.length} match(es)`;
+            runResultBox.textContent = findings.length ? findings.slice(0, 15).map((f) => `[${f.severity}] ${f.type}: ${f.masked}`).join("\n") : "\u2705 No tokens, emails, keys, or sensitive patterns detected in this API.";
+          }
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          title: "Generate JSON Schema contract from response payload",
+          text: "\u{1F4D0} Schema",
+          onClick: () => {
+            const aiOp = (
+              /** @type {any} */
+              globalThis.TDM_AI_OP
+            );
+            const sample = tryParseJson(api.responseBody);
+            runDetails.style.display = "";
+            runDetails.open = true;
+            if (sample == null || typeof sample === "undefined") {
+              runSummary.textContent = "\u{1F4D0} JSON Schema \xB7 No body";
+              runResultBox.textContent = "Click \u25B6 Run first or choose a call with a JSON response body.";
+              return;
+            }
+            const schema = aiOp?.inferJsonSchema ? aiOp.inferJsonSchema(sample) : { type: typeof sample };
+            lastLiveResponseData = schema;
+            runSummary.textContent = "\u{1F4D0} Generated JSON Schema";
+            runResultBox.textContent = JSON.stringify(schema, null, 2).slice(0, 4e3);
+          }
+        })
+      ]);
+      card.appendChild(btnRow);
+      card.appendChild(editBox);
+      if (Array.isArray(api.wsFrames) && api.wsFrames.length) {
+        const wsPre = el("pre", {
+          class: "gcb-api-run-out",
+          text: api.wsFrames.slice(-25).map((f) => `[${f.dir || "msg"}] ${typeof f.data === "string" ? f.data : JSON.stringify(f.data)}`).join("\n").slice(0, 3e3)
+        });
+        const wsDetails = el("details", { class: "gcb-api-details" }, [
+          el("summary", { text: `WebSocket Frames (${api.wsFrames.length})` }),
+          buildJsonToolsBar(() => api.wsFrames, wsPre, "ws-frames"),
+          wsPre
+        ]);
+        card.appendChild(wsDetails);
+      } else if (api.responseBody != null || api.requestBody != null || api.requestHeaders != null) {
+        const payloadData = {
+          requestHeaders: api.requestHeaders ?? null,
+          request: tryParseJson(api.requestBody) ?? null,
+          response: tryParseJson(api.responseBody) ?? null
+        };
+        const payloadSummary = el("summary", { text: "Payload, Headers & Response JSON" });
+        const payloadPre = el("pre", {
+          class: "gcb-api-run-out",
+          text: JSON.stringify(payloadData, null, 2).slice(0, 4e3)
+        });
+        const details = el("details", { class: "gcb-api-details" }, [
+          payloadSummary,
+          buildJsonToolsBar(() => payloadData, payloadPre, "api-payload-response", payloadSummary),
+          payloadPre
+        ]);
+        card.appendChild(details);
+      }
+      card.appendChild(runDetails);
+      return card;
+    };
+    const renderApiList = (showAll = false) => {
+      clearEl(listWrap);
+      const q = searchInp.value.trim().toLowerCase();
+      currentFiltered = apis.filter((api) => {
+        if (modeFilter === "err" && !(api.statusCode >= 400 || api.statusCode === 0 || !!api.error)) return false;
+        if (modeFilter === "ws" && api.type !== "websocket" && api.type !== "sse") return false;
+        if (q) {
+          const hay = `${api.method || ""} ${api.statusCode || ""} ${api.url || ""} ${typeof api.requestBody === "string" ? api.requestBody : JSON.stringify(api.requestBody || "")} ${typeof api.responseBody === "string" ? api.responseBody : JSON.stringify(api.responseBody || "")}`.toLowerCase();
+          if (!q.split(/\s+/).filter(Boolean).every((t) => hay.includes(t))) return false;
+        }
+        return true;
+      });
+      if (!currentFiltered.length) {
+        listWrap.appendChild(el("div", { class: "gcb-op-empty", text: "No API requests matched this filter." }));
+        return;
+      }
+      const limit = showAll || q ? currentFiltered.length : 25;
+      for (const api of currentFiltered.slice(0, limit)) {
+        listWrap.appendChild(renderSingleApiCard(api));
+      }
+      if (!showAll && !q && currentFiltered.length > 25) {
+        listWrap.appendChild(
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            text: `Show all ${currentFiltered.length} matching requests`,
+            onClick: () => renderApiList(true)
+          })
+        );
+      }
+    };
+    searchInp.addEventListener("input", () => renderApiList(false));
+    renderApiList(false);
+    box.appendChild(listWrap);
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorContactsCard(streamEl, data, scrollFn) {
+    const emails = data?.emails || [];
+    const phones = data?.phones || [];
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F4C7} Contacts (${emails.length} email(s), ${phones.length} phone(s))` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    if (!emails.length && !phones.length) {
+      box.appendChild(el("div", { class: "gcb-op-empty", text: "No email addresses or phone numbers found on this page." }));
+    } else {
+      for (const email of emails) {
+        box.appendChild(
+          el("div", { class: "gcb-op-el-card" }, [
+            el("div", { class: "gcb-op-el-top" }, [
+              el("span", { class: "gcb-op-tag", text: "EMAIL" }),
+              el("a", { href: `mailto:${email}`, class: "gcb-op-lbl", text: email }),
+              el("button", {
+                type: "button",
+                class: "gcb-img-btn",
+                text: "\u{1F4CB} Copy",
+                onClick: () => {
+                  navigator.clipboard?.writeText(email).catch(() => {
+                  });
+                }
+              })
+            ])
+          ])
+        );
+      }
+      for (const phone of phones) {
+        box.appendChild(
+          el("div", { class: "gcb-op-el-card" }, [
+            el("div", { class: "gcb-op-el-top" }, [
+              el("span", { class: "gcb-op-tag", text: "PHONE" }),
+              el("a", { href: `tel:${phone}`, class: "gcb-op-lbl", text: phone }),
+              el("button", {
+                type: "button",
+                class: "gcb-img-btn",
+                text: "\u{1F4CB} Copy",
+                onClick: () => {
+                  navigator.clipboard?.writeText(phone).catch(() => {
+                  });
+                }
+              })
+            ])
+          ])
+        );
+      }
+    }
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorErrorsCard(streamEl, errors, onFixWithAi, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F6A8} Console & Network Errors (${errors.length})` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    if (!errors.length) {
+      box.appendChild(el("div", { class: "gcb-op-empty", text: "\u2705 No runtime or HTTP errors captured on this tab." }));
+    } else {
+      for (const errItem of errors.slice(0, 15)) {
+        const msgText = errItem.error || errItem.message || `${errItem.method || "REQ"} ${errItem.statusCode || "ERR"} ${errItem.url || ""}`;
+        box.appendChild(
+          el("div", { class: "gcb-op-el-card" }, [
+            el("div", { class: "gcb-op-el-top" }, [
+              el("span", { class: "gcb-api-st err", text: errItem.type === "error" ? "JS ERR" : `HTTP ${errItem.statusCode || "ERR"}` }),
+              el("span", { class: "gcb-op-lbl", title: msgText, text: msgText.slice(0, 72) }),
+              el("button", {
+                type: "button",
+                class: "gcb-img-btn",
+                text: "\u2728 Fix with AI",
+                onClick: () => onFixWithAi(errItem)
+              })
+            ])
+          ])
+        );
+      }
+    }
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorScreenshotCard(streamEl, dataUrl, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: "\u{1F4F8} Tab Screenshot" }),
+        el("div", { style: "display:flex;gap:4px;align-items:center" }, [
+          el("a", {
+            href: dataUrl,
+            download: `screenshot-${Date.now()}.png`,
+            class: "gcb-img-btn",
+            text: "\u2B07 Download PNG"
+          }),
+          el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+        ])
+      ])
+    );
+    box.appendChild(el("img", { src: dataUrl, alt: "Tab screenshot", class: "gcb-rendered-img", style: "max-height:260px;object-fit:contain" }));
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorStorageCard(streamEl, data, scrollFn) {
+    const ls = Object.entries(data?.localStorage || {});
+    const ss = Object.entries(data?.sessionStorage || {});
+    const ck = Array.isArray(data?.cookies) ? data.cookies : [];
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F5C4}\uFE0F Storage (${ls.length} local, ${ss.length} session, ${ck.length} cookies)` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    const addRow = (badge, k, v) => {
+      box.appendChild(
+        el("div", { class: "gcb-op-el-card" }, [
+          el("div", { class: "gcb-op-el-top" }, [
+            el("span", { class: "gcb-op-tag", text: badge }),
+            el("span", { class: "gcb-op-lbl", text: `${k}: ${String(v).slice(0, 60)}` }),
+            el("button", {
+              type: "button",
+              class: "gcb-img-btn",
+              text: "\u{1F4CB} Copy",
+              onClick: () => {
+                navigator.clipboard?.writeText(String(v)).catch(() => {
+                });
+              }
+            })
+          ])
+        ])
+      );
+    };
+    if (!ls.length && !ss.length && !ck.length) {
+      box.appendChild(el("div", { class: "gcb-op-empty", text: "No localStorage, sessionStorage, or cookies found." }));
+    } else {
+      for (const [k, v] of ls.slice(0, 15)) addRow("LOCAL", k, v);
+      for (const [k, v] of ss.slice(0, 15)) addRow("SESSION", k, v);
+      for (const c of ck.slice(0, 15)) addRow("COOKIE", c.name || "", c.value || "");
+    }
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorAuditCard(streamEl, payload, onOpenModule, scrollFn) {
+    const { url, title, audit, focusKind = "full" } = payload || {};
+    const perf = audit?.perf || {};
+    const a11yIssues = Array.isArray(audit?.a11y?.issues) ? audit.a11y.issues : [];
+    const seo = audit?.seo || {};
+    const reqs = Array.isArray(audit?.requests) ? audit.requests : [];
+    const cookies = Array.isArray(audit?.cookies) ? audit.cookies : [];
+    const storage = audit?.storage || { localStorage: {}, sessionStorage: {} };
+    const apiReqs = reqs.filter((r) => r.type === "fetch" || r.type === "xhr" || r.type === "websocket");
+    const failedReqs = reqs.filter((r) => r.type === "error" || r.statusCode >= 400 || r.statusCode === 0 || !!r.error);
+    const lib = (
+      /** @type {any} */
+      globalThis.TDMLib
+    );
+    const secReport = lib?.securityAudit ? lib.securityAudit(reqs, storage, cookies) : { findings: [] };
+    const secFindings = Array.isArray(secReport?.findings) ? secReport.findings : [];
+    const highA11y = a11yIssues.filter((i) => i.severity === "high").length;
+    const highSec = secFindings.filter((f) => f.severity === "high" || f.severity === "critical").length;
+    const deltaPill = el("span", { class: "gcb-usage-pill", style: "display:none", text: "" });
+    const aiOp = (
+      /** @type {any} */
+      globalThis.TDM_AI_OP
+    );
+    if (aiOp?.compareAndSaveAuditBaseline) {
+      aiOp.compareAndSaveAuditBaseline(url || title || "active", {
+        loadMs: perf.loadMs || 0,
+        a11yCount: a11yIssues.length,
+        secCount: secFindings.length,
+        errCount: failedReqs.length
+      }).then((res) => {
+        if (Array.isArray(res?.deltas) && res.deltas.length) {
+          deltaPill.textContent = `\u0394 ${res.deltas.join(" \xB7 ")}`;
+          deltaPill.style.display = "";
+        }
+      });
+    }
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F9EA} Full Extension Audit \u2014 ${title || url || "Active Tab"}` }),
+        el("div", { style: "display:flex;gap:4px;align-items:center" }, [
+          deltaPill,
+          el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+        ])
+      ])
+    );
+    if (url) box.appendChild(el("div", { class: "gcb-op-sel", text: url }));
+    const addSection = (badge, heading, detail, tone = "", bullets = []) => {
+      const card = el("div", { class: "gcb-op-el-card" }, [
+        el("div", { class: "gcb-op-el-top" }, [
+          el("span", { class: `gcb-api-st ${tone}`, text: badge }),
+          el("span", { class: "gcb-op-lbl", text: `${heading} \u2014 ${detail}` })
+        ])
+      ]);
+      if (bullets.length) {
+        const det = el("details", { class: "gcb-api-details", open: focusKind !== "full" }, [
+          el("summary", { text: `View ${bullets.length} finding(s)` }),
+          ...bullets.slice(0, 12).map((b) => el("div", { class: "gcb-op-sel", text: `\u2022 ${b}` }))
+        ]);
+        card.appendChild(det);
+      }
+      box.appendChild(card);
+    };
+    if (focusKind === "full" || focusKind === "perf") {
+      const perfStr = [
+        perf.ttfb != null ? `TTFB ${perf.ttfb}ms` : null,
+        perf.fcp != null ? `FCP ${perf.fcp}ms` : null,
+        perf.loadMs != null ? `Load ${perf.loadMs}ms` : null,
+        `${perf.resourceCount || 0} res (${perf.transferKB || 0} KB)`,
+        perf.mem ? `Heap ${perf.mem.usedMB}MB` : null
+      ].filter(Boolean).join(" \xB7 ");
+      const slowBullets = (perf.slowResources || []).map((r) => `${r.dur}ms [${r.type}] ${String(r.name).slice(0, 75)}`);
+      const perfTone = (perf.loadMs || 0) > 3500 || (perf.longTasks || 0) > 3 ? "err" : "ok";
+      addSection("PERF", "Performance", perfStr || "No timing entries", perfTone, slowBullets);
+    }
+    if (focusKind === "full" || focusKind === "a11y") {
+      const a11yTone = highA11y > 0 ? "err" : a11yIssues.length ? "" : "ok";
+      const bullets = a11yIssues.map((i) => `[${i.severity}] ${i.msg}${i.selector ? ` (${i.selector})` : ""}`);
+      addSection("A11Y", "Accessibility", `${a11yIssues.length} issue(s) (${highA11y} high)`, a11yTone, bullets);
+    }
+    if (focusKind === "full" || focusKind === "seo") {
+      const seoBullets = [
+        `Title: ${seo.title || "(missing)"}`,
+        `Description: ${seo.description ? seo.description.slice(0, 70) : "(missing)"}`,
+        `Canonical: ${seo.canonical || "(none)"}`,
+        `DOM: ${seo.totalNodes || 0} nodes \xB7 ${seo.scripts || 0} scripts \xB7 ${seo.brokenImages || 0} broken imgs`
+      ];
+      const seoTone = !seo.title || !seo.description || seo.h1Count === 0 || (seo.brokenImages || 0) > 0 ? "err" : "ok";
+      addSection("SEO", "SEO & DOM", `${seo.h1Count || 0} <h1> \xB7 ${seo.totalNodes || 0} nodes \xB7 ${seo.brokenImages || 0} broken imgs`, seoTone, seoBullets);
+    }
+    if (focusKind === "full" || focusKind === "security") {
+      const secBullets = secFindings.map((f) => `[${f.severity || "info"}] ${f.title || f.msg || f.category || "Finding"}${f.url ? ` \u2014 ${String(f.url).slice(0, 50)}` : ""}`);
+      const secTone = highSec > 0 ? "err" : secFindings.length ? "" : "ok";
+      addSection("SEC", "Security Audit", `${secFindings.length} finding(s) (${highSec} high)`, secTone, secBullets);
+    }
+    if (focusKind === "full" || focusKind === "network") {
+      const netBullets = failedReqs.slice(0, 10).map((r) => `${r.statusCode || "ERR"} ${r.method || "JS"} ${String(r.url || r.message || "").slice(0, 70)}`);
+      const netTone = failedReqs.length > 0 ? "err" : "ok";
+      addSection("NET", "Network & Runtime", `${apiReqs.length} API/WS call(s) \xB7 ${failedReqs.length} error(s)`, netTone, netBullets);
+    }
+    const navBar = el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-top:4px" }, [
+      el("button", { type: "button", class: "gcb-img-btn", text: "\u{1F310} Open Network", onClick: () => onOpenModule("network") }),
+      el("button", { type: "button", class: "gcb-img-btn", text: "\u26A1 Open Perf Lab", onClick: () => onOpenModule("perf") }),
+      el("button", { type: "button", class: "gcb-img-btn", text: "\u{1F6E1}\uFE0F Open Security", onClick: () => onOpenModule("security") }),
+      el("button", { type: "button", class: "gcb-img-btn", text: "\u2328\uFE0F Open Console", onClick: () => onOpenModule("console") })
+    ]);
+    box.appendChild(navBar);
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorQaCard(streamEl, qa, onOpenModule, scrollFn) {
+    const aiOp = (
+      /** @type {any} */
+      globalThis.TDM_AI_OP
+    );
+    const assertions = Array.isArray(qa?.assertions) ? qa.assertions : [];
+    const passedAll = Boolean(qa?.passedAll);
+    const dlFile = (name, text, mime) => {
+      const url = URL.createObjectURL(new Blob([text], { type: mime }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1e3);
+    };
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `${passedAll ? "\u2705 QA PASSED" : "\u274C QA FAILED"} \u2014 ${qa?.title || qa?.url || "Active Tab"}` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F QA Pipeline \xB7 0 tok" })
+      ])
+    );
+    for (const a of assertions) {
+      box.appendChild(
+        el("div", { class: "gcb-op-el-card" }, [
+          el("div", { class: "gcb-op-el-top" }, [
+            el("span", { class: `gcb-api-st ${a.passed ? "ok" : "err"}`, text: a.passed ? "PASS" : "FAIL" }),
+            el("span", { class: "gcb-op-lbl", text: `${a.name} \u2014 ${a.detail}` })
+          ])
+        ])
+      );
+    }
+    box.appendChild(
+      el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-top:4px" }, [
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u2B07 QA Report .md",
+          onClick: () => dlFile(`qa-report-${Date.now()}.md`, aiOp?.buildQaMarkdownReport ? aiOp.buildQaMarkdownReport(qa) : JSON.stringify(qa, null, 2), "text/markdown")
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u2B07 JUnit .xml",
+          onClick: () => dlFile(`qa-junit-${Date.now()}.xml`, aiOp?.buildQaJunitXml ? aiOp.buildQaJunitXml(qa) : "", "application/xml")
+        }),
+        el("button", { type: "button", class: "gcb-img-btn", text: "\u{1F310} Network", onClick: () => onOpenModule("network") }),
+        el("button", { type: "button", class: "gcb-img-btn", text: "\u{1F3AF} Automation", onClick: () => onOpenModule("automation") })
+      ])
+    );
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorCrawlCard(streamEl, data, onOpenRoute, scrollFn) {
+    const routes = Array.isArray(data?.routes) ? data.routes : [];
+    const bad = routes.filter((r) => r.errCount > 0 || r.brokenImgs > 0).length;
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F577}\uFE0F Route Health Crawl (${routes.length} routes \xB7 ${bad} with issues)` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    for (const r of routes) {
+      let pathLabel = r.url;
+      try {
+        pathLabel = new URL(r.url).pathname || "/";
+      } catch (_) {
+      }
+      const hasErr = r.errCount > 0 || r.brokenImgs > 0;
+      box.appendChild(
+        el("div", { class: "gcb-op-el-card" }, [
+          el("div", { class: "gcb-op-el-top" }, [
+            el("span", { class: `gcb-api-st ${hasErr ? "err" : "ok"}`, text: hasErr ? `${r.errCount} ERR` : "OK" }),
+            el("span", { class: "gcb-op-lbl", title: r.url, text: `${pathLabel} (${r.loadMs || 0}ms \xB7 ${r.apiCount || 0} API \xB7 ${r.brokenImgs || 0} img)` }),
+            el("button", { type: "button", class: "gcb-img-btn", text: "\u2197 Open", onClick: () => onOpenRoute(r.url) })
+          ])
+        ])
+      );
+    }
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorUploadCard(streamEl, tabId, fileInputs, sendBg, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F4CE} Inject File Upload (${fileInputs.length} input found)` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    const selEl = (
+      /** @type {HTMLSelectElement} */
+      el(
+        "select",
+        { class: "gcb-op-select", "aria-label": "Target file input" },
+        (fileInputs.length ? fileInputs : [{ label: 'First <input type="file"> on page', selector: 'input[type="file"]' }]).map(
+          (f) => el("option", { value: f.selector || 'input[type="file"]', text: `${f.label || "File input"} (${f.selector || 'input[type="file"]'})` })
+        )
+      )
+    );
+    const statusEl = el("div", { class: "gcb-op-sel", text: "Choose any file below to attach directly via DataTransfer." });
+    const filePicker = (
+      /** @type {HTMLInputElement} */
+      el("input", {
+        type: "file",
+        class: "gcb-op-input",
+        onChange: async () => {
+          const file = filePicker.files?.[0];
+          if (!file) return;
+          if (file.size > 10 * 1024 * 1024) {
+            statusEl.textContent = "\u26A0\uFE0F File too large (>10 MB limit for extension bridge).";
+            return;
+          }
+          statusEl.textContent = `\u23F3 Attaching ${file.name}\u2026`;
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let bin = "";
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          const res = await sendBg({
+            action: "operatorAttachFile",
+            tabId,
+            selector: selEl.value,
+            fileName: file.name,
+            mimeType: file.type || "application/octet-stream",
+            base64: btoa(bin)
+          });
+          statusEl.textContent = res?.ok ? `\u2705 Attached ${res.fileName} (${Math.round((res.size || 0) / 1024)} KB) to ${res.selector}` : `\u26A0\uFE0F ${res?.error || "Could not attach file"}`;
+        }
+      })
+    );
+    box.appendChild(el("div", { class: "gcb-op-el-card" }, [selEl, filePicker, statusEl]));
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorElementDetailCard(streamEl, elem, tabId, sendBg, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    const rectTxt = elem.rect ? `${elem.rect.width}\xD7${elem.rect.height} @ (${elem.rect.x}, ${elem.rect.y})` : "\u2014";
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F50E} Element Details: <${elem.tag}>${elem.id ? `#${elem.id}` : ""}` }),
+        el("span", { class: "gcb-usage-pill", text: `${elem.visible ? "Visible" : "Hidden"} \xB7 ${rectTxt}` })
+      ])
+    );
+    const card = el("div", { class: "gcb-op-el-card" });
+    card.appendChild(el("code", { class: "gcb-op-sel", text: `CSS: ${elem.selector}
+XPath: ${elem.xpath}` }));
+    if (elem.text) {
+      card.appendChild(el("div", { class: "gcb-op-sel", text: `Text: ${elem.text.slice(0, 260)}` }));
+    }
+    card.appendChild(
+      el("div", { class: "gcb-op-el-ctrl" }, [
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u{1F3AF} Highlight",
+          onClick: () => sendBg({ action: "operatorElementAction", tabId, op: "highlight", selector: elem.selector })
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u{1F446} Click",
+          onClick: () => sendBg({ action: "operatorElementAction", tabId, op: "click", selector: elem.selector })
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u{1F4CB} Selector",
+          onClick: () => copyJsonText(elem.selector)
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u{1F4CB} XPath",
+          onClick: () => copyJsonText(elem.xpath)
+        }),
+        el("button", {
+          type: "button",
+          class: "gcb-img-btn",
+          text: "\u2B07 JSON",
+          onClick: () => downloadJsonFile(`element-${elem.tag}-${Date.now()}.json`, elem)
+        })
+      ])
+    );
+    const metaPre = el("pre", {
+      class: "gcb-api-run-out",
+      text: JSON.stringify(
+        {
+          attributes: elem.attributes,
+          dataset: elem.dataset,
+          aria: elem.aria,
+          styles: elem.styles
+        },
+        null,
+        2
+      ).slice(0, 4e3)
+    });
+    const metaSummary = el("summary", { text: "Attributes, dataset (data-*), ARIA & Computed Styles" });
+    card.appendChild(
+      el("details", { class: "gcb-api-details", open: true }, [
+        metaSummary,
+        buildJsonToolsBar(() => elem, metaPre, "element-details", metaSummary),
+        metaPre
+      ])
+    );
+    if (elem.outerHTML) {
+      card.appendChild(
+        el("details", { class: "gcb-api-details" }, [
+          el("summary", { text: "outerHTML snippet" }),
+          el("pre", { class: "gcb-api-run-out", text: elem.outerHTML })
+        ])
+      );
+    }
+    box.appendChild(card);
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorWebDataCard(streamEl, webData, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    const jsonLdCount = Array.isArray(webData?.jsonLd) ? webData.jsonLd.length : 0;
+    const embCount = Array.isArray(webData?.embeddedJson) ? webData.embeddedJson.length : 0;
+    const globalCount = Object.keys(webData?.globals || {}).length;
+    const metaCount = Object.keys(webData?.meta || {}).length;
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F9EC} Exposed Page Data (JSON-LD: ${jsonLdCount}, Embedded JSON: ${embCount}, Globals: ${globalCount}, Meta: ${metaCount})` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    const pre = el("pre", {
+      class: "gcb-api-run-out",
+      text: JSON.stringify(webData, null, 2).slice(0, 4500)
+    });
+    const card = el("div", { class: "gcb-op-el-card" }, [
+      buildJsonToolsBar(() => webData, pre, "page-exposed-data"),
+      pre
+    ]);
+    box.appendChild(card);
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorJsonResultCard(streamEl, payload, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    const matches = Array.isArray(payload?.matches) ? payload.matches : [];
+    const viewData = matches.length === 1 ? matches[0] : matches;
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F9E9} ${payload.title} \xB7 ${payload.path} (${matches.length} result${matches.length === 1 ? "" : "s"})` }),
+        el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+      ])
+    );
+    const pre = el("pre", {
+      class: "gcb-api-run-out",
+      text: JSON.stringify(viewData, null, 2).slice(0, 4500)
+    });
+    const card = el("div", { class: "gcb-op-el-card" }, [
+      payload.sourceUrl ? el("code", { class: "gcb-op-sel", text: payload.sourceUrl }) : null,
+      buildJsonToolsBar(() => viewData, pre, "jsonpath-extract"),
+      pre
+    ]);
+    box.appendChild(card);
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
+  function appendOperatorRevealedCard(streamEl, label, text, scrollFn) {
+    const wrap = el("div", { class: "gcb-msg bot" });
+    const box = el("div", { class: "gcb-op-card-list" });
+    box.appendChild(
+      el("div", { class: "gcb-op-card-head" }, [
+        el("strong", { text: `\u{1F4E6} Expanded / Revealed Data (${String(label || "Element").slice(0, 48)})` }),
+        el("div", { style: "display:flex;gap:5px;align-items:center" }, [
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            text: "\u{1F4CB} Copy",
+            onClick: () => copyJsonText(text)
+          }),
+          el("button", {
+            type: "button",
+            class: "gcb-img-btn",
+            text: "\u2B07 .txt",
+            onClick: () => {
+              const a = document.createElement("a");
+              const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+              a.href = url;
+              a.download = `revealed-data-${Date.now()}.txt`;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1e3);
+            }
+          }),
+          el("span", { class: "gcb-usage-pill", text: "\u{1F5A5}\uFE0F Local \xB7 0 tok" })
+        ])
+      ])
+    );
+    box.appendChild(
+      el("div", { class: "gcb-op-el-card" }, [
+        el("pre", { class: "gcb-api-run-out", text: String(text || "").slice(0, 5e3) })
+      ])
+    );
+    wrap.appendChild(box);
+    streamEl.appendChild(wrap);
+    scrollFn();
+  }
 
-`,placeholder:"[Paste code or network payload to audit...]"},{id:"data-tools",icon:"\u26A1",name:"Live Data Tools",title:"Zero-Key APIs: Gold, Crypto, Weather, AQI, FX, Quakes, Holidays, Research, npm, CVEs",prefix:`GOLD PRICE TODAY
+  // src/build-meta.js
+  var BUILD_INFO = {
+    builtAt: "2026-12-15T12:58:16.564Z",
+    builtShort: "18:28:16"
+  };
 
-[Or try: /gold, /weather Bengaluru, /crypto btc inr, /fx USD to INR, /aqi, /earthquake, /holidays, /npm express, /pypi requests, /research ai, /cve, /hn, /wiki]`,placeholder:"e.g. GOLD PRICE TODAY, /weather Bengaluru, /crypto btc inr, /fx USD INR..."}],P={activeProvider:"gemini",includeMemory:!0,autoRag:!0,webSearch:!1,theme:"cyber-cyan",keys:{gemini:"",groq:"",openai:"",copilot:"",ollama:"http://localhost:11434",custom:""},endpoints:{copilot:St,custom:""},customEndpoints:[],connectorKeys:{alphaVantage:"",newsApi:"",fred:""},models:{gemini:"gemini-3.8-flash",groq:"qwen/qwen3.8-27b",openai:"gpt-4o-mini",copilot:"gpt-4o",ollama:"llama3.2",custom:"gpt-4o-mini"},systemPrompt:"You are STARAGENT, an expert assistant equipped with live real-time internet search, zero-key data connectors (Gold, Currency FX, Crypto, Weather, Air Quality, Earthquakes, Holidays, openFDA, Research, npm, PyPI, CISA CVEs, World Bank, Wikipedia), and a Document Vault RAG store. Answer accurately using verified real-time data, citing sources with markdown links [Title](URL). Never claim to lack real-time or internet access.",rateLimitPerMin:20,dailyLimit:2e3,voicePauseSec:.7};function C(t){return new Promise(e=>{try{if(typeof chrome<"u"&&chrome.storage&&chrome.storage.local)chrome.storage.local.get(t,a=>e(a?.[t]??null));else{let a=localStorage.getItem(t);e(a?JSON.parse(a):null)}}catch{e(null)}})}function y(t,e){return new Promise(a=>{try{typeof chrome<"u"&&chrome.storage&&chrome.storage.local?chrome.storage.local.set({[t]:e},a):(localStorage.setItem(t,JSON.stringify(e)),a())}catch{a()}})}let r={...P},E=[],M=null,$=[],I={day:"",requestsToday:0,tokensToday:0,allTimeRequests:0,allTimeTokens:0,minuteTimestamps:[]},L={},Q="all",de="today",J=!1,we=new Set(["a","about","above","after","again","against","all","am","an","and","any","are","aren","as","at","be","because","been","before","being","below","between","both","but","by","can","could","did","do","does","doing","down","during","each","few","for","from","further","had","has","have","having","he","her","here","hers","herself","him","himself","his","how","i","if","in","into","is","it","its","itself","just","me","more","most","my","myself","no","nor","not","now","of","off","on","once","only","or","other","our","ours","ourselves","out","over","own","same","she","should","so","some","such","than","that","the","their","theirs","them","themselves","then","there","these","they","this","those","through","to","too","under","until","up","very","was","we","were","what","when","where","which","while","who","whom","why","with","would","you","your"]);function N(t,e,a){if(!t||!t.trim())return[];let i=[],d=(a||"").toLowerCase();if(d.endsWith(".md")||d.endsWith(".txt")){let p=t.split(/(?=^#{1,3}\s+)/m);for(let c of p){let b=c.trim();if(b)if(b.length>500){let v=b.split(/\n\s*\n/);for(let B of v){let q=B.trim();q&&i.push(q)}}else i.push(b)}}else if(d.endsWith(".json"))try{let p=JSON.parse(t);Array.isArray(p)?p.forEach((c,b)=>{i.push(`[Item ${b+1}]: `+JSON.stringify(c))}):typeof p=="object"&&p!==null?Object.entries(p).forEach(([c,b])=>{i.push(`[Key: ${c}]: `+(typeof b=="object"?JSON.stringify(b):String(b)))}):i.push(t)}catch{i.push(...t.split(/\n\s*\n/).filter(Boolean))}else i.push(...t.split(/\n\s*\n/).filter(Boolean));let h=[];for(let p=0;p<i.length;p++){let c=i[p].trim();if(!c)continue;let b=c.length>450?c.slice(0,450)+"...":c;h.push({id:`${e}_chk_${p}`,docId:e,docName:a,text:b,tokens:Math.ceil(b.length/4)})}return h}function O(t,e=2){if(!$||$.length===0||!t||!t.trim())return[];let a=t.toLowerCase().replace(/[^a-z0-9_\-\/\.]/g," "),i=a.split(/\s+/).filter(p=>p.length>2&&!we.has(p));if(i.length===0)return[];let d=[];if($.forEach(p=>{Array.isArray(p.chunks)&&d.push(...p.chunks)}),d.length===0)return[];let h=[];for(let p of d){let c=p.text.toLowerCase(),b=0;a.length>5&&c.includes(a)&&(b+=20);for(let v of i)c.includes(v)&&(b+=6);p.docName&&i.some(v=>p.docName.toLowerCase().includes(v))&&(b+=5),b>0&&h.push({chunk:p,score:b})}return h.sort((p,c)=>c.score-p.score),h.slice(0,e).map(p=>p.chunk)}async function $e(){let t=await C(_e.CONFIG);t&&(r={...P,...t,keys:{...P.keys,...t.keys||{}},endpoints:{...P.endpoints,...t.endpoints||{}},connectorKeys:{...P.connectorKeys,...t.connectorKeys||{}},models:{...P.models,...t.models||{}},customEndpoints:Array.isArray(t.customEndpoints)?t.customEndpoints:[]});let e=await C(_e.SESSIONS);Array.isArray(e)&&(E=e),M=await C(_e.ACTIVE);let a=await C(_e.DOCS);Array.isArray(a)&&($=a);let i=await C(_e.USAGE);i&&(I=i);let d=await C(_e.USAGE_LOGS);d&&typeof d=="object"&&(L=d),fs()}function ae(){return y(_e.CONFIG,r)}function re(){y(_e.SESSIONS,E)}function Y(){y(_e.DOCS,$)}function he(){y(_e.USAGE,I)}function Ue(t){let e=t?new Date(t):new Date;return e.getFullYear()+"-"+String(e.getMonth()+1).padStart(2,"0")+"-"+String(e.getDate()).padStart(2,"0")}function Pe(t){let e=new Date(t||Date.now());e.setHours(0,0,0,0),e.setDate(e.getDate()+4-(e.getDay()||7));let a=new Date(e.getFullYear(),0,1),i=Math.ceil(((e-a)/864e5+1)/7);return e.getFullYear()+"-W"+String(i).padStart(2,"0")}function ke(t){let e=new Date(t||Date.now());return e.getFullYear()+"-"+String(e.getMonth()+1).padStart(2,"0")}function xe(t){if(!t)return"Unknown Date";try{let e=t.split("-");if(e.length===3)return new Date(Number(e[0]),Number(e[1])-1,Number(e[2])).toLocaleDateString(void 0,{weekday:"short",month:"short",day:"numeric",year:"numeric"})}catch{}return t}function Le(t){if(!t)return"Unknown Month";try{let e=t.split("-");if(e.length===2)return new Date(Number(e[0]),Number(e[1])-1,1).toLocaleDateString(void 0,{month:"long",year:"numeric"})}catch{}return t}function ce(t){try{let p=function(H,G,ie="rect"){if(H=H.trim(),!d.has(H))d.set(H,{id:H,label:G?G.trim():H,shape:ie});else if(G){let W=d.get(H);W.label=G.trim(),ie!=="rect"&&(W.shape=ie)}return d.get(H)},c=function(H){let G=H.trim(),ie=G,W="rect";if(G.includes("[")&&G.endsWith("]")){let j=G.indexOf("[");ie=G.slice(j+1,-1),G=G.slice(0,j).trim(),W="rect"}else if(G.includes("{")&&G.endsWith("}")){let j=G.indexOf("{");ie=G.slice(j+1,-1),G=G.slice(0,j).trim(),W="diamond"}else if(G.includes("(")&&G.endsWith(")")){let j=G.indexOf("(");ie=G.slice(j+1,-1),G=G.slice(0,j).trim(),W="round"}return{id:G||ie,label:ie||G,shape:W}},e=t.split(`
-`).map(H=>H.trim()).filter(Boolean),a="TD",i=e[0]||"";if(/^(graph|flowchart)\s+(TD|TB|LR|RL)/i.test(i)){let H=i.match(/^(?:graph|flowchart)\s+(TD|TB|LR|RL)/i);H&&(a=H[1].toUpperCase())}let d=new Map,h=[];for(let H=0;H<e.length;H++){let G=e[H];if(/^(graph|flowchart|subgraph|end)\b/i.test(G))continue;let ie=G.match(/(-->|---|-.->|==>|->)/);if(ie){let W=ie[0],j=G.split(W),be=(j[0]||"").trim(),pe=(j.slice(1).join(W)||"").trim(),Ee="",ze=pe.match(/^\|([^|]+)\|\s*(.*)$/);ze&&(Ee=ze[1].trim(),pe=ze[2].trim());let pt=c(be),qe=c(pe);pt.id&&qe.id&&(p(pt.id,pt.label,pt.shape),p(qe.id,qe.label,qe.shape),h.push({from:pt.id,to:qe.id,label:Ee}))}else{let W=c(G);W.id&&p(W.id,W.label,W.shape)}}if(d.size===0)return null;let b=new Map,v=new Map;d.forEach((H,G)=>v.set(G,0)),h.forEach(H=>v.set(H.to,(v.get(H.to)||0)+1));let B=[];if(d.forEach((H,G)=>{v.get(G)===0&&(b.set(G,0),B.push(G))}),B.length===0&&d.size>0){let H=d.keys().next().value;b.set(H,0),B.push(H)}for(;B.length>0;){let H=B.shift(),G=b.get(H)||0;h.filter(ie=>ie.from===H).forEach(ie=>{let W=b.get(ie.to);(W===void 0||W<G+1)&&(b.set(ie.to,G+1),B.push(ie.to))})}d.forEach((H,G)=>{b.has(G)||b.set(G,0)});let q=[];b.forEach((H,G)=>{for(;q.length<=H;)q.push([]);q[H].push(G)});let z=a==="LR"||a==="RL",S=140,k=46,U=z?80:35,V=z?25:55,oe=0;q.forEach(H=>{H.length>oe&&(oe=H.length)});let te=z?q.length*(S+U)+60:oe*(S+U)+60,ne=z?oe*(k+V)+60:q.length*(k+V)+60,tt=new Map;q.forEach((H,G)=>{H.forEach((ie,W)=>{let j,be;z?(j=30+G*(S+U),be=(ne-(H.length*(k+V)-V))/2+W*(k+V)):(j=(te-(H.length*(S+U)-U))/2+W*(S+U),be=30+G*(k+V)),tt.set(ie,{x:j,y:be,cx:j+S/2,cy:be+k/2})})});let ve=`<svg viewBox="0 0 ${Math.max(te,340)} ${Math.max(ne,160)}" class="gcb-diagram-svg" xmlns="http://www.w3.org/2000/svg">
+  // src/chatbot-widget.js
+  (function() {
+    "use strict";
+    const isBrowserPage = typeof location !== "undefined" && location.protocol !== "chrome-extension:";
+    if (isBrowserPage && !window.__tdmInjectedChatbot) return;
+    if (window.__multiAiWidgetInjectedV3) {
+      window.dispatchEvent(new CustomEvent("tdm:open-chatbot"));
+      return;
+    }
+    window.__multiAiWidgetInjectedV3 = true;
+    const TEMPLATES = [
+      {
+        id: "teams",
+        icon: "\u{1F4BC}",
+        name: "Teams",
+        title: "Format for Microsoft Teams",
+        prefix: "Format the following into a crisp Microsoft Teams message. Use bold topic headlines, 3-5 concise bullet points, key takeaways, and explicit action items with [@Owner] and [Target Date]:\n\n",
+        placeholder: "[Paste notes/updates to format for Teams...]"
+      },
+      {
+        id: "mail",
+        icon: "\u2709\uFE0F",
+        name: "Mail",
+        title: "Professional Corporate Email",
+        prefix: "Draft a polished, professional email based on the following notes. Include: 1) A clear Subject Line, 2) Professional Greeting, 3) Executive Summary / Purpose, 4) Structured Body with bullet points, 5) Clear Call to Action / Next Steps, and 6) Formal Sign-off:\n\n",
+        placeholder: "[Paste message/notes to draft into a professional email...]"
+      },
+      {
+        id: "official",
+        icon: "\u{1F3DB}\uFE0F",
+        name: "Official",
+        title: "Executive & Formal Brief",
+        prefix: "Format the following into an official documentation brief / executive memo. Structure with standard headers: Executive Summary, Background & Business Context, Core Analysis & Findings, Risk & Impact Assessment, and Recommendations / Sign-off:\n\n",
+        placeholder: "[Paste briefing context to format officially...]"
+      },
+      {
+        id: "format",
+        icon: "\u270D\uFE0F",
+        name: "Check Format",
+        title: "Proofread & Review Formatting",
+        prefix: "Review, proofread, and professionally reformat the following text. Fix grammatical, spelling, and punctuation errors. Organize into clean Markdown headings, structured tables, or bullet lists to maximize clarity and readability while preserving exact meaning:\n\n",
+        placeholder: "[Paste raw text to proofread and format...]"
+      },
+      {
+        id: "table",
+        icon: "\u{1F4CA}",
+        name: "Table",
+        title: "Comparative Markdown Table",
+        prefix: "Analyze and organize the following information into a structured Markdown Table with clear columns (e.g., Item, Status/Value, Key Details, Impact), proper column alignments, and a concise takeaway below:\n\n",
+        placeholder: "[Paste data/topics to compare in a table...]"
+      },
+      {
+        id: "diagram",
+        icon: "\u{1F4D0}",
+        name: "Diagram",
+        title: "Mermaid Flowchart / Sequence",
+        prefix: "Explain and visualize the following architecture or workflow using a clean Mermaid diagram (```mermaid ... ``` flowchart TD or sequenceDiagram). Provide a step-by-step breakdown below it:\n\n",
+        placeholder: "[Describe the workflow or architecture to diagram...]"
+      },
+      {
+        id: "image",
+        icon: "\u{1F3A8}",
+        name: "Image Gen",
+        title: "Generate Image / Visual Asset",
+        prefix: "/image ",
+        placeholder: "a futuristic cyberpunk neural interface with glowing holograms..."
+      },
+      {
+        id: "audit",
+        icon: "\u26A1",
+        name: "Code Audit",
+        title: "Security & Bug Audit",
+        prefix: "Perform a thorough code review on the following. Identify OWASP security risks, performance bottlenecks, and potential runtime bugs. Provide the refactored code and explanations:\n\n",
+        placeholder: "[Paste code or network payload to audit...]"
+      },
+      {
+        id: "data-tools",
+        icon: "\u26A1",
+        name: "Live Data Tools",
+        title: "Zero-Key APIs: Gold, Crypto, Weather, AQI, FX, Quakes, Holidays, Research, npm, CVEs",
+        prefix: "GOLD PRICE TODAY\n\n[Or try: /gold, /weather Bengaluru, /crypto btc inr, /fx USD to INR, /aqi, /earthquake, /holidays, /npm express, /pypi requests, /research ai, /cve, /hn, /wiki]",
+        placeholder: "e.g. GOLD PRICE TODAY, /weather Bengaluru, /crypto btc inr, /fx USD INR..."
+      }
+    ];
+    const DEFAULT_CONFIG = {
+      activeProvider: "gemini",
+      includeMemory: true,
+      autoRag: true,
+      webSearch: false,
+      theme: "cyber-cyan",
+      keys: {
+        gemini: "",
+        groq: "",
+        openai: "",
+        copilot: "",
+        ollama: "http://localhost:11434",
+        custom: ""
+      },
+      endpoints: {
+        copilot: DEFAULT_COPILOT_ENDPOINT,
+        custom: ""
+      },
+      customEndpoints: [],
+      connectorKeys: {
+        alphaVantage: "",
+        newsApi: "",
+        fred: ""
+      },
+      models: {
+        gemini: "gemini-3.8-flash",
+        groq: "qwen/qwen3.8-27b",
+        openai: "gpt-4o-mini",
+        copilot: "gpt-4o",
+        ollama: "llama3.2",
+        custom: "gpt-4o-mini"
+      },
+      systemPrompt: "You are STARAGENT, an expert assistant equipped with live real-time internet search, zero-key data connectors (Gold, Currency FX, Crypto, Weather, Air Quality, Earthquakes, Holidays, openFDA, Research, npm, PyPI, CISA CVEs, World Bank, Wikipedia), and a Document Vault RAG store. Answer accurately using verified real-time data, citing sources with markdown links [Title](URL). Never claim to lack real-time or internet access.",
+      rateLimitPerMin: 20,
+      dailyLimit: 2e3,
+      voicePauseSec: 0.7
+    };
+    function storageGet(key) {
+      return new Promise((resolve) => {
+        try {
+          if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.get(key, (d) => resolve(d?.[key] ?? null));
+          } else {
+            const raw = localStorage.getItem(key);
+            resolve(raw ? JSON.parse(raw) : null);
+          }
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+    function storageSet(key, val) {
+      return new Promise((resolve) => {
+        try {
+          if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.set({ [key]: val }, resolve);
+          } else {
+            localStorage.setItem(key, JSON.stringify(val));
+            resolve();
+          }
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+    let config = { ...DEFAULT_CONFIG };
+    let sessions = [];
+    let activeSessionId = null;
+    let docs = [];
+    let usage = { day: "", requestsToday: 0, tokensToday: 0, allTimeRequests: 0, allTimeTokens: 0, minuteTimestamps: [] };
+    let usageHistory = {};
+    let currentMemFilter = "all";
+    let currentUsageRange = "today";
+    let isWaiting = false;
+    const STOP_WORDS = /* @__PURE__ */ new Set([
+      "a",
+      "about",
+      "above",
+      "after",
+      "again",
+      "against",
+      "all",
+      "am",
+      "an",
+      "and",
+      "any",
+      "are",
+      "aren",
+      "as",
+      "at",
+      "be",
+      "because",
+      "been",
+      "before",
+      "being",
+      "below",
+      "between",
+      "both",
+      "but",
+      "by",
+      "can",
+      "could",
+      "did",
+      "do",
+      "does",
+      "doing",
+      "down",
+      "during",
+      "each",
+      "few",
+      "for",
+      "from",
+      "further",
+      "had",
+      "has",
+      "have",
+      "having",
+      "he",
+      "her",
+      "here",
+      "hers",
+      "herself",
+      "him",
+      "himself",
+      "his",
+      "how",
+      "i",
+      "if",
+      "in",
+      "into",
+      "is",
+      "it",
+      "its",
+      "itself",
+      "just",
+      "me",
+      "more",
+      "most",
+      "my",
+      "myself",
+      "no",
+      "nor",
+      "not",
+      "now",
+      "of",
+      "off",
+      "on",
+      "once",
+      "only",
+      "or",
+      "other",
+      "our",
+      "ours",
+      "ourselves",
+      "out",
+      "over",
+      "own",
+      "same",
+      "she",
+      "should",
+      "so",
+      "some",
+      "such",
+      "than",
+      "that",
+      "the",
+      "their",
+      "theirs",
+      "them",
+      "themselves",
+      "then",
+      "there",
+      "these",
+      "they",
+      "this",
+      "those",
+      "through",
+      "to",
+      "too",
+      "under",
+      "until",
+      "up",
+      "very",
+      "was",
+      "we",
+      "were",
+      "what",
+      "when",
+      "where",
+      "which",
+      "while",
+      "who",
+      "whom",
+      "why",
+      "with",
+      "would",
+      "you",
+      "your"
+    ]);
+    function chunkText(text, docId, docName) {
+      if (!text || !text.trim()) return [];
+      const rawChunks = [];
+      const cleanName = (docName || "").toLowerCase();
+      if (cleanName.endsWith(".md") || cleanName.endsWith(".txt")) {
+        const sections = text.split(/(?=^#{1,3}\s+)/m);
+        for (const sec of sections) {
+          const trimmed = sec.trim();
+          if (!trimmed) continue;
+          if (trimmed.length > 500) {
+            const subParas = trimmed.split(/\n\s*\n/);
+            for (const p of subParas) {
+              const pt = p.trim();
+              if (pt) rawChunks.push(pt);
+            }
+          } else {
+            rawChunks.push(trimmed);
+          }
+        }
+      } else if (cleanName.endsWith(".json")) {
+        try {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((item, idx) => {
+              rawChunks.push(`[Item ${idx + 1}]: ` + JSON.stringify(item));
+            });
+          } else if (typeof parsed === "object" && parsed !== null) {
+            Object.entries(parsed).forEach(([key, val]) => {
+              rawChunks.push(`[Key: ${key}]: ` + (typeof val === "object" ? JSON.stringify(val) : String(val)));
+            });
+          } else {
+            rawChunks.push(text);
+          }
+        } catch (_) {
+          rawChunks.push(...text.split(/\n\s*\n/).filter(Boolean));
+        }
+      } else {
+        rawChunks.push(...text.split(/\n\s*\n/).filter(Boolean));
+      }
+      const finalChunks = [];
+      for (let i = 0; i < rawChunks.length; i++) {
+        const chunkStr = rawChunks[i].trim();
+        if (!chunkStr) continue;
+        const textToSave = chunkStr.length > 450 ? chunkStr.slice(0, 450) + "..." : chunkStr;
+        finalChunks.push({
+          id: `${docId}_chk_${i}`,
+          docId,
+          docName,
+          text: textToSave,
+          tokens: Math.ceil(textToSave.length / 4)
+        });
+      }
+      return finalChunks;
+    }
+    function searchDocumentChunks(query, maxChunks = 2) {
+      if (!docs || docs.length === 0 || !query || !query.trim()) return [];
+      const cleanQ = query.toLowerCase().replace(/[^a-z0-9_\-\/\.]/g, " ");
+      const terms = cleanQ.split(/\s+/).filter((t) => t.length > 2 && !STOP_WORDS.has(t));
+      if (terms.length === 0) return [];
+      const allChunks = [];
+      docs.forEach((d) => {
+        if (Array.isArray(d.chunks)) allChunks.push(...d.chunks);
+      });
+      if (allChunks.length === 0) return [];
+      const scored = [];
+      for (const chk of allChunks) {
+        const chkLower = chk.text.toLowerCase();
+        let score = 0;
+        if (cleanQ.length > 5 && chkLower.includes(cleanQ)) {
+          score += 20;
+        }
+        for (const t of terms) {
+          if (chkLower.includes(t)) {
+            score += 6;
+          }
+        }
+        if (chk.docName && terms.some((t) => chk.docName.toLowerCase().includes(t))) {
+          score += 5;
+        }
+        if (score > 0) {
+          scored.push({ chunk: chk, score });
+        }
+      }
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, maxChunks).map((s) => s.chunk);
+    }
+    async function loadAllState() {
+      const cfg = await storageGet(STORAGE_KEYS.CONFIG);
+      if (cfg) {
+        config = {
+          ...DEFAULT_CONFIG,
+          ...cfg,
+          keys: { ...DEFAULT_CONFIG.keys, ...cfg.keys || {} },
+          endpoints: { ...DEFAULT_CONFIG.endpoints, ...cfg.endpoints || {} },
+          connectorKeys: { ...DEFAULT_CONFIG.connectorKeys, ...cfg.connectorKeys || {} },
+          models: { ...DEFAULT_CONFIG.models, ...cfg.models || {} },
+          customEndpoints: Array.isArray(cfg.customEndpoints) ? cfg.customEndpoints : []
+        };
+      }
+      const s = await storageGet(STORAGE_KEYS.SESSIONS);
+      if (Array.isArray(s)) sessions = s;
+      activeSessionId = await storageGet(STORAGE_KEYS.ACTIVE);
+      const d = await storageGet(STORAGE_KEYS.DOCS);
+      if (Array.isArray(d)) docs = d;
+      const u = await storageGet(STORAGE_KEYS.USAGE);
+      if (u) usage = u;
+      const uh = await storageGet(STORAGE_KEYS.USAGE_LOGS);
+      if (uh && typeof uh === "object") usageHistory = uh;
+      checkDailyReset();
+    }
+    function saveConfig() {
+      return storageSet(STORAGE_KEYS.CONFIG, config);
+    }
+    function saveSessions() {
+      storageSet(STORAGE_KEYS.SESSIONS, sessions);
+    }
+    function saveDocs() {
+      storageSet(STORAGE_KEYS.DOCS, docs);
+    }
+    function saveUsageData() {
+      storageSet(STORAGE_KEYS.USAGE, usage);
+    }
+    function todayKey(ts) {
+      const d = ts ? new Date(ts) : /* @__PURE__ */ new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function getWeekKey(ts) {
+      const dt = new Date(ts || Date.now());
+      dt.setHours(0, 0, 0, 0);
+      dt.setDate(dt.getDate() + 4 - (dt.getDay() || 7));
+      const yearStart = new Date(dt.getFullYear(), 0, 1);
+      const weekNo = Math.ceil(((dt - yearStart) / 864e5 + 1) / 7);
+      return dt.getFullYear() + "-W" + String(weekNo).padStart(2, "0");
+    }
+    function getMonthKey(ts) {
+      const dt = new Date(ts || Date.now());
+      return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0");
+    }
+    function formatDateLabel(dateStr) {
+      if (!dateStr) return "Unknown Date";
+      try {
+        const parts = dateStr.split("-");
+        if (parts.length === 3) {
+          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          return d.toLocaleDateString(void 0, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+        }
+      } catch (_) {
+      }
+      return dateStr;
+    }
+    function formatMonthLabel(monthStr) {
+      if (!monthStr) return "Unknown Month";
+      try {
+        const parts = monthStr.split("-");
+        if (parts.length === 2) {
+          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+          return d.toLocaleDateString(void 0, { month: "long", year: "numeric" });
+        }
+      } catch (_) {
+      }
+      return monthStr;
+    }
+    function renderMermaidFlowchart(code) {
+      try {
+        let getOrCreateNode = function(id, label, shape = "rect") {
+          id = id.trim();
+          if (!nodes.has(id)) {
+            nodes.set(id, { id, label: label ? label.trim() : id, shape });
+          } else if (label) {
+            const n = nodes.get(id);
+            n.label = label.trim();
+            if (shape !== "rect") n.shape = shape;
+          }
+          return nodes.get(id);
+        }, parseNodeStr = function(str) {
+          let id = str.trim();
+          let label = id;
+          let shape = "rect";
+          if (id.includes("[") && id.endsWith("]")) {
+            const idx = id.indexOf("[");
+            label = id.slice(idx + 1, -1);
+            id = id.slice(0, idx).trim();
+            shape = "rect";
+          } else if (id.includes("{") && id.endsWith("}")) {
+            const idx = id.indexOf("{");
+            label = id.slice(idx + 1, -1);
+            id = id.slice(0, idx).trim();
+            shape = "diamond";
+          } else if (id.includes("(") && id.endsWith(")")) {
+            const idx = id.indexOf("(");
+            label = id.slice(idx + 1, -1);
+            id = id.slice(0, idx).trim();
+            shape = "round";
+          }
+          return { id: id || label, label: label || id, shape };
+        };
+        const lines = code.split("\n").map((l) => l.trim()).filter(Boolean);
+        let direction = "TD";
+        const first = lines[0] || "";
+        if (/^(graph|flowchart)\s+(TD|TB|LR|RL)/i.test(first)) {
+          const m = first.match(/^(?:graph|flowchart)\s+(TD|TB|LR|RL)/i);
+          if (m) direction = m[1].toUpperCase();
+        }
+        const nodes = /* @__PURE__ */ new Map();
+        const edges = [];
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (/^(graph|flowchart|subgraph|end)\b/i.test(line)) continue;
+          const arrowMatch = line.match(/(-->|---|-.->|==>|->)/);
+          if (arrowMatch) {
+            const arrowType = arrowMatch[0];
+            const parts = line.split(arrowType);
+            const leftRaw = (parts[0] || "").trim();
+            let rightPart = (parts.slice(1).join(arrowType) || "").trim();
+            let edgeLabel = "";
+            const lblMatch = rightPart.match(/^\|([^|]+)\|\s*(.*)$/);
+            if (lblMatch) {
+              edgeLabel = lblMatch[1].trim();
+              rightPart = lblMatch[2].trim();
+            }
+            const fromInfo = parseNodeStr(leftRaw);
+            const toInfo = parseNodeStr(rightPart);
+            if (fromInfo.id && toInfo.id) {
+              getOrCreateNode(fromInfo.id, fromInfo.label, fromInfo.shape);
+              getOrCreateNode(toInfo.id, toInfo.label, toInfo.shape);
+              edges.push({ from: fromInfo.id, to: toInfo.id, label: edgeLabel });
+            }
+          } else {
+            const info = parseNodeStr(line);
+            if (info.id) getOrCreateNode(info.id, info.label, info.shape);
+          }
+        }
+        if (nodes.size === 0) return null;
+        const ranks = /* @__PURE__ */ new Map();
+        const inDegree = /* @__PURE__ */ new Map();
+        nodes.forEach((_, id) => inDegree.set(id, 0));
+        edges.forEach((e) => inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1));
+        const queue = [];
+        nodes.forEach((_, id) => {
+          if (inDegree.get(id) === 0) {
+            ranks.set(id, 0);
+            queue.push(id);
+          }
+        });
+        if (queue.length === 0 && nodes.size > 0) {
+          const firstId = nodes.keys().next().value;
+          ranks.set(firstId, 0);
+          queue.push(firstId);
+        }
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          const currRank = ranks.get(curr) || 0;
+          edges.filter((e) => e.from === curr).forEach((e) => {
+            const existing = ranks.get(e.to);
+            if (existing === void 0 || existing < currRank + 1) {
+              ranks.set(e.to, currRank + 1);
+              queue.push(e.to);
+            }
+          });
+        }
+        nodes.forEach((_, id) => {
+          if (!ranks.has(id)) ranks.set(id, 0);
+        });
+        const layers = [];
+        ranks.forEach((rank, id) => {
+          while (layers.length <= rank) layers.push([]);
+          layers[rank].push(id);
+        });
+        const isHorizontal = direction === "LR" || direction === "RL";
+        const nodeW = 140;
+        const nodeH = 46;
+        const gapX = isHorizontal ? 80 : 35;
+        const gapY = isHorizontal ? 25 : 55;
+        let maxLayerSize = 0;
+        layers.forEach((l) => {
+          if (l.length > maxLayerSize) maxLayerSize = l.length;
+        });
+        const totalWidth = isHorizontal ? layers.length * (nodeW + gapX) + 60 : maxLayerSize * (nodeW + gapX) + 60;
+        const totalHeight = isHorizontal ? maxLayerSize * (nodeH + gapY) + 60 : layers.length * (nodeH + gapY) + 60;
+        const coords = /* @__PURE__ */ new Map();
+        layers.forEach((layer, rankIdx) => {
+          layer.forEach((id, itemIdx) => {
+            let x, y;
+            if (isHorizontal) {
+              x = 30 + rankIdx * (nodeW + gapX);
+              const offset = (totalHeight - (layer.length * (nodeH + gapY) - gapY)) / 2;
+              y = offset + itemIdx * (nodeH + gapY);
+            } else {
+              const offset = (totalWidth - (layer.length * (nodeW + gapX) - gapX)) / 2;
+              x = offset + itemIdx * (nodeW + gapX);
+              y = 30 + rankIdx * (nodeH + gapY);
+            }
+            coords.set(id, { x, y, cx: x + nodeW / 2, cy: y + nodeH / 2 });
+          });
+        });
+        let svg = `<svg viewBox="0 0 ${Math.max(totalWidth, 340)} ${Math.max(totalHeight, 160)}" class="gcb-diagram-svg" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <marker id="gcbArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--gcb-primary, #00f0ff)"/>
@@ -27,41 +2383,309 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
     <filter id="gcbNeonGlow" x="-20%" y="-20%" width="140%" height="140%">
       <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="var(--gcb-primary, #00f0ff)" flood-opacity="0.35"/>
     </filter>
-  </defs>`;return h.forEach(H=>{let G=tt.get(H.from),ie=tt.get(H.to);if(!G||!ie)return;let W,j,be,pe;z?(W=G.x+S,j=G.cy,be=ie.x,pe=ie.cy):(W=G.cx,j=G.y+k,be=ie.cx,pe=ie.y);let Ee=(W+be)/2,ze=(j+pe)/2,pt=z?`M ${W} ${j} C ${Ee} ${j}, ${Ee} ${pe}, ${be} ${pe}`:`M ${W} ${j} C ${W} ${ze}, ${be} ${ze}, ${be} ${pe}`;if(ve+=`
-  <path d="${pt}" fill="none" stroke="var(--gcb-primary, #00f0ff)" stroke-width="2" stroke-opacity="0.85" marker-end="url(#gcbArrow)"/>`,H.label){let qe=Math.max(H.label.length*7+10,32);ve+=`
-  <rect x="${Ee-qe/2}" y="${ze-9}" width="${qe}" height="18" rx="4" fill="#090d18" stroke="rgba(0, 240, 255, 0.4)" stroke-width="1"/>`,ve+=`
-  <text x="${Ee}" y="${ze+4}" fill="#94a3b8" font-size="10" font-family="'Consolas', monospace" font-weight="600" text-anchor="middle">${K(H.label)}</text>`}}),d.forEach((H,G)=>{let ie=tt.get(G);if(!ie)return;let{x:W,y:j,cx:be,cy:pe}=ie;if(H.shape==="diamond"){let ze=`${be},${j-4} ${W+S+6},${pe} ${be},${j+k+4} ${W-6},${pe}`;ve+=`
-  <polygon points="${ze}" fill="#0b1120" stroke="#f59e0b" stroke-width="2" filter="url(#gcbNeonGlow)"/>`}else H.shape==="round"?ve+=`
-  <rect x="${W}" y="${j}" width="${S}" height="${k}" rx="14" fill="#0b1120" stroke="#8b5cf6" stroke-width="2" filter="url(#gcbNeonGlow)"/>`:ve+=`
-  <rect x="${W}" y="${j}" width="${S}" height="${k}" rx="8" fill="#0b1120" stroke="var(--gcb-primary, #00f0ff)" stroke-width="2" filter="url(#gcbNeonGlow)"/>`;let Ee=H.label.length>20?H.label.slice(0,19)+"\u2026":H.label;ve+=`
-  <text x="${be}" y="${pe+4}" fill="#f8fafc" font-size="11" font-weight="600" font-family="'Consolas', monospace" text-anchor="middle">${K(Ee)}</text>`}),ve+=`
-</svg>`,ve}catch{return null}}function Ce(t){try{let e=t.split(`
-`).map(z=>z.trim()).filter(Boolean),a=[],i=[];for(let z of e){if(/^sequenceDiagram/i.test(z))continue;let S=z.match(/^participant\s+([a-zA-Z0-9_-]+)/i);if(S){a.includes(S[1])||a.push(S[1]);continue}let k=z.match(/([a-zA-Z0-9_-]+)\s*(->>|-->>|->)\s*([a-zA-Z0-9_-]+)\s*:\s*(.*)/);if(k){let U=k[1].trim(),V=k[3].trim();a.includes(U)||a.push(U),a.includes(V)||a.push(V),i.push({from:U,to:V,text:k[4].trim(),isDotted:k[2].includes("--")})}}if(a.length===0||i.length===0)return null;let d=100,h=32,p=80,c=a.length*(d+p)+40,b=46,v=60+i.length*b+60,B=new Map;a.forEach((z,S)=>{B.set(z,40+S*(d+p))});let q=`<svg viewBox="0 0 ${c} ${v}" class="gcb-diagram-svg" xmlns="http://www.w3.org/2000/svg">
+  </defs>`;
+        edges.forEach((e) => {
+          const fromC = coords.get(e.from);
+          const toC = coords.get(e.to);
+          if (!fromC || !toC) return;
+          let startX, startY, endX, endY;
+          if (isHorizontal) {
+            startX = fromC.x + nodeW;
+            startY = fromC.cy;
+            endX = toC.x;
+            endY = toC.cy;
+          } else {
+            startX = fromC.cx;
+            startY = fromC.y + nodeH;
+            endX = toC.cx;
+            endY = toC.y;
+          }
+          const midX = (startX + endX) / 2;
+          const midY = (startY + endY) / 2;
+          const pathD = isHorizontal ? `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}` : `M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`;
+          svg += `
+  <path d="${pathD}" fill="none" stroke="var(--gcb-primary, #00f0ff)" stroke-width="2" stroke-opacity="0.85" marker-end="url(#gcbArrow)"/>`;
+          if (e.label) {
+            const lblW = Math.max(e.label.length * 7 + 10, 32);
+            svg += `
+  <rect x="${midX - lblW / 2}" y="${midY - 9}" width="${lblW}" height="18" rx="4" fill="#090d18" stroke="rgba(0, 240, 255, 0.4)" stroke-width="1"/>`;
+            svg += `
+  <text x="${midX}" y="${midY + 4}" fill="#94a3b8" font-size="10" font-family="'Consolas', monospace" font-weight="600" text-anchor="middle">${escapeHtml(e.label)}</text>`;
+          }
+        });
+        nodes.forEach((n, id) => {
+          const c = coords.get(id);
+          if (!c) return;
+          const { x, y, cx, cy } = c;
+          if (n.shape === "diamond") {
+            const pts = `${cx},${y - 4} ${x + nodeW + 6},${cy} ${cx},${y + nodeH + 4} ${x - 6},${cy}`;
+            svg += `
+  <polygon points="${pts}" fill="#0b1120" stroke="#f59e0b" stroke-width="2" filter="url(#gcbNeonGlow)"/>`;
+          } else if (n.shape === "round") {
+            svg += `
+  <rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="14" fill="#0b1120" stroke="#8b5cf6" stroke-width="2" filter="url(#gcbNeonGlow)"/>`;
+          } else {
+            svg += `
+  <rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="8" fill="#0b1120" stroke="var(--gcb-primary, #00f0ff)" stroke-width="2" filter="url(#gcbNeonGlow)"/>`;
+          }
+          const dispLabel = n.label.length > 20 ? n.label.slice(0, 19) + "\u2026" : n.label;
+          svg += `
+  <text x="${cx}" y="${cy + 4}" fill="#f8fafc" font-size="11" font-weight="600" font-family="'Consolas', monospace" text-anchor="middle">${escapeHtml(dispLabel)}</text>`;
+        });
+        svg += "\n</svg>";
+        return svg;
+      } catch (_) {
+        return null;
+      }
+    }
+    function renderSequenceDiagram(code) {
+      try {
+        const lines = code.split("\n").map((l) => l.trim()).filter(Boolean);
+        const participants = [];
+        const messages = [];
+        for (const line of lines) {
+          if (/^sequenceDiagram/i.test(line)) continue;
+          const pM = line.match(/^participant\s+([a-zA-Z0-9_-]+)/i);
+          if (pM) {
+            if (!participants.includes(pM[1])) participants.push(pM[1]);
+            continue;
+          }
+          const msgM = line.match(/([a-zA-Z0-9_-]+)\s*(->>|-->>|->)\s*([a-zA-Z0-9_-]+)\s*:\s*(.*)/);
+          if (msgM) {
+            const p1 = msgM[1].trim();
+            const p2 = msgM[3].trim();
+            if (!participants.includes(p1)) participants.push(p1);
+            if (!participants.includes(p2)) participants.push(p2);
+            messages.push({ from: p1, to: p2, text: msgM[4].trim(), isDotted: msgM[2].includes("--") });
+          }
+        }
+        if (participants.length === 0 || messages.length === 0) return null;
+        const pW = 100;
+        const pH = 32;
+        const gapX = 80;
+        const totalW = participants.length * (pW + gapX) + 40;
+        const stepH = 46;
+        const totalH = 60 + messages.length * stepH + 60;
+        const xCoords = /* @__PURE__ */ new Map();
+        participants.forEach((p, idx) => {
+          xCoords.set(p, 40 + idx * (pW + gapX));
+        });
+        let svg = `<svg viewBox="0 0 ${totalW} ${totalH}" class="gcb-diagram-svg" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <marker id="gcbSeqArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--gcb-primary, #00f0ff)"/>
     </marker>
-  </defs>`;return a.forEach(z=>{let S=B.get(z)+d/2;q+=`
-  <line x1="${S}" y1="45" x2="${S}" y2="${v-45}" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4"/>`,q+=`
-  <rect x="${B.get(z)}" y="12" width="${d}" height="${h}" rx="6" fill="#0d1424" stroke="var(--gcb-primary, #00f0ff)" stroke-width="1.5"/>`,q+=`
-  <text x="${S}" y="32" fill="#f8fafc" font-size="11" font-family="'Consolas', monospace" font-weight="700" text-anchor="middle">${K(z)}</text>`,q+=`
-  <rect x="${B.get(z)}" y="${v-44}" width="${d}" height="${h}" rx="6" fill="#0d1424" stroke="var(--gcb-primary, #00f0ff)" stroke-width="1.5"/>`,q+=`
-  <text x="${S}" y="${v-24}" fill="#f8fafc" font-size="11" font-family="'Consolas', monospace" font-weight="700" text-anchor="middle">${K(z)}</text>`}),i.forEach((z,S)=>{let k=(B.get(z.from)||0)+d/2,U=(B.get(z.to)||0)+d/2,V=65+S*b,oe=(k+U)/2;q+=`
-  <line x1="${k}" y1="${V}" x2="${U}" y2="${V}" stroke="var(--gcb-primary, #00f0ff)" stroke-width="1.8" ${z.isDotted?'stroke-dasharray="4 3"':""} marker-end="url(#gcbSeqArrow)"/>`,z.text&&(q+=`
-  <rect x="${oe-(z.text.length*3.5+8)}" y="${V-14}" width="${z.text.length*7+16}" height="14" rx="3" fill="#090d18" opacity="0.9"/>`,q+=`
-  <text x="${oe}" y="${V-3}" fill="#38bdf8" font-size="10" font-family="'Consolas', monospace" font-weight="600" text-anchor="middle">${K(z.text)}</text>`)}),q+=`
-</svg>`,q}catch{return null}}function ye(t){if(/^sequenceDiagram/i.test(t.trim())){let e=Ce(t);if(e)return e}return ce(t)}function Fe(t){let e=t.split(`
-`),a=[],i=[],d=0;function h(c){let b=(c||"").trim();return b.startsWith("|")&&b.endsWith("|")&&b.includes("|",1)}function p(c){let b=(c||"").trim();return/^\|(\s*:?-+:?\s*\|)+$/.test(b)}for(;d<e.length;)if(h(e[d])&&d+1<e.length&&p(e[d+1])){let c=[e[d],e[d+1]];for(d+=2;d<e.length&&h(e[d]);)c.push(e[d]),d++;let b=c[0].trim().slice(1,-1).split("|").map(S=>S.trim()),B=c[1].trim().slice(1,-1).split("|").map(S=>S.trim()).map(S=>S.startsWith(":")&&S.endsWith(":")?"center":S.endsWith(":")?"right":"left"),q=[];for(let S=2;S<c.length;S++){let k=c[S].trim().slice(1,-1).split("|").map(U=>U.trim());q.push(k)}let z=a.length;a.push({headers:b,aligns:B,rows:q,raw:c.join(`
-`)}),i.push(`\0TABLE${z}\0`)}else i.push(e[d]),d++;return{text:i.join(`
-`),tables:a}}function at(t){if(!t)return"";let e=[],a=t.replace(/```(\w*)\n?([\s\S]*?)```/g,(z,S,k)=>{let U=e.length;return e.push({lang:(S||"").toLowerCase(),code:k.replace(/\n$/,"")}),"\0CODE"+U+"\0"}),i=Fe(a);a=i.text;let d=i.tables;a=K(a);let h=a.split(`
-`),p=[],c=null;function b(){c&&(p.push("</"+c+">"),c=null)}for(let z=0;z<h.length;z++){let S=h[z];if(/^\u0000(CODE|TABLE)\d+\u0000$/.test(S.trim())){b(),p.push(S.trim());continue}let k=S.match(/^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*(.*)$/i);if(k){b();let ne=k[1].toUpperCase(),ve={NOTE:"\u2139\uFE0F",TIP:"\u{1F4A1}",WARNING:"\u26A0\uFE0F",IMPORTANT:"\u{1F6A8}",CAUTION:"\u{1F6D1}"}[ne]||"\u2139\uFE0F",H=ot(k[2]);p.push(`<div class="gcb-callout gcb-callout-${ne.toLowerCase()}"><span class="gcb-callout-icon">${ve}</span><div class="gcb-callout-content"><strong>${ne}:</strong> ${H}</div></div>`);continue}if(S.startsWith("&gt; ")||S.startsWith("> ")){b();let ne=ot(S.replace(/^(&gt;|>)\s?/,""));p.push(`<blockquote class="gcb-quote">${ne}</blockquote>`);continue}let U=S.match(/^(#{1,6})\s+(.+)$/);if(U){b();let ne=U[1].length;p.push(`<h${ne} class="gcb-h${ne}">${ot(U[2])}</h${ne}>`);continue}if(/^(-{3,}|\*{3,}|_{3,})$/.test(S.trim())){b(),p.push('<hr class="gcb-divider" />');continue}let V=S.match(/^\s*[-*]\s+\[([ xX])\]\s+(.+)$/);if(V){c!=="ul"&&(b(),p.push('<ul class="gcb-list gcb-task-list">'),c="ul");let ne=V[1].toLowerCase()==="x";p.push(`<li class="gcb-task-item"><span class="gcb-task-chk ${ne?"done":""}">${ne?"\u2611":"\u2610"}</span> <span>${ot(V[2])}</span></li>`);continue}let oe=S.match(/^\s*[-*]\s+(.+)$/);if(oe){c!=="ul"&&(b(),p.push('<ul class="gcb-list">'),c="ul"),p.push("<li>"+ot(oe[1])+"</li>");continue}let te=S.match(/^\s*\d+\.\s+(.+)$/);if(te){c!=="ol"&&(b(),p.push('<ol class="gcb-list">'),c="ol"),p.push("<li>"+ot(te[1])+"</li>");continue}if(b(),S.trim()===""){p.push("");continue}p.push(ot(S))}b();let v="",B=[],q=()=>{B.length&&(v+=`<p class="gcb-p">${B.join("<br>")}</p>
-`,B=[])};for(let z=0;z<p.length;z++){let S=p[z];if(S===""){q();continue}/^<(\/?)(h[1-6]|ul|ol|li|blockquote|div|hr)|\u0000(CODE|TABLE)\d+\u0000/.test(S)?(q(),v+=S+`
-`):B.push(S)}return q(),v=v.replace(/\u0000TABLE(\d+)\u0000/g,(z,S)=>{let k=d[parseInt(S,10)];return k?`<div class="gcb-table-card" data-table-raw="${encodeURIComponent(k.raw)}">
+  </defs>`;
+        participants.forEach((p) => {
+          const x = xCoords.get(p) + pW / 2;
+          svg += `
+  <line x1="${x}" y1="45" x2="${x}" y2="${totalH - 45}" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+          svg += `
+  <rect x="${xCoords.get(p)}" y="12" width="${pW}" height="${pH}" rx="6" fill="#0d1424" stroke="var(--gcb-primary, #00f0ff)" stroke-width="1.5"/>`;
+          svg += `
+  <text x="${x}" y="32" fill="#f8fafc" font-size="11" font-family="'Consolas', monospace" font-weight="700" text-anchor="middle">${escapeHtml(p)}</text>`;
+          svg += `
+  <rect x="${xCoords.get(p)}" y="${totalH - 44}" width="${pW}" height="${pH}" rx="6" fill="#0d1424" stroke="var(--gcb-primary, #00f0ff)" stroke-width="1.5"/>`;
+          svg += `
+  <text x="${x}" y="${totalH - 24}" fill="#f8fafc" font-size="11" font-family="'Consolas', monospace" font-weight="700" text-anchor="middle">${escapeHtml(p)}</text>`;
+        });
+        messages.forEach((m, idx) => {
+          const x1 = (xCoords.get(m.from) || 0) + pW / 2;
+          const x2 = (xCoords.get(m.to) || 0) + pW / 2;
+          const y = 65 + idx * stepH;
+          const midX = (x1 + x2) / 2;
+          svg += `
+  <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="var(--gcb-primary, #00f0ff)" stroke-width="1.8" ${m.isDotted ? 'stroke-dasharray="4 3"' : ""} marker-end="url(#gcbSeqArrow)"/>`;
+          if (m.text) {
+            svg += `
+  <rect x="${midX - (m.text.length * 3.5 + 8)}" y="${y - 14}" width="${m.text.length * 7 + 16}" height="14" rx="3" fill="#090d18" opacity="0.9"/>`;
+            svg += `
+  <text x="${midX}" y="${y - 3}" fill="#38bdf8" font-size="10" font-family="'Consolas', monospace" font-weight="600" text-anchor="middle">${escapeHtml(m.text)}</text>`;
+          }
+        });
+        svg += "\n</svg>";
+        return svg;
+      } catch (_) {
+        return null;
+      }
+    }
+    function renderDiagram(code) {
+      if (/^sequenceDiagram/i.test(code.trim())) {
+        const seqSvg = renderSequenceDiagram(code);
+        if (seqSvg) return seqSvg;
+      }
+      return renderMermaidFlowchart(code);
+    }
+    function parseMarkdownTables(text) {
+      const lines = text.split("\n");
+      const tables = [];
+      const newLines = [];
+      let i = 0;
+      function isTableRow(line) {
+        const tr = (line || "").trim();
+        return tr.startsWith("|") && tr.endsWith("|") && tr.includes("|", 1);
+      }
+      function isSeparatorRow(line) {
+        const tr = (line || "").trim();
+        return /^\|(\s*:?-+:?\s*\|)+$/.test(tr);
+      }
+      while (i < lines.length) {
+        if (isTableRow(lines[i]) && i + 1 < lines.length && isSeparatorRow(lines[i + 1])) {
+          const tableLines = [lines[i], lines[i + 1]];
+          i += 2;
+          while (i < lines.length && isTableRow(lines[i])) {
+            tableLines.push(lines[i]);
+            i++;
+          }
+          const headerCells = tableLines[0].trim().slice(1, -1).split("|").map((c) => c.trim());
+          const sepCells = tableLines[1].trim().slice(1, -1).split("|").map((c) => c.trim());
+          const aligns = sepCells.map((s) => {
+            if (s.startsWith(":") && s.endsWith(":")) return "center";
+            if (s.endsWith(":")) return "right";
+            return "left";
+          });
+          const rows = [];
+          for (let r = 2; r < tableLines.length; r++) {
+            const cells = tableLines[r].trim().slice(1, -1).split("|").map((c) => c.trim());
+            rows.push(cells);
+          }
+          const tableIdx = tables.length;
+          tables.push({ headers: headerCells, aligns, rows, raw: tableLines.join("\n") });
+          newLines.push(`\0TABLE${tableIdx}\0`);
+        } else {
+          newLines.push(lines[i]);
+          i++;
+        }
+      }
+      return { text: newLines.join("\n"), tables };
+    }
+    function renderMarkdown(text) {
+      if (!text) return "";
+      const codeBlocks = [];
+      let s = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (m, lang, code) => {
+        const i = codeBlocks.length;
+        codeBlocks.push({ lang: (lang || "").toLowerCase(), code: code.replace(/\n$/, "") });
+        return "\0CODE" + i + "\0";
+      });
+      const tableParsed = parseMarkdownTables(s);
+      s = tableParsed.text;
+      const tables = tableParsed.tables;
+      s = escapeHtml(s);
+      const lines = s.split("\n");
+      const out = [];
+      let listType = null;
+      function closeList() {
+        if (listType) {
+          out.push("</" + listType + ">");
+          listType = null;
+        }
+      }
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^\u0000(CODE|TABLE)\d+\u0000$/.test(line.trim())) {
+          closeList();
+          out.push(line.trim());
+          continue;
+        }
+        const calloutMatch = line.match(/^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*(.*)$/i);
+        if (calloutMatch) {
+          closeList();
+          const type = calloutMatch[1].toUpperCase();
+          const alertIcons = { NOTE: "\u2139\uFE0F", TIP: "\u{1F4A1}", WARNING: "\u26A0\uFE0F", IMPORTANT: "\u{1F6A8}", CAUTION: "\u{1F6D1}" };
+          const icon = alertIcons[type] || "\u2139\uFE0F";
+          const content = inlineFmt(calloutMatch[2]);
+          out.push(`<div class="gcb-callout gcb-callout-${type.toLowerCase()}"><span class="gcb-callout-icon">${icon}</span><div class="gcb-callout-content"><strong>${type}:</strong> ${content}</div></div>`);
+          continue;
+        }
+        if (line.startsWith("&gt; ") || line.startsWith("> ")) {
+          closeList();
+          const content = inlineFmt(line.replace(/^(&gt;|>)\s?/, ""));
+          out.push(`<blockquote class="gcb-quote">${content}</blockquote>`);
+          continue;
+        }
+        const headM = line.match(/^(#{1,6})\s+(.+)$/);
+        if (headM) {
+          closeList();
+          const lvl = headM[1].length;
+          out.push(`<h${lvl} class="gcb-h${lvl}">${inlineFmt(headM[2])}</h${lvl}>`);
+          continue;
+        }
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
+          closeList();
+          out.push('<hr class="gcb-divider" />');
+          continue;
+        }
+        const taskM = line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.+)$/);
+        if (taskM) {
+          if (listType !== "ul") {
+            closeList();
+            out.push('<ul class="gcb-list gcb-task-list">');
+            listType = "ul";
+          }
+          const isChecked = taskM[1].toLowerCase() === "x";
+          out.push(`<li class="gcb-task-item"><span class="gcb-task-chk ${isChecked ? "done" : ""}">${isChecked ? "\u2611" : "\u2610"}</span> <span>${inlineFmt(taskM[2])}</span></li>`);
+          continue;
+        }
+        const ulM = line.match(/^\s*[-*]\s+(.+)$/);
+        if (ulM) {
+          if (listType !== "ul") {
+            closeList();
+            out.push('<ul class="gcb-list">');
+            listType = "ul";
+          }
+          out.push("<li>" + inlineFmt(ulM[1]) + "</li>");
+          continue;
+        }
+        const olM = line.match(/^\s*\d+\.\s+(.+)$/);
+        if (olM) {
+          if (listType !== "ol") {
+            closeList();
+            out.push('<ol class="gcb-list">');
+            listType = "ol";
+          }
+          out.push("<li>" + inlineFmt(olM[1]) + "</li>");
+          continue;
+        }
+        closeList();
+        if (line.trim() === "") {
+          out.push("");
+          continue;
+        }
+        out.push(inlineFmt(line));
+      }
+      closeList();
+      let result = "";
+      let paraBuf = [];
+      const flushPara = () => {
+        if (!paraBuf.length) return;
+        result += `<p class="gcb-p">${paraBuf.join("<br>")}</p>
+`;
+        paraBuf = [];
+      };
+      for (let i = 0; i < out.length; i++) {
+        const line = out[i];
+        if (line === "") {
+          flushPara();
+          continue;
+        }
+        const isBlock = /^<(\/?)(h[1-6]|ul|ol|li|blockquote|div|hr)|\u0000(CODE|TABLE)\d+\u0000/.test(line);
+        if (isBlock) {
+          flushPara();
+          result += line + "\n";
+        } else {
+          paraBuf.push(line);
+        }
+      }
+      flushPara();
+      result = result.replace(/\u0000TABLE(\d+)\u0000/g, (m, idx) => {
+        const t = tables[parseInt(idx, 10)];
+        if (!t) return "";
+        let tableHtml = `<div class="gcb-table-card" data-table-raw="${encodeURIComponent(t.raw)}">
                 <div class="gcb-table-header">
                     <div class="gcb-table-title">
                         <span class="gcb-table-icon">\u{1F4CA}</span>
                         <span class="gcb-table-badge">DATA TABLE</span>
-                        <span class="gcb-table-dim">${k.rows.length} rows \xD7 ${k.headers.length} cols</span>
+                        <span class="gcb-table-dim">${t.rows.length} rows \xD7 ${t.headers.length} cols</span>
                     </div>
                     <div class="gcb-table-actions">
                         <button class="gcb-table-btn" type="button" data-act="copy-csv">\u{1F4CB} CSV</button>
@@ -71,14 +2695,24 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                 <div class="gcb-table-scroll">
                     <table class="gcb-table">
                         <thead>
-                            <tr>${k.headers.map((V,oe)=>`<th style="text-align:${k.aligns[oe]||"left"}">${ot(V)}</th>`).join("")}</tr>
+                            <tr>${t.headers.map((h, ci) => `<th style="text-align:${t.aligns[ci] || "left"}">${inlineFmt(h)}</th>`).join("")}</tr>
                         </thead>
                         <tbody>
-                            ${k.rows.map(V=>`<tr>${V.map((oe,te)=>`<td style="text-align:${k.aligns[te]||"left"}">${ot(oe)}</td>`).join("")}</tr>`).join("")}
+                            ${t.rows.map((r) => `<tr>${r.map((c, ci) => `<td style="text-align:${t.aligns[ci] || "left"}">${inlineFmt(c)}</td>`).join("")}</tr>`).join("")}
                         </tbody>
                     </table>
                 </div>
-            </div>`:""}),v=v.replace(/\u0000CODE(\d+)\u0000/g,(z,S)=>{let k=e[parseInt(S,10)];if(!k)return"";let U=k.lang,V=k.code;return U==="mermaid"||U==="diagram"?`<div class="gcb-diagram-card">
+            </div>`;
+        return tableHtml;
+      });
+      result = result.replace(/\u0000CODE(\d+)\u0000/g, (m, idx) => {
+        const cb = codeBlocks[parseInt(idx, 10)];
+        if (!cb) return "";
+        const lang = cb.lang;
+        const codeRaw = cb.code;
+        if (lang === "mermaid" || lang === "diagram") {
+          const diagramSvg = renderDiagram(codeRaw);
+          return `<div class="gcb-diagram-card">
                     <div class="gcb-diagram-header">
                         <div class="gcb-diagram-title">
                             <span class="gcb-diagram-icon">\u{1F4D0}</span>
@@ -90,9 +2724,12 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                             <button class="gcb-diagram-tab" data-act="copy-diagram">\u{1F4CB} Copy</button>
                         </div>
                     </div>
-                    <div class="gcb-diagram-visual">${ye(V)||'<div class="gcb-diagram-fallback"><p>Diagram structure:</p><pre>'+K(V)+"</pre></div>"}</div>
-                    <div class="gcb-diagram-source" style="display:none;"><pre><code>${K(V)}</code></pre></div>
-                </div>`:U==="svg"||V.trim().startsWith("<svg")?`<div class="gcb-svg-card">
+                    <div class="gcb-diagram-visual">${diagramSvg || '<div class="gcb-diagram-fallback"><p>Diagram structure:</p><pre>' + escapeHtml(codeRaw) + "</pre></div>"}</div>
+                    <div class="gcb-diagram-source" style="display:none;"><pre><code>${escapeHtml(codeRaw)}</code></pre></div>
+                </div>`;
+        }
+        if (lang === "svg" || codeRaw.trim().startsWith("<svg")) {
+          return `<div class="gcb-svg-card">
                     <div class="gcb-svg-header">
                         <span class="gcb-svg-badge">\u{1F3A8} DIGITAL VECTOR GRAPHIC (SVG)</span>
                         <div class="gcb-svg-actions">
@@ -100,14 +2737,26 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                             <button class="gcb-svg-btn" data-act="copy-svg">\u{1F4CB} Copy</button>
                         </div>
                     </div>
-                    <div class="gcb-svg-canvas">${V}</div>
-                </div>`:`<div class="gcb-code-box">
+                    <div class="gcb-svg-canvas">${codeRaw}</div>
+                </div>`;
+        }
+        return `<div class="gcb-code-box">
                 <div class="gcb-code-header">
-                    <span class="gcb-code-lang">${K(U||"CODE")}</span>
+                    <span class="gcb-code-lang">${escapeHtml(lang || "CODE")}</span>
                     <button class="gcb-code-copy" type="button">\u{1F4CB} Copy</button>
                 </div>
-                <pre><code>${K(V)}</code></pre>
-            </div>`}),v}let Me=document.createElement("div");Me.id="groq-chat-widget-host",Me.style.cssText="all: initial; position: fixed; z-index: 2147483647;",document.documentElement.appendChild(Me);let me=Me.attachShadow({mode:"open"}),bt=document.createElement("style");bt.textContent=`
+                <pre><code>${escapeHtml(codeRaw)}</code></pre>
+            </div>`;
+      });
+      return result;
+    }
+    const host = document.createElement("div");
+    host.id = "groq-chat-widget-host";
+    host.style.cssText = "all: initial; position: fixed; z-index: 2147483647;";
+    document.documentElement.appendChild(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const styleEl = document.createElement("style");
+    styleEl.textContent = `
         :host {
             --gcb-primary: #00f0ff;
             --gcb-primary-glow: rgba(0, 240, 255, 0.35);
@@ -1168,7 +3817,10 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }
-    `,me.appendChild(bt);let Xt=document.createElement("div");Xt.innerHTML=`
+    `;
+    shadow.appendChild(styleEl);
+    const root = document.createElement("div");
+    root.innerHTML = `
         <button class="gcb-toggle" id="gcbToggle" title="Open STARAGENT">
             <span class="gcb-badge" id="gcbBadge">0</span>
         </button>
@@ -1227,10 +3879,10 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                 </div>
                 <span class="gcb-model-badge" id="gcbModelBadge">gemini-3.8-flash</span>
                 <select class="gcb-font-select" id="gcbFontSizeSelect" title="Adjust chat font size" aria-label="Adjust chat font size">
-                    ${Object.entries(Yt).map(([t,e])=>`<option value="${t}">${e.label}</option>`).join("")}
+                    ${Object.entries(FONT_SIZE_PRESETS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("")}
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local \xB7 0 tok</span>
-                <button class="gcb-usage-pill" id="gcbBuildPill" type="button" title="Build ${Ra.builtAt} \u2014 Click to reload extension" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u21BB ${Ra.builtShort}</button>
+                <button class="gcb-usage-pill" id="gcbBuildPill" type="button" title="Build ${BUILD_INFO.builtAt} \u2014 Click to reload extension" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u21BB ${BUILD_INFO.builtShort}</button>
                 <span class="gcb-usage-pill" id="gcbBarTok">\u{1F512} LOCAL</span>
             </div>
 
@@ -1311,7 +3963,7 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                         <button class="gcb-tpl-close" id="gcbTplDropdownClose" title="Close Dropdown">\u2715</button>
                     </div>
                     <div class="gcb-tpl-dropdown-list">
-                        ${m.map(t=>`
+                        ${TEMPLATES.map((t) => `
                             <div class="gcb-tpl-item" data-tpl-id="${t.id}" title="${t.title}">
                                 <span class="gcb-tpl-item-icon">${t.icon}</span>
                                 <div class="gcb-tpl-item-text">
@@ -1559,49 +4211,1051 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                 </div>
             </div>
         </div>
-    `,me.appendChild(Xt);let g=t=>me.getElementById(t),At=g("gcbToggle"),R=g("gcbPanel"),le=g("gcbMessages"),ge=g("gcbOperatorMessages"),Ne=g("gcbTabBar"),ut=g("gcbContextChips"),st=ut?qs(ut):null,ue=!1,F=(t,e=0)=>new Promise(a=>{if(!chrome.runtime?.id)return a({ok:!1,error:"Extension context invalidated \u2014 refresh this page or reopen the extension."});try{chrome.runtime.sendMessage(t,i=>{let d=chrome.runtime.lastError?.message;if(i)return a(i);if(e<2){setTimeout(()=>F(t,e+1).then(a),e===0?150:350);return}a({ok:!1,error:d?`${d} (reload extension in chrome://extensions)`:"No response (reload extension in chrome://extensions)"})})}catch(i){a({ok:!1,error:String(i)})}}),Te=Ne?_s(F,()=>Z(),t=>{Ke=t},Ne):null;try{chrome.runtime.onMessage.addListener(t=>{t?.action==="tdmTabsUpdated"&&ue&&Te&&Te.refresh()})}catch{}function Se(){return ue&&ge?ge:le}function Xs(t){ue=!!t,!ue&&typeof po=="function"&&po(!1),R&&(R.dataset.mode=ue?"operator":"chat"),le&&(le.style.display=ue?"none":"flex"),Ne&&Ne.classList.toggle("visible",ue),ue&&Te&&Te.refresh(),ue&&typeof lo=="function"&&requestAnimationFrame(lo),ge&&(ge.style.display=ue?"flex":"none",ue&&!ge.children.length&&ao("assistant","\u{1F916} **Automation Operator Mode** *(Per-tab isolated \xB7 Memory OFF \xB7 0 tokens for local actions)*\n\nUse `open <url>`, `get all dropdowns`, `show all buttons`, `show all search boxes`, `show all images`, `close tab`, `switch to tab <name>`, or `see traffic`.","op_welcome")),g("gcbModeSwitch")?.querySelectorAll(".gcb-mode-btn").forEach(e=>{e.classList.toggle("active",e.dataset.gcbMode===(ue?"operator":"chat"))})}let je=(()=>{try{return new URLSearchParams(window.location.search).get("standalone")==="1"}catch{return!1}})(),Et=g("gcbSideDockBtn"),nt=g("gcbDockBtn"),Zs=g("gcbBuildPill"),fo=g("gcbFontSizeSelect");Zs?.addEventListener("click",async()=>{X("\u21BB Reloading extension bundle\u2026"),await F({action:"reloadExtension"}),T||setTimeout(()=>{try{location.reload()}catch{}},350)});let Xo=t=>{let e=Ns(t);R&&R.style.setProperty("--gcb-font-size",`${e}px`),fo&&Yt[t]&&(fo.value=t);try{localStorage.setItem("__tdm_agent_font",Yt[t]?t:"normal")}catch{}};try{Xo(localStorage.getItem("__tdm_agent_font")||"normal")}catch{Xo("normal")}fo?.addEventListener("change",()=>Xo(fo.value)),Et?.addEventListener("click",()=>{if(je)return;let t=R?.classList.toggle("docked");if(Et.classList.toggle("active",!!t),!T)try{localStorage.setItem("__tdm_agent_docked",t?"1":"0")}catch{}}),nt?.addEventListener("click",async()=>{if(je){await F({action:"openMainInspector",tabId:Z()}),window.close();return}if(T){let a=window.__tdmInjectedTabId||Z();await F({action:"undockChatbot",tabId:a}),await F({action:"openMainInspector",tabId:a}),window.__multiAiWidgetInjectedV3=!1,window.__tdmInjectedChatbot=!1,Me.remove();return}let t=Z(),e=await F({action:"injectChatbot",tabId:t});e?.ok?R?.classList.add("minimized"):X(`\u26A0\uFE0F Cannot dock to this page: ${e?.error||"Restricted URL"}`)}),(()=>{if(!R)return;try{let e=JSON.parse(localStorage.getItem("__tdm_agent_size")||"null");e?.w&&!je&&(R.style.width=`${e.w}px`),e?.h&&!je&&!R.classList.contains("docked")&&(R.style.height=`${e.h}px`)}catch{}let t=e=>a=>{if(R.classList.contains("minimized")||R.classList.contains("standalone"))return;a.preventDefault();let i=R.getBoundingClientRect(),d=a.clientX,h=a.clientY;R.classList.add("resizing");let p=b=>{if(e.includes("w")){let v=Math.round(Math.max(320,Math.min(window.innerWidth-20,i.width+(d-b.clientX))));R.style.width=`${v}px`}if(e.includes("h")&&!R.classList.contains("docked")){let v=Math.round(Math.max(340,Math.min(window.innerHeight-20,i.height+(h-b.clientY))));R.style.height=`${v}px`}},c=()=>{R.classList.remove("resizing"),window.removeEventListener("pointermove",p),window.removeEventListener("pointerup",c);try{let b=R.getBoundingClientRect();localStorage.setItem("__tdm_agent_size",JSON.stringify({w:Math.round(b.width),h:Math.round(b.height)}))}catch{}};window.addEventListener("pointermove",p),window.addEventListener("pointerup",c)};g("gcbResizeW")?.addEventListener("pointerdown",t("w")),g("gcbResizeH")?.addEventListener("pointerdown",t("h")),g("gcbResizeNW")?.addEventListener("pointerdown",t("wh"))})(),g("gcbModeSwitch")?.addEventListener("click",t=>{let e=t.target.closest("[data-gcb-mode]");e&&Xs(e.dataset.gcbMode==="operator")});let D=g("gcbInput"),ho=g("gcbSend"),Zo=g("gcbPopoutBtn"),xo=g("gcbMinimizeBtn"),yo=g("gcbCloseBtn"),Pa=g("gcbClearBtn"),Oa=g("gcbExportBtn"),za=g("gcbSettingsBtn"),Ye=g("gcbSlashMenu"),en=[{cmd:"/record",desc:"Start recording workflow on target tab"},{cmd:"/clear",desc:"Clear current chat messages"},{cmd:"/stop",desc:"Stop recording or playback"},{cmd:"/replay",desc:"Replay recorded flow (0 tokens)"},{cmd:"/save ",desc:"Save recorded flow with name"},{cmd:"/profile save ",desc:"Save login profile: <name> <user> <pass>"},{cmd:"/profiles",desc:"List saved login profiles"},{cmd:"open https://",desc:"Open URL & search / chain actions"},{cmd:"/qa",desc:"Run combined Flow + Assertions + Full Audit QA"},{cmd:"/upload",desc:"Attach file directly to page <input type='file'>"},{cmd:"crawl this app",desc:"Crawl same-origin routes for errors & load times"},{cmd:"test mobile",desc:"Switch target window to 390x844 mobile view"},{cmd:"test tablet",desc:"Switch target window to 768x1024 tablet view"},{cmd:"test desktop",desc:"Restore target window to 1366x860 desktop view"},{cmd:"simulate offline",desc:"Simulate offline network failure on target tab"},{cmd:"go online",desc:"Disable simulated offline/timeout network mode"},{cmd:"audit this page",desc:"Run Perf, A11y, SEO, Security & Network audit"},{cmd:"analyze https://",desc:"Open URL & run full extension audit"},{cmd:"check performance",desc:"Analyze load timings, FCP, long tasks & heap"},{cmd:"check a11y",desc:"Scan page for WCAG accessibility issues"},{cmd:"check seo",desc:"Inspect meta tags, canonical, headings & scripts"},{cmd:"login as ",desc:"Login with saved profile (0 tokens)"},{cmd:"fill  with ",desc:"Fill form field(s) & optionally submit"},{cmd:"wait for ",desc:"Wait for text + network idle"},{cmd:"verify  and no errors",desc:"Assert page text & check 4xx/5xx APIs"},{cmd:"extract tables",desc:"Extract tables & ARIA grids (CSV/JSON)"},{cmd:"extract images",desc:"Extract images with preview & download"},{cmd:"get all dropdowns",desc:"Interactive dropdowns from page"},{cmd:"show all buttons",desc:"Interactive clickable buttons"},{cmd:"get all checkboxes",desc:"Interactive checkboxes, radios & switches"},{cmd:"get all textboxes",desc:"Textboxes with Auto-Fill & Search"},{cmd:"show all links",desc:"Interactive page links"},{cmd:"get emails",desc:"Extract emails & phone numbers"},{cmd:"auto-fill form",desc:"Auto-fill empty visible form fields"},{cmd:"show console errors",desc:"Show runtime & HTTP errors with AI fix"},{cmd:"find broken images",desc:"Find broken or empty <img> elements"},{cmd:"take screenshot",desc:"Capture current tab screenshot with PNG download"},{cmd:"show storage",desc:"Inspect localStorage, sessionStorage & cookies"},{cmd:"scroll down",desc:"Scroll page (up/down/top/bottom/to text)"},{cmd:"see traffic",desc:"Show live captured APIs list (with filter, edit &amp; JSONPath)"},{cmd:"show failed apis",desc:"Filter captured APIs to 4xx/5xx/network errors"},{cmd:"rerun last api",desc:"Replay latest captured API in target tab &amp; inspect JSON"},{cmd:"query json $. from ",desc:"Slice JSONPath from captured API response"},{cmd:"extract page json",desc:"Extract exposed JSON-LD, __NEXT_DATA__, meta &amp; storage keys"},{cmd:"inspect element ",desc:"Inspect attributes, dataset, ARIA, computed styles &amp; XPath"},{cmd:"filter table where ",desc:"Filter extracted table rows by column condition"},{cmd:"refresh",desc:"Reload the target tab"}],Qe=0,Ge=[];function vo(){Ye&&Ye.classList.remove("open"),Ge=[]}function ea(t){!t||!D||(D.value=t.cmd,vo(),D.focus())}function wo(){if(!Ye||!D)return;let t=D.value;if(!t.startsWith("/")){vo();return}let e=t.slice(1).toLowerCase();if(Ge=en.filter(a=>a.cmd.toLowerCase().includes(e)||a.desc.toLowerCase().includes(e)),!Ge.length){vo();return}Qe=Math.min(Qe,Ge.length-1),Ye.innerHTML=Ge.map((a,i)=>`
-            <button class="gcb-slash-item ${i===Qe?"active":""}" data-slash-i="${i}">
-                <span class="gcb-slash-cmd">${K(a.cmd)}</span>
-                <span class="gcb-slash-desc">${K(a.desc)}</span>
+    `;
+    shadow.appendChild(root);
+    const $ = (id) => shadow.getElementById(id);
+    const toggleBtn = $("gcbToggle");
+    const panel = $("gcbPanel");
+    const messagesEl = $("gcbMessages");
+    const operatorMessagesEl = $("gcbOperatorMessages");
+    const tabBarEl = $("gcbTabBar");
+    const contextChipsEl = $("gcbContextChips");
+    const contextChipsCtrl = contextChipsEl ? createContextChipsController(contextChipsEl) : null;
+    let operatorMode = false;
+    const sendBg = (msg, attempt = 0) => new Promise((resolve) => {
+      if (!chrome.runtime?.id) {
+        return resolve({ ok: false, error: "Extension context invalidated \u2014 refresh this page or reopen the extension." });
+      }
+      try {
+        chrome.runtime.sendMessage(msg, (r) => {
+          const err = chrome.runtime.lastError?.message;
+          if (r) return resolve(r);
+          if (attempt < 2) {
+            setTimeout(() => sendBg(msg, attempt + 1).then(resolve), attempt === 0 ? 150 : 350);
+            return;
+          }
+          resolve({ ok: false, error: err ? `${err} (reload extension in chrome://extensions)` : "No response (reload extension in chrome://extensions)" });
+        });
+      } catch (e) {
+        resolve({ ok: false, error: String(e) });
+      }
+    });
+    const tabBarCtrl = tabBarEl ? createTabBarController(sendBg, () => getOperatorTabId(), (id) => {
+      operatorTabId = id;
+    }, tabBarEl) : null;
+    try {
+      chrome.runtime.onMessage.addListener((m) => {
+        if (m?.action === "tdmTabsUpdated" && operatorMode && tabBarCtrl) tabBarCtrl.refresh();
+      });
+    } catch (_) {
+    }
+    function activeMessagesEl() {
+      return operatorMode && operatorMessagesEl ? operatorMessagesEl : messagesEl;
+    }
+    function setOperatorMode(on) {
+      operatorMode = !!on;
+      if (!operatorMode && typeof setOpsDrawerOpen === "function") setOpsDrawerOpen(false);
+      if (panel) panel.dataset.mode = operatorMode ? "operator" : "chat";
+      if (messagesEl) messagesEl.style.display = operatorMode ? "none" : "flex";
+      if (tabBarEl) tabBarEl.classList.toggle("visible", operatorMode);
+      if (operatorMode && tabBarCtrl) tabBarCtrl.refresh();
+      if (operatorMode && typeof updateOpsNavState === "function") requestAnimationFrame(updateOpsNavState);
+      if (operatorMessagesEl) {
+        operatorMessagesEl.style.display = operatorMode ? "flex" : "none";
+        if (operatorMode && !operatorMessagesEl.children.length) {
+          addMsgToDOM("assistant", "\u{1F916} **Automation Operator Mode** *(Per-tab isolated \xB7 Memory OFF \xB7 0 tokens for local actions)*\n\nUse `open <url>`, `get all dropdowns`, `show all buttons`, `show all search boxes`, `show all images`, `close tab`, `switch to tab <name>`, or `see traffic`.", "op_welcome");
+        }
+      }
+      $("gcbModeSwitch")?.querySelectorAll(".gcb-mode-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.gcbMode === (operatorMode ? "operator" : "chat"));
+      });
+    }
+    const isStandaloneChat = (() => {
+      try {
+        return new URLSearchParams(window.location.search).get("standalone") === "1";
+      } catch (_) {
+        return false;
+      }
+    })();
+    const sideDockBtn = $("gcbSideDockBtn");
+    const dockBtn = $("gcbDockBtn");
+    const buildPillBtn = $("gcbBuildPill");
+    const fontSelect = $("gcbFontSizeSelect");
+    buildPillBtn?.addEventListener("click", async () => {
+      showToast("\u21BB Reloading extension bundle\u2026");
+      await sendBg({ action: "reloadExtension" });
+      if (!isBrowserPage) setTimeout(() => {
+        try {
+          location.reload();
+        } catch (_) {
+        }
+      }, 350);
+    });
+    const applyFontPreset = (key) => {
+      const px = resolveFontSizePx(key);
+      if (panel) panel.style.setProperty("--gcb-font-size", `${px}px`);
+      if (fontSelect && FONT_SIZE_PRESETS[key]) fontSelect.value = key;
+      try {
+        localStorage.setItem("__tdm_agent_font", FONT_SIZE_PRESETS[key] ? key : "normal");
+      } catch (_) {
+      }
+    };
+    try {
+      applyFontPreset(localStorage.getItem("__tdm_agent_font") || "normal");
+    } catch (_) {
+      applyFontPreset("normal");
+    }
+    fontSelect?.addEventListener("change", () => applyFontPreset(fontSelect.value));
+    sideDockBtn?.addEventListener("click", () => {
+      if (isStandaloneChat) return;
+      const isDocked = panel?.classList.toggle("docked");
+      sideDockBtn.classList.toggle("active", Boolean(isDocked));
+      if (!isBrowserPage) {
+        try {
+          localStorage.setItem("__tdm_agent_docked", isDocked ? "1" : "0");
+        } catch (_) {
+        }
+      }
+    });
+    dockBtn?.addEventListener("click", async () => {
+      if (isStandaloneChat) {
+        await sendBg({ action: "openMainInspector", tabId: getOperatorTabId() });
+        window.close();
+        return;
+      }
+      if (isBrowserPage) {
+        const dockedTid = window.__tdmInjectedTabId || getOperatorTabId();
+        await sendBg({ action: "undockChatbot", tabId: dockedTid });
+        await sendBg({ action: "openMainInspector", tabId: dockedTid });
+        window.__multiAiWidgetInjectedV3 = false;
+        window.__tdmInjectedChatbot = false;
+        host.remove();
+        return;
+      }
+      const targetTabId = getOperatorTabId();
+      const res = await sendBg({ action: "injectChatbot", tabId: targetTabId });
+      if (res?.ok) {
+        panel?.classList.add("minimized");
+      } else {
+        showToast(`\u26A0\uFE0F Cannot dock to this page: ${res?.error || "Restricted URL"}`);
+      }
+    });
+    const initPanelResize = () => {
+      if (!panel) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem("__tdm_agent_size") || "null");
+        if (saved?.w && !isStandaloneChat) panel.style.width = `${saved.w}px`;
+        if (saved?.h && !isStandaloneChat && !panel.classList.contains("docked")) panel.style.height = `${saved.h}px`;
+      } catch (_) {
+      }
+      const startDrag = (mode) => (e) => {
+        if (panel.classList.contains("minimized") || panel.classList.contains("standalone")) return;
+        e.preventDefault();
+        const rect = panel.getBoundingClientRect();
+        const sx = e.clientX;
+        const sy = e.clientY;
+        panel.classList.add("resizing");
+        const onMove = (ev) => {
+          if (mode.includes("w")) {
+            const nw = Math.round(Math.max(320, Math.min(window.innerWidth - 20, rect.width + (sx - ev.clientX))));
+            panel.style.width = `${nw}px`;
+          }
+          if (mode.includes("h") && !panel.classList.contains("docked")) {
+            const nh = Math.round(Math.max(340, Math.min(window.innerHeight - 20, rect.height + (sy - ev.clientY))));
+            panel.style.height = `${nh}px`;
+          }
+        };
+        const onUp = () => {
+          panel.classList.remove("resizing");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          try {
+            const r = panel.getBoundingClientRect();
+            localStorage.setItem("__tdm_agent_size", JSON.stringify({ w: Math.round(r.width), h: Math.round(r.height) }));
+          } catch (_) {
+          }
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      };
+      $("gcbResizeW")?.addEventListener("pointerdown", startDrag("w"));
+      $("gcbResizeH")?.addEventListener("pointerdown", startDrag("h"));
+      $("gcbResizeNW")?.addEventListener("pointerdown", startDrag("wh"));
+    };
+    initPanelResize();
+    $("gcbModeSwitch")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-gcb-mode]");
+      if (b) setOperatorMode(b.dataset.gcbMode === "operator");
+    });
+    const userInput = $("gcbInput");
+    const sendBtn = $("gcbSend");
+    const popoutBtn = $("gcbPopoutBtn");
+    const minimizeBtn = $("gcbMinimizeBtn");
+    const closeBtn = $("gcbCloseBtn");
+    const clearBtn = $("gcbClearBtn");
+    const exportBtn = $("gcbExportBtn");
+    const settingsBtn = $("gcbSettingsBtn");
+    const slashMenu = $("gcbSlashMenu");
+    const SLASH_CMDS = [
+      { cmd: "/record", desc: "Start recording workflow on target tab" },
+      { cmd: "/clear", desc: "Clear current chat messages" },
+      { cmd: "/stop", desc: "Stop recording or playback" },
+      { cmd: "/replay", desc: "Replay recorded flow (0 tokens)" },
+      { cmd: "/save ", desc: "Save recorded flow with name" },
+      { cmd: "/profile save ", desc: "Save login profile: <name> <user> <pass>" },
+      { cmd: "/profiles", desc: "List saved login profiles" },
+      { cmd: "open https://", desc: "Open URL & search / chain actions" },
+      { cmd: "/qa", desc: "Run combined Flow + Assertions + Full Audit QA" },
+      { cmd: "/upload", desc: "Attach file directly to page <input type='file'>" },
+      { cmd: "crawl this app", desc: "Crawl same-origin routes for errors & load times" },
+      { cmd: "test mobile", desc: "Switch target window to 390x844 mobile view" },
+      { cmd: "test tablet", desc: "Switch target window to 768x1024 tablet view" },
+      { cmd: "test desktop", desc: "Restore target window to 1366x860 desktop view" },
+      { cmd: "simulate offline", desc: "Simulate offline network failure on target tab" },
+      { cmd: "go online", desc: "Disable simulated offline/timeout network mode" },
+      { cmd: "audit this page", desc: "Run Perf, A11y, SEO, Security & Network audit" },
+      { cmd: "analyze https://", desc: "Open URL & run full extension audit" },
+      { cmd: "check performance", desc: "Analyze load timings, FCP, long tasks & heap" },
+      { cmd: "check a11y", desc: "Scan page for WCAG accessibility issues" },
+      { cmd: "check seo", desc: "Inspect meta tags, canonical, headings & scripts" },
+      { cmd: "login as ", desc: "Login with saved profile (0 tokens)" },
+      { cmd: "fill  with ", desc: "Fill form field(s) & optionally submit" },
+      { cmd: "wait for ", desc: "Wait for text + network idle" },
+      { cmd: "verify  and no errors", desc: "Assert page text & check 4xx/5xx APIs" },
+      { cmd: "extract tables", desc: "Extract tables & ARIA grids (CSV/JSON)" },
+      { cmd: "extract images", desc: "Extract images with preview & download" },
+      { cmd: "get all dropdowns", desc: "Interactive dropdowns from page" },
+      { cmd: "show all buttons", desc: "Interactive clickable buttons" },
+      { cmd: "get all checkboxes", desc: "Interactive checkboxes, radios & switches" },
+      { cmd: "get all textboxes", desc: "Textboxes with Auto-Fill & Search" },
+      { cmd: "show all links", desc: "Interactive page links" },
+      { cmd: "get emails", desc: "Extract emails & phone numbers" },
+      { cmd: "auto-fill form", desc: "Auto-fill empty visible form fields" },
+      { cmd: "show console errors", desc: "Show runtime & HTTP errors with AI fix" },
+      { cmd: "find broken images", desc: "Find broken or empty <img> elements" },
+      { cmd: "take screenshot", desc: "Capture current tab screenshot with PNG download" },
+      { cmd: "show storage", desc: "Inspect localStorage, sessionStorage & cookies" },
+      { cmd: "scroll down", desc: "Scroll page (up/down/top/bottom/to text)" },
+      { cmd: "see traffic", desc: "Show live captured APIs list (with filter, edit &amp; JSONPath)" },
+      { cmd: "show failed apis", desc: "Filter captured APIs to 4xx/5xx/network errors" },
+      { cmd: "rerun last api", desc: "Replay latest captured API in target tab &amp; inspect JSON" },
+      { cmd: "query json $. from ", desc: "Slice JSONPath from captured API response" },
+      { cmd: "extract page json", desc: "Extract exposed JSON-LD, __NEXT_DATA__, meta &amp; storage keys" },
+      { cmd: "inspect element ", desc: "Inspect attributes, dataset, ARIA, computed styles &amp; XPath" },
+      { cmd: "filter table where ", desc: "Filter extracted table rows by column condition" },
+      { cmd: "refresh", desc: "Reload the target tab" }
+    ];
+    let slashIdx = 0;
+    let slashFiltered = [];
+    function closeSlashMenu() {
+      if (slashMenu) slashMenu.classList.remove("open");
+      slashFiltered = [];
+    }
+    function applySlashItem(item) {
+      if (!item || !userInput) return;
+      userInput.value = item.cmd;
+      closeSlashMenu();
+      userInput.focus();
+    }
+    function updateSlashMenu() {
+      if (!slashMenu || !userInput) return;
+      const val = userInput.value;
+      if (!val.startsWith("/")) {
+        closeSlashMenu();
+        return;
+      }
+      const q = val.slice(1).toLowerCase();
+      slashFiltered = SLASH_CMDS.filter((c) => c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q));
+      if (!slashFiltered.length) {
+        closeSlashMenu();
+        return;
+      }
+      slashIdx = Math.min(slashIdx, slashFiltered.length - 1);
+      slashMenu.innerHTML = slashFiltered.map((c, i) => `
+            <button class="gcb-slash-item ${i === slashIdx ? "active" : ""}" data-slash-i="${i}">
+                <span class="gcb-slash-cmd">${escapeHtml(c.cmd)}</span>
+                <span class="gcb-slash-desc">${escapeHtml(c.desc)}</span>
             </button>
-        `).join(""),Ye.classList.add("open"),Ye.querySelectorAll("[data-slash-i]").forEach(a=>{a.onclick=i=>{i.preventDefault(),ea(Ge[Number(a.dataset.slashI)])}})}D&&Ye&&(D.addEventListener("input",()=>{Qe=0,wo()}),D.addEventListener("keydown",t=>{!Ye.classList.contains("open")||!Ge.length||(t.key==="ArrowDown"?(t.preventDefault(),Qe=(Qe+1)%Ge.length,wo()):t.key==="ArrowUp"?(t.preventDefault(),Qe=(Qe-1+Ge.length)%Ge.length,wo()):t.key==="Tab"?(t.preventDefault(),ea(Ge[Qe])):t.key==="Escape"?(t.preventDefault(),vo()):t.key==="Enter"&&D.value.startsWith("/")&&!/^\/(record|stop|replay|save|profile|profiles|image)\b/i.test(D.value)&&(t.preventDefault(),t.stopImmediatePropagation(),ea(Ge[Qe])))}));let Lt=g("gcbAutoBtn"),lt=g("gcbAutoMenu");function dt(){if(!Lt||!lt)return;let t=typeof window<"u"?window.TDMWS?.automation:null,e=t?t.getState():{recording:!1,playing:!1,stepsCount:0};Lt.classList.toggle("recording",!!e.recording),Lt.classList.toggle("playing",!!e.playing),Lt.innerHTML=e.recording?`<span class="gcb-rec-dot"></span> Rec (${e.stepsCount}) \u25BE`:e.playing?"\u25B6 Play\u2026 \u25BE":`\u{1F3AF} Auto${e.stepsCount?` (${e.stepsCount})`:""} \u25BE`,lt.innerHTML=`
-            ${e.recording?`<button class="gcb-auto-item" data-gcb-au="stop">\u23F9 Stop Recording (${e.stepsCount})</button>`:'<button class="gcb-auto-item" data-gcb-au="record">\u23FA Start Recording</button>'}
-            ${e.playing?'<button class="gcb-auto-item" data-gcb-au="stop-play">\u23F9 Stop Replay</button>':`<button class="gcb-auto-item" data-gcb-au="play" ${!e.stepsCount||e.recording?"disabled":""}>\u25B6 Replay Flow (${e.stepsCount})</button>`}
-            <button class="gcb-auto-item" data-gcb-au="save" ${!e.stepsCount||e.recording?"disabled":""}>\u{1F4BE} Save Flow</button>
+        `).join("");
+      slashMenu.classList.add("open");
+      slashMenu.querySelectorAll("[data-slash-i]").forEach((b) => {
+        b.onclick = (e) => {
+          e.preventDefault();
+          applySlashItem(slashFiltered[Number(b.dataset.slashI)]);
+        };
+      });
+    }
+    if (userInput && slashMenu) {
+      userInput.addEventListener("input", () => {
+        slashIdx = 0;
+        updateSlashMenu();
+      });
+      userInput.addEventListener("keydown", (e) => {
+        if (!slashMenu.classList.contains("open") || !slashFiltered.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          slashIdx = (slashIdx + 1) % slashFiltered.length;
+          updateSlashMenu();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          slashIdx = (slashIdx - 1 + slashFiltered.length) % slashFiltered.length;
+          updateSlashMenu();
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          applySlashItem(slashFiltered[slashIdx]);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closeSlashMenu();
+        } else if (e.key === "Enter" && userInput.value.startsWith("/") && !/^\/(record|stop|replay|save|profile|profiles|image)\b/i.test(userInput.value)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          applySlashItem(slashFiltered[slashIdx]);
+        }
+      });
+    }
+    const autoBtn = $("gcbAutoBtn");
+    const autoMenu = $("gcbAutoMenu");
+    function renderChatAutoMenu() {
+      if (!autoBtn || !autoMenu) return;
+      const au = typeof window !== "undefined" ? window.TDMWS?.automation : null;
+      const st = au ? au.getState() : { recording: false, playing: false, stepsCount: 0 };
+      autoBtn.classList.toggle("recording", !!st.recording);
+      autoBtn.classList.toggle("playing", !!st.playing);
+      autoBtn.innerHTML = st.recording ? `<span class="gcb-rec-dot"></span> Rec (${st.stepsCount}) \u25BE` : st.playing ? `\u25B6 Play\u2026 \u25BE` : `\u{1F3AF} Auto${st.stepsCount ? ` (${st.stepsCount})` : ""} \u25BE`;
+      autoMenu.innerHTML = `
+            ${st.recording ? `<button class="gcb-auto-item" data-gcb-au="stop">\u23F9 Stop Recording (${st.stepsCount})</button>` : `<button class="gcb-auto-item" data-gcb-au="record">\u23FA Start Recording</button>`}
+            ${st.playing ? `<button class="gcb-auto-item" data-gcb-au="stop-play">\u23F9 Stop Replay</button>` : `<button class="gcb-auto-item" data-gcb-au="play" ${!st.stepsCount || st.recording ? "disabled" : ""}>\u25B6 Replay Flow (${st.stepsCount})</button>`}
+            <button class="gcb-auto-item" data-gcb-au="save" ${!st.stepsCount || st.recording ? "disabled" : ""}>\u{1F4BE} Save Flow</button>
             <div class="gcb-auto-sep"></div>
             <button class="gcb-auto-item" data-gcb-au="pick">\u{1F3AF} Pick DOM Element</button>
             <button class="gcb-auto-item" data-gcb-au="extract">\u{1F4E4} Extract Page Data</button>
             <button class="gcb-auto-item" data-gcb-au="run-page">\u{1F310} Open URL &amp; Search\u2026</button>
-            <button class="gcb-auto-item" data-gcb-au="ask" ${e.stepsCount?"":"disabled"}>\u2728 Ask AI about Flow</button>
-        `,lt.querySelectorAll("[data-gcb-au]").forEach(a=>{a.addEventListener("click",async i=>{i.stopPropagation(),lt.classList.remove("open");let d=a.dataset.gcbAu,h=window.TDMWS?.automation;d==="record"?h&&(await h.startRecording(),dt()):d==="stop"?h&&(await h.stopRecording(),dt()):d==="play"?h&&(await h.replay(),dt()):d==="stop-play"?h&&(await h.stopPlayback(),dt()):d==="save"?h&&(await h.saveRecording(),dt()):d==="pick"?(window.TDMWS?.switchModule?.("automation"),setTimeout(()=>document.querySelector("#auPick")?.click(),250)):d==="extract"?(window.TDMWS?.switchModule?.("automation"),setTimeout(()=>document.querySelector('[data-tab="extract"]')?.click(),200)):d==="run-page"?D&&(D.value="open https://example.com and search for ",D.focus()):d==="ask"&&h?.sendFlowToAi()})})}Lt&&lt&&(dt(),Lt.addEventListener("click",t=>{t.stopPropagation(),dt(),lt.classList.toggle("open")}),me.addEventListener("click",()=>lt.classList.remove("open")),document.addEventListener("click",()=>lt.classList.remove("open")),window.TDM?.on?.("automationState",dt));let Na=g("gcbSessionsBtn"),tn=g("gcbModelBadge"),ta=g("gcbAiIndicator"),qa=me.querySelector(".gcb-usage-bar");function se(t,e,a=t==="ai"){if(ho&&ho.classList.toggle("sending",t==="ai"),qa&&qa.classList.toggle("proc-active",!!a),!ta)return;let i=t==="ai";ta.classList.toggle("ai-active",i||!!a);let d=(r.activeProvider||"gemini").toUpperCase(),h=e||(i?`AI Active (${d})`:"Local \xB7 0 tok");ta.innerHTML=a?`<span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>${K(h)}`:`<span class="gcb-ai-dot"></span>${K(h)}`}let mt=g("gcbOverlay"),ko=g("gcbToast"),Ba=g("gcbInputTokenCount"),Ua=g("gcbImgBtn"),it=g("gcbTemplatesDropdown"),Mt=g("gcbTemplatesToggleBtn"),_a=g("gcbTplDropdownClose"),Fa=g("gcbActiveTplBar"),on=g("gcbActiveTplLabel"),ja=g("gcbActiveTplClose"),Ga=g("gcbDocsBtn"),It=g("gcbWebToggle"),Co=g("gcbDocsForm"),So=g("gcbDocFileInput"),Ha=g("gcbDocUploadBtn"),Zt=g("gcbDocRagToggle"),oa=g("gcbDocPasteText"),Va=g("gcbDocAddNoteBtn"),$o=g("gcbDocsList"),Ja=g("gcbDocCount"),Ka=g("gcbClearDocsBtn"),Wa=g("gcbDocsCancel"),ft=g("gcbLightbox"),Ya=g("gcbLightboxImg"),Qa=g("gcbLightboxClose"),To=g("gcbSettingsForm"),Dt=g("gcbProviderSelect"),Rt=g("gcbModelSelect"),aa=g("gcbGeminiKey"),sa=g("gcbGroqKey"),na=g("gcbOpenAIKey"),an=g("gcbGeminiStatus"),sn=g("gcbGroqStatus"),nn=g("gcbOpenAIStatus"),Xa=g("gcbSystemPrompt"),Za=g("gcbSettingsSave"),es=g("gcbSettingsCancel"),Ao=g("gcbLockForm"),ia=g("gcbLockText"),ra=g("gcbLockDate"),Eo=g("gcbLockError"),ts=g("gcbLockSubmit"),os=g("gcbLockCancel"),ca=g("gcbSessionsForm"),eo=g("gcbSessionsList"),as=g("gcbNewSessionBtn"),ss=g("gcbShowUsageBtn"),ns=g("gcbClearAllSessionsBtn"),is=g("gcbSessionsCancel"),la=g("gcbUsageForm"),rs=g("gcbUsageCancel"),to=g("gcbMemoryToggle"),Lo=g("gcbTokenWarnForm"),cs=g("gcbTokenWarnText"),ls=g("gcbTokenWarnCancel"),ds=g("gcbTokenWarnSend"),ps=null;function X(t){ko&&(ko.textContent=t,ko.classList.add("show"),clearTimeout(ps),ps=setTimeout(()=>ko.classList.remove("show"),2400))}function gs(t){r.theme=t||"cyber-cyan",R.setAttribute("data-theme",r.theme),me.querySelectorAll(".gcb-theme-btn").forEach(e=>{e.classList.toggle("active",e.dataset.theme===r.theme)}),ae()}me.querySelectorAll(".gcb-theme-btn").forEach(t=>{t.addEventListener("click",()=>gs(t.dataset.theme))});let Mo="";function rn(t){if(typeof window>"u"||!window.speechSynthesis){X("\u26A0\uFE0F Speech synthesis unavailable in this context");return}let e=String(t||"").replace(/```[\s\S]*?```/g,"Code block omitted.").replace(/[#*_`]/g,"").trim();if(!e)return;if(window.speechSynthesis.speaking){let i=Mo===e;if(window.speechSynthesis.cancel(),i){Mo="",X("\u{1F507} Speech stopped");return}}Mo=e;let a=new SpeechSynthesisUtterance(e);a.rate=1.05,a.onend=()=>{Mo=""},window.speechSynthesis.paused&&window.speechSynthesis.resume(),window.speechSynthesis.speak(a),X("\u{1F50A} Reading message aloud...")}function cn(t,e){let a=Wt[t]||[],i=a.some(c=>c.id===e),d=a.map(c=>`<option value="${c.id}" ${c.id===e?"selected":""}>${c.name}</option>`).join("");d+=`<option value="custom" ${!i&&e?"selected":""}>\u270F\uFE0F Custom Model ID...</option>`,Rt.innerHTML=d;let h=g("gcbCustomModelSection"),p=g("gcbCustomModelInput");h&&(!i&&e?(h.style.display="block",p&&(p.value=e)):h.style.display=Rt.value==="custom"?"block":"none")}function oo(){let t=g("gcbCustomProfilesList");if(!t)return;let e=Array.isArray(r.customEndpoints)?r.customEndpoints:[];if(!e.length){t.innerHTML='<div class="gcb-info" style="text-align:left;">No saved custom endpoint profiles yet. Fill URL + Model + Key and click <b>Save Endpoint Profile</b>.</div>';return}t.innerHTML=e.map(a=>{let i=r.endpoints?.custom===a.url&&r.models?.custom===a.model;return`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:6px;background:rgba(15,23,42,0.55);border:1px solid ${i?"var(--gcb-primary)":"rgba(255,255,255,0.1)"};font-size:0.74rem;">
+            <button class="gcb-auto-item" data-gcb-au="ask" ${!st.stepsCount ? "disabled" : ""}>\u2728 Ask AI about Flow</button>
+        `;
+      autoMenu.querySelectorAll("[data-gcb-au]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          autoMenu.classList.remove("open");
+          const act = btn.dataset.gcbAu;
+          const ctrl = window.TDMWS?.automation;
+          if (act === "record") {
+            if (ctrl) {
+              await ctrl.startRecording();
+              renderChatAutoMenu();
+            }
+          } else if (act === "stop") {
+            if (ctrl) {
+              await ctrl.stopRecording();
+              renderChatAutoMenu();
+            }
+          } else if (act === "play") {
+            if (ctrl) {
+              await ctrl.replay();
+              renderChatAutoMenu();
+            }
+          } else if (act === "stop-play") {
+            if (ctrl) {
+              await ctrl.stopPlayback();
+              renderChatAutoMenu();
+            }
+          } else if (act === "save") {
+            if (ctrl) {
+              await ctrl.saveRecording();
+              renderChatAutoMenu();
+            }
+          } else if (act === "pick") {
+            window.TDMWS?.switchModule?.("automation");
+            setTimeout(() => document.querySelector("#auPick")?.click(), 250);
+          } else if (act === "extract") {
+            window.TDMWS?.switchModule?.("automation");
+            setTimeout(() => document.querySelector('[data-tab="extract"]')?.click(), 200);
+          } else if (act === "run-page") {
+            if (userInput) {
+              userInput.value = "open https://example.com and search for ";
+              userInput.focus();
+            }
+          } else if (act === "ask") {
+            ctrl?.sendFlowToAi();
+          }
+        });
+      });
+    }
+    if (autoBtn && autoMenu) {
+      renderChatAutoMenu();
+      autoBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        renderChatAutoMenu();
+        autoMenu.classList.toggle("open");
+      });
+      shadow.addEventListener("click", () => autoMenu.classList.remove("open"));
+      document.addEventListener("click", () => autoMenu.classList.remove("open"));
+      window.TDM?.on?.("automationState", renderChatAutoMenu);
+    }
+    const sessionsBtn = $("gcbSessionsBtn");
+    const modelBadge = $("gcbModelBadge");
+    const aiIndicator = $("gcbAiIndicator");
+    const usageBarEl = shadow.querySelector(".gcb-usage-bar");
+    function setAiIndicator(mode, label, busy = mode === "ai") {
+      if (sendBtn) sendBtn.classList.toggle("sending", mode === "ai");
+      if (usageBarEl) usageBarEl.classList.toggle("proc-active", Boolean(busy));
+      if (!aiIndicator) return;
+      const isAi = mode === "ai";
+      aiIndicator.classList.toggle("ai-active", isAi || Boolean(busy));
+      const prov = (config.activeProvider || "gemini").toUpperCase();
+      const text = label || (isAi ? `AI Active (${prov})` : "Local \xB7 0 tok");
+      aiIndicator.innerHTML = busy ? `<span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>${escapeHtml(text)}` : `<span class="gcb-ai-dot"></span>${escapeHtml(text)}`;
+    }
+    const overlay = $("gcbOverlay");
+    const toastEl = $("gcbToast");
+    const inputTokenCount = $("gcbInputTokenCount");
+    const imgBtn = $("gcbImgBtn");
+    const templatesDropdown = $("gcbTemplatesDropdown");
+    const templatesToggleBtn = $("gcbTemplatesToggleBtn");
+    const tplDropdownClose = $("gcbTplDropdownClose");
+    const activeTplBar = $("gcbActiveTplBar");
+    const activeTplLabel = $("gcbActiveTplLabel");
+    const activeTplClose = $("gcbActiveTplClose");
+    const docsBtn = $("gcbDocsBtn");
+    const webToggleBtn = $("gcbWebToggle");
+    const docsForm = $("gcbDocsForm");
+    const docFileInput = $("gcbDocFileInput");
+    const docUploadBtn = $("gcbDocUploadBtn");
+    const docRagToggle = $("gcbDocRagToggle");
+    const docPasteText = $("gcbDocPasteText");
+    const docAddNoteBtn = $("gcbDocAddNoteBtn");
+    const docsList = $("gcbDocsList");
+    const docCount = $("gcbDocCount");
+    const clearDocsBtn = $("gcbClearDocsBtn");
+    const docsCancel = $("gcbDocsCancel");
+    const lightbox = $("gcbLightbox");
+    const lightboxImg = $("gcbLightboxImg");
+    const lightboxClose = $("gcbLightboxClose");
+    const settingsForm = $("gcbSettingsForm");
+    const providerSelect = $("gcbProviderSelect");
+    const modelSelect = $("gcbModelSelect");
+    const geminiKeyInput = $("gcbGeminiKey");
+    const groqKeyInput = $("gcbGroqKey");
+    const openaiKeyInput = $("gcbOpenAIKey");
+    const geminiStatus = $("gcbGeminiStatus");
+    const groqStatus = $("gcbGroqStatus");
+    const openaiStatus = $("gcbOpenAIStatus");
+    const sysPromptInput = $("gcbSystemPrompt");
+    const settingsSave = $("gcbSettingsSave");
+    const settingsCancel = $("gcbSettingsCancel");
+    const lockForm = $("gcbLockForm");
+    const lockText = $("gcbLockText");
+    const lockDate = $("gcbLockDate");
+    const lockError = $("gcbLockError");
+    const lockSubmit = $("gcbLockSubmit");
+    const lockCancel = $("gcbLockCancel");
+    const sessionsForm = $("gcbSessionsForm");
+    const sessionsList = $("gcbSessionsList");
+    const newSessionBtn = $("gcbNewSessionBtn");
+    const showUsageBtn = $("gcbShowUsageBtn");
+    const clearAllSessionsBtn = $("gcbClearAllSessionsBtn");
+    const sessionsCancel = $("gcbSessionsCancel");
+    const usageForm = $("gcbUsageForm");
+    const usageCancel = $("gcbUsageCancel");
+    const memoryToggleBtn = $("gcbMemoryToggle");
+    const tokenWarnForm = $("gcbTokenWarnForm");
+    const tokenWarnText = $("gcbTokenWarnText");
+    const tokenWarnCancel = $("gcbTokenWarnCancel");
+    const tokenWarnSend = $("gcbTokenWarnSend");
+    let toastTimer = null;
+    function showToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+    }
+    function applyTheme(themeName) {
+      config.theme = themeName || "cyber-cyan";
+      panel.setAttribute("data-theme", config.theme);
+      shadow.querySelectorAll(".gcb-theme-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.theme === config.theme);
+      });
+      saveConfig();
+    }
+    shadow.querySelectorAll(".gcb-theme-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.theme));
+    });
+    let lastSpokenText = "";
+    function speakText(text) {
+      if (typeof window === "undefined" || !window.speechSynthesis) {
+        showToast("\u26A0\uFE0F Speech synthesis unavailable in this context");
+        return;
+      }
+      const clean = String(text || "").replace(/```[\s\S]*?```/g, "Code block omitted.").replace(/[#*_`]/g, "").trim();
+      if (!clean) return;
+      if (window.speechSynthesis.speaking) {
+        const wasSame = lastSpokenText === clean;
+        window.speechSynthesis.cancel();
+        if (wasSame) {
+          lastSpokenText = "";
+          showToast("\u{1F507} Speech stopped");
+          return;
+        }
+      }
+      lastSpokenText = clean;
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.rate = 1.05;
+      utter.onend = () => {
+        lastSpokenText = "";
+      };
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      window.speechSynthesis.speak(utter);
+      showToast("\u{1F50A} Reading message aloud...");
+    }
+    function renderModelOptions(provider, selectedModel) {
+      const list = PROVIDER_MODELS[provider] || [];
+      const isKnown = list.some((m) => m.id === selectedModel);
+      let opts = list.map((m) => `<option value="${m.id}" ${m.id === selectedModel ? "selected" : ""}>${m.name}</option>`).join("");
+      opts += `<option value="custom" ${!isKnown && selectedModel ? "selected" : ""}>\u270F\uFE0F Custom Model ID...</option>`;
+      modelSelect.innerHTML = opts;
+      const customSec = $("gcbCustomModelSection");
+      const customInp = $("gcbCustomModelInput");
+      if (customSec) {
+        if (!isKnown && selectedModel) {
+          customSec.style.display = "block";
+          if (customInp) customInp.value = selectedModel;
+        } else {
+          customSec.style.display = modelSelect.value === "custom" ? "block" : "none";
+        }
+      }
+    }
+    function renderCustomProfilesList() {
+      const listEl = $("gcbCustomProfilesList");
+      if (!listEl) return;
+      const profiles = Array.isArray(config.customEndpoints) ? config.customEndpoints : [];
+      if (!profiles.length) {
+        listEl.innerHTML = `<div class="gcb-info" style="text-align:left;">No saved custom endpoint profiles yet. Fill URL + Model + Key and click <b>Save Endpoint Profile</b>.</div>`;
+        return;
+      }
+      listEl.innerHTML = profiles.map((p) => {
+        const active = config.endpoints?.custom === p.url && config.models?.custom === p.model;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:6px;background:rgba(15,23,42,0.55);border:1px solid ${active ? "var(--gcb-primary)" : "rgba(255,255,255,0.1)"};font-size:0.74rem;">
                 <div style="min-width:0;flex:1;overflow:hidden;">
-                    <div style="font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${K(a.name||a.model||"Custom Endpoint")}</div>
-                    <div style="color:#94a3b8;font-size:0.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${K(a.model||"")} \xB7 ${K(a.url||"")}</div>
+                    <div style="font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name || p.model || "Custom Endpoint")}</div>
+                    <div style="color:#94a3b8;font-size:0.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.model || "")} \xB7 ${escapeHtml(p.url || "")}</div>
                 </div>
-                <button type="button" class="gcb-btn-s" data-use-custom="${K(a.id)}" style="padding:3px 7px;font-size:0.68rem;">${i?"\u2713 Active":"Use"}</button>
-                <button type="button" class="gcb-btn-s" data-del-custom="${K(a.id)}" title="Delete saved profile" style="padding:3px 7px;font-size:0.68rem;">\u{1F5D1}\uFE0F</button>
-            </div>`}).join("")}function bs(){let t=Dt.value;g("gcbKeySectionGemini").style.display=t==="gemini"?"block":"none",g("gcbKeySectionGroq").style.display=t==="groq"?"block":"none",g("gcbKeySectionOpenAI").style.display=t==="openai"?"block":"none";let e=g("gcbKeySectionCopilot");e&&(e.style.display=t==="copilot"?"block":"none");let a=g("gcbKeySectionOllama");a&&(a.style.display=t==="ollama"?"block":"none");let i=g("gcbKeySectionCustom");i&&(i.style.display=t==="custom"?"block":"none");let d=g("gcbModelSelectWrap");d&&(d.style.display=t==="custom"?"none":"block");let h=g("gcbCustomModelSection");if(t==="custom"&&h&&(h.style.display="none"),t!=="custom"){let p=r.models[t]||Wt[t]?.[0]?.id;cn(t,p)}else oo()}Dt.addEventListener("change",bs),Rt.addEventListener("change",()=>{let t=g("gcbCustomModelSection");t&&(t.style.display=Rt.value==="custom"?"block":"none")});function us(){let t=new Date,e=new Intl.DateTimeFormat(void 0,{hour:"numeric",minute:"numeric",second:"numeric",hour12:!0}),a=new Intl.DateTimeFormat(void 0,{weekday:"long",year:"numeric",month:"long",day:"numeric"}),i=Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata",d=a.format(t),h=e.format(t),p=t.getFullYear();return{iso:t.toISOString(),date:d,time:h,year:p,timezone:i,city:i.includes("/")?i.split("/")[1].replace(/_/g," "):"Local",latitude:12.9716,longitude:77.5946}}function ht(){To&&(To.style.display="none"),ca&&(ca.style.display="none"),la&&(la.style.display="none"),Ao&&(Ao.style.display="none"),Lo&&(Lo.style.display="none"),Co&&(Co.style.display="none")}function ln(){ht(),Pt(),da(),Co&&(Co.style.display="flex"),mt.classList.add("open")}function Pt(){if($o){if(Ja&&(Ja.textContent=$.length),$.length===0){$o.innerHTML='<div class="gcb-info" style="padding:12px;">No documents in Vault. Upload or paste notes above to index them.</div>';return}$o.innerHTML=$.map(t=>`
+                <button type="button" class="gcb-btn-s" data-use-custom="${escapeHtml(p.id)}" style="padding:3px 7px;font-size:0.68rem;">${active ? "\u2713 Active" : "Use"}</button>
+                <button type="button" class="gcb-btn-s" data-del-custom="${escapeHtml(p.id)}" title="Delete saved profile" style="padding:3px 7px;font-size:0.68rem;">\u{1F5D1}\uFE0F</button>
+            </div>`;
+      }).join("");
+    }
+    function updateKeyVisibility() {
+      const prov = providerSelect.value;
+      $("gcbKeySectionGemini").style.display = prov === "gemini" ? "block" : "none";
+      $("gcbKeySectionGroq").style.display = prov === "groq" ? "block" : "none";
+      $("gcbKeySectionOpenAI").style.display = prov === "openai" ? "block" : "none";
+      const copilotSec = $("gcbKeySectionCopilot");
+      if (copilotSec) copilotSec.style.display = prov === "copilot" ? "block" : "none";
+      const ollamaSec = $("gcbKeySectionOllama");
+      if (ollamaSec) ollamaSec.style.display = prov === "ollama" ? "block" : "none";
+      const customEndSec = $("gcbKeySectionCustom");
+      if (customEndSec) customEndSec.style.display = prov === "custom" ? "block" : "none";
+      const modelWrap = $("gcbModelSelectWrap");
+      if (modelWrap) modelWrap.style.display = prov === "custom" ? "none" : "block";
+      const customModelSec = $("gcbCustomModelSection");
+      if (prov === "custom" && customModelSec) customModelSec.style.display = "none";
+      if (prov !== "custom") {
+        const currentModel = config.models[prov] || PROVIDER_MODELS[prov]?.[0]?.id;
+        renderModelOptions(prov, currentModel);
+      } else {
+        renderCustomProfilesList();
+      }
+    }
+    providerSelect.addEventListener("change", updateKeyVisibility);
+    modelSelect.addEventListener("change", () => {
+      const customSec = $("gcbCustomModelSection");
+      if (customSec) customSec.style.display = modelSelect.value === "custom" ? "block" : "none";
+    });
+    function getBrowserContext() {
+      const now = /* @__PURE__ */ new Date();
+      const timeFormatter = new Intl.DateTimeFormat(void 0, {
+        hour: "numeric",
+        minute: "numeric",
+        second: "numeric",
+        hour12: true
+      });
+      const dateFormatter = new Intl.DateTimeFormat(void 0, {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric"
+      });
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+      const formattedDate = dateFormatter.format(now);
+      const formattedTime = timeFormatter.format(now);
+      const currentYear = now.getFullYear();
+      return {
+        iso: now.toISOString(),
+        date: formattedDate,
+        time: formattedTime,
+        year: currentYear,
+        timezone: tz,
+        city: tz.includes("/") ? tz.split("/")[1].replace(/_/g, " ") : "Local",
+        latitude: 12.9716,
+        longitude: 77.5946
+      };
+    }
+    function hideAllOverlayCards() {
+      if (settingsForm) settingsForm.style.display = "none";
+      if (sessionsForm) sessionsForm.style.display = "none";
+      if (usageForm) usageForm.style.display = "none";
+      if (lockForm) lockForm.style.display = "none";
+      if (tokenWarnForm) tokenWarnForm.style.display = "none";
+      if (docsForm) docsForm.style.display = "none";
+    }
+    function openDocsModal() {
+      hideAllOverlayCards();
+      renderDocsList();
+      updateDocRagToggleUI();
+      if (docsForm) docsForm.style.display = "flex";
+      overlay.classList.add("open");
+    }
+    function renderDocsList() {
+      if (!docsList) return;
+      if (docCount) docCount.textContent = docs.length;
+      if (docs.length === 0) {
+        docsList.innerHTML = `<div class="gcb-info" style="padding:12px;">No documents in Vault. Upload or paste notes above to index them.</div>`;
+        return;
+      }
+      docsList.innerHTML = docs.map((d) => `
             <div class="gcb-doc-item">
                 <div class="gcb-doc-meta">
-                    <div class="gcb-doc-name" title="${K(t.name)}">\u{1F4C4} ${K(t.name)}</div>
-                    <div class="gcb-doc-sub">${(t.chunks||[]).length} chunks \u2022 ${t.size?Math.round(t.size/1024*10)/10+" KB":"text"}</div>
+                    <div class="gcb-doc-name" title="${escapeHtml(d.name)}">\u{1F4C4} ${escapeHtml(d.name)}</div>
+                    <div class="gcb-doc-sub">${(d.chunks || []).length} chunks \u2022 ${d.size ? Math.round(d.size / 1024 * 10) / 10 + " KB" : "text"}</div>
                 </div>
-                <button class="gcb-doc-del" data-doc-id="${t.id}" title="Remove from Vault">\u{1F5D1}\uFE0F</button>
+                <button class="gcb-doc-del" data-doc-id="${d.id}" title="Remove from Vault">\u{1F5D1}\uFE0F</button>
             </div>
-        `).join(""),$o.querySelectorAll(".gcb-doc-del").forEach(t=>{t.addEventListener("click",()=>{dn(t.dataset.docId)})})}}async function dn(t){$=$.filter(e=>e.id!==t),await Y(),Pt(),X("\u{1F5D1}\uFE0F Document removed from Vault")}async function pn(){$=[],await Y(),Pt(),X("\u{1F5D1}\uFE0F Vault cleared")}function da(){let t=r.autoRag!==!1;Zt&&(Zt.textContent=t?"Auto-RAG: ON":"Auto-RAG: OFF",Zt.style.color=t?"var(--gcb-primary)":"#64748b")}function ms(){let t=!!r.webSearch;It&&(It.textContent=t?"\u{1F310} Web: ON":"\u{1F310} Web: OFF",It.style.color=t?"var(--gcb-primary)":"#64748b",It.style.boxShadow=t?"0 0 8px var(--gcb-primary-glow)":"none")}function Io(){ht(),ia&&(ia.value=""),ra&&(ra.value=Ue()),Eo&&(Eo.textContent=""),Ao&&(Ao.style.display="flex"),mt.classList.add("open")}function gn(){let t=(ia?.value||"").trim().toUpperCase(),e=ra?.value||"",a=Ue();t==="TDM"&&e===a?(ht(),bn(),ga("\u{1F513} Passcode Verified! Settings Unlocked.")):Eo&&(Eo.textContent="\u274C Access Denied! Must type 'TDM' and select Today's calendar date.")}function bn(){ht(),Dt.value=r.activeProvider||"gemini",aa.value=r.keys.gemini||"",sa.value=r.keys.groq||"",na.value=r.keys.openai||"";let t=g("gcbCopilotKey"),e=g("gcbCopilotEndpoint"),a=g("gcbCopilotStatus");t&&(t.value=r.keys.copilot||""),e&&(e.value=r.endpoints?.copilot||St);let i=g("gcbOllamaEndpoint");i&&(i.value=r.keys.ollama||"http://localhost:11434");let d=g("gcbCustomEndpointUrl"),h=g("gcbCustomEndpointModel"),p=g("gcbCustomEndpointKey"),c=g("gcbCustomStatus");d&&(d.value=r.endpoints?.custom||""),h&&(h.value=r.models?.custom||""),p&&(p.value=r.keys?.custom||""),c&&(c.textContent=r.endpoints?.custom?"\u2713 Custom Endpoint Saved Persistently":"No Custom Endpoint Set"),an.textContent=r.keys.gemini?"\u2713 Key Saved Persistently":"No Key Set",sn.textContent=r.keys.groq?"\u2713 Key Saved Persistently":"No Key Set",nn.textContent=r.keys.openai?"\u2713 Key Saved Persistently":"No Key Set",a&&(a.textContent=r.keys.copilot?"\u2713 Key/Token Saved Persistently":"No Key/Token Set"),oo(),Xa.value=r.systemPrompt,bs(),r.connectorKeys||(r.connectorKeys={alphaVantage:"",newsApi:"",fred:""});let b=g("gcbAlphaVantageKey"),v=g("gcbNewsApiKey"),B=g("gcbFredKey");b&&(b.value=r.connectorKeys.alphaVantage||""),v&&(v.value=r.connectorKeys.newsApi||""),B&&(B.value=r.connectorKeys.fred||"");let q=g("gcbTestConnectResult");q&&(q.style.display="none",q.textContent=""),To.style.display="flex",mt.classList.add("open")}function un(){ht(),Po(Q),ca.style.display="flex",mt.classList.add("open")}function mn(){ht(),hs(de),la.style.display="flex",mt.classList.add("open")}function Xe(){mt.classList.remove("open")}async function fn(){let t=Dt.value;r.activeProvider=t,r.keys.gemini=aa.value.trim(),r.keys.groq=sa.value.trim(),r.keys.openai=na.value.trim();let e=g("gcbCopilotKey"),a=g("gcbCopilotEndpoint");e&&(r.keys.copilot=e.value.trim()),r.endpoints||(r.endpoints={}),a&&(r.endpoints.copilot=a.value.trim()||St);let i=g("gcbOllamaEndpoint");i&&(r.keys.ollama=i.value.trim()||"http://localhost:11434");let d=g("gcbCustomEndpointUrl"),h=g("gcbCustomEndpointModel"),p=g("gcbCustomEndpointKey");d&&(r.endpoints.custom=d.value.trim()),p&&(r.keys.custom=p.value.trim());let c=Rt.value;t==="custom"?c=(h?.value||"").trim()||r.models.custom||"gpt-4o-mini":c==="custom"&&(c=(g("gcbCustomModelInput")?.value||"").trim()),r.models[t]=c||Wt[t]?.[0]?.id||"gemini-3.8-flash",r.systemPrompt=Xa.value.trim()||P.systemPrompt,r.connectorKeys||(r.connectorKeys={});let b=g("gcbAlphaVantageKey"),v=g("gcbNewsApiKey"),B=g("gcbFredKey");b&&(r.connectorKeys.alphaVantage=b.value.trim()),v&&(r.connectorKeys.newsApi=v.value.trim()),B&&(r.connectorKeys.fred=B.value.trim()),await ae(),Do(),Xe(),ga("\u2705 Settings saved persistently")}function Do(){let t=r.activeProvider||"gemini",e=r.models[t]||"gemini-3.8-flash";tn.textContent=`${t.toUpperCase()}: ${e}`}function fs(){I.day!==Ue()&&(I.day=Ue(),I.requestsToday=0,I.tokensToday=0,I.minuteTimestamps=[],he())}function hs(t=de){de=t;let e=0,a=0,i=Ue(),d=Pe(Date.now()),h=ke(Date.now());if(t==="today")e=I.requestsToday||L[i]?.requests||0,a=I.tokensToday||L[i]?.tokens||0;else if(t==="week"){for(let[b,v]of Object.entries(L))Pe(new Date(b).getTime())===d&&(e+=v.requests||0,a+=v.tokens||0);e===0&&(e=I.requestsToday||0,a=I.tokensToday||0)}else if(t==="month"){for(let[b,v]of Object.entries(L))ke(new Date(b).getTime())===h&&(e+=v.requests||0,a+=v.tokens||0);e===0&&(e=I.requestsToday||0,a=I.tokensToday||0)}else if(e=I.allTimeRequests||0,a=I.allTimeTokens||0,e===0)for(let[,b]of Object.entries(L))e+=b.requests||0,a+=b.tokens||0;let p={today:"Today",week:"This Week",month:"This Month",all:"All-Time"},c=g("gcbUsageHeading");c&&(c.textContent=`\u{1F4CA} AI Usage Stats (${p[t]||"Unified"})`),g("gcbStatTodayReq").textContent=e,g("gcbStatTodayTok").textContent=a,g("gcbStatTotalReq").textContent=I.allTimeRequests||e,g("gcbStatTotalTok").textContent=I.allTimeTokens||a,g("gcbUsageProviderInfo").textContent=`Active Provider: ${(r.activeProvider||"gemini").toUpperCase()} (${r.models[r.activeProvider||"gemini"]||""})`,me.querySelectorAll(".gcb-usage-range-btn").forEach(b=>{b.classList.toggle("active",b.dataset.range===t)})}function Ot(t=1,e=150){fs();let a=Ue();I.requestsToday=(I.requestsToday||0)+t,I.tokensToday=(I.tokensToday||0)+e,I.allTimeRequests=(I.allTimeRequests||0)+t,I.allTimeTokens=(I.allTimeTokens||0)+e,he(),L[a]||(L[a]={requests:0,tokens:0}),L[a].requests=(L[a].requests||0)+t,L[a].tokens=(L[a].tokens||0)+e,y(_e.USAGE_LOGS,L)}function Ro(t=""){let e="sess_"+Date.now(),a=t?t.slice(0,30)+(t.length>30?"...":""):"New Conversation",i={id:e,title:a,createdAt:Date.now(),provider:r.activeProvider||"gemini",model:r.models[r.activeProvider||"gemini"]||"gemini-3.8-flash",messages:[]};return E.unshift(i),M=e,re(),y(_e.ACTIVE,M),i}function zt(){let t=E.find(e=>e.id===M);return!t&&E.length>0&&(t=E[0],M=t.id),t||(t=Ro()),t}function hn(t){M=t,y(_e.ACTIVE,M),xt(),Xe(),Do()}function xs(t){let e=t.id===M,a=new Date(t.createdAt||Date.now()).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),i=(t.messages||[]).filter(d=>d.role!=="system").length;return`
-            <div class="gcb-session-item ${e?"active":""}" data-id="${t.id}">
+        `).join("");
+      docsList.querySelectorAll(".gcb-doc-del").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          deleteDocument(btn.dataset.docId);
+        });
+      });
+    }
+    async function deleteDocument(docId) {
+      docs = docs.filter((d) => d.id !== docId);
+      await saveDocs();
+      renderDocsList();
+      showToast("\u{1F5D1}\uFE0F Document removed from Vault");
+    }
+    async function clearAllDocs() {
+      docs = [];
+      await saveDocs();
+      renderDocsList();
+      showToast("\u{1F5D1}\uFE0F Vault cleared");
+    }
+    function updateDocRagToggleUI() {
+      const on = config.autoRag !== false;
+      if (docRagToggle) {
+        docRagToggle.textContent = on ? "Auto-RAG: ON" : "Auto-RAG: OFF";
+        docRagToggle.style.color = on ? "var(--gcb-primary)" : "#64748b";
+      }
+    }
+    function updateWebToggleUI() {
+      const on = Boolean(config.webSearch);
+      if (webToggleBtn) {
+        webToggleBtn.textContent = on ? "\u{1F310} Web: ON" : "\u{1F310} Web: OFF";
+        webToggleBtn.style.color = on ? "var(--gcb-primary)" : "#64748b";
+        webToggleBtn.style.boxShadow = on ? "0 0 8px var(--gcb-primary-glow)" : "none";
+      }
+    }
+    function openLockModal() {
+      hideAllOverlayCards();
+      if (lockText) lockText.value = "";
+      if (lockDate) lockDate.value = todayKey();
+      if (lockError) lockError.textContent = "";
+      if (lockForm) lockForm.style.display = "flex";
+      overlay.classList.add("open");
+    }
+    function verifyLockPasscode() {
+      const textVal = (lockText?.value || "").trim().toUpperCase();
+      const dateVal = lockDate?.value || "";
+      const todayVal = todayKey();
+      if (textVal === "TDM" && dateVal === todayVal) {
+        hideAllOverlayCards();
+        openSettings();
+        showOK("\u{1F513} Passcode Verified! Settings Unlocked.");
+      } else {
+        if (lockError) lockError.textContent = "\u274C Access Denied! Must type 'TDM' and select Today's calendar date.";
+      }
+    }
+    function openSettings() {
+      hideAllOverlayCards();
+      providerSelect.value = config.activeProvider || "gemini";
+      geminiKeyInput.value = config.keys.gemini || "";
+      groqKeyInput.value = config.keys.groq || "";
+      openaiKeyInput.value = config.keys.openai || "";
+      const copilotKeyInp = $("gcbCopilotKey");
+      const copilotEndInp = $("gcbCopilotEndpoint");
+      const copilotStatusEl = $("gcbCopilotStatus");
+      if (copilotKeyInp) copilotKeyInp.value = config.keys.copilot || "";
+      if (copilotEndInp) copilotEndInp.value = config.endpoints?.copilot || DEFAULT_COPILOT_ENDPOINT;
+      const ollamaInp = $("gcbOllamaEndpoint");
+      if (ollamaInp) ollamaInp.value = config.keys.ollama || "http://localhost:11434";
+      const customUrlInp = $("gcbCustomEndpointUrl");
+      const customModelInp = $("gcbCustomEndpointModel");
+      const customKeyInp = $("gcbCustomEndpointKey");
+      const customStatusEl = $("gcbCustomStatus");
+      if (customUrlInp) customUrlInp.value = config.endpoints?.custom || "";
+      if (customModelInp) customModelInp.value = config.models?.custom || "";
+      if (customKeyInp) customKeyInp.value = config.keys?.custom || "";
+      if (customStatusEl) customStatusEl.textContent = config.endpoints?.custom ? "\u2713 Custom Endpoint Saved Persistently" : "No Custom Endpoint Set";
+      geminiStatus.textContent = config.keys.gemini ? "\u2713 Key Saved Persistently" : "No Key Set";
+      groqStatus.textContent = config.keys.groq ? "\u2713 Key Saved Persistently" : "No Key Set";
+      openaiStatus.textContent = config.keys.openai ? "\u2713 Key Saved Persistently" : "No Key Set";
+      if (copilotStatusEl) copilotStatusEl.textContent = config.keys.copilot ? "\u2713 Key/Token Saved Persistently" : "No Key/Token Set";
+      renderCustomProfilesList();
+      sysPromptInput.value = config.systemPrompt;
+      updateKeyVisibility();
+      if (!config.connectorKeys) config.connectorKeys = { alphaVantage: "", newsApi: "", fred: "" };
+      const alphaVantageKeyInput = $("gcbAlphaVantageKey");
+      const newsApiKeyInput = $("gcbNewsApiKey");
+      const fredKeyInput = $("gcbFredKey");
+      if (alphaVantageKeyInput) alphaVantageKeyInput.value = config.connectorKeys.alphaVantage || "";
+      if (newsApiKeyInput) newsApiKeyInput.value = config.connectorKeys.newsApi || "";
+      if (fredKeyInput) fredKeyInput.value = config.connectorKeys.fred || "";
+      const testResEl = $("gcbTestConnectResult");
+      if (testResEl) {
+        testResEl.style.display = "none";
+        testResEl.textContent = "";
+      }
+      settingsForm.style.display = "flex";
+      overlay.classList.add("open");
+    }
+    function openSessionsModal() {
+      hideAllOverlayCards();
+      renderSessionsList(currentMemFilter);
+      sessionsForm.style.display = "flex";
+      overlay.classList.add("open");
+    }
+    function openUsageModal() {
+      hideAllOverlayCards();
+      updateUsageModalStats(currentUsageRange);
+      usageForm.style.display = "flex";
+      overlay.classList.add("open");
+    }
+    function closeOverlay() {
+      overlay.classList.remove("open");
+    }
+    async function saveSettings() {
+      const prov = providerSelect.value;
+      config.activeProvider = prov;
+      config.keys.gemini = geminiKeyInput.value.trim();
+      config.keys.groq = groqKeyInput.value.trim();
+      config.keys.openai = openaiKeyInput.value.trim();
+      const copilotKeyInp = $("gcbCopilotKey");
+      const copilotEndInp = $("gcbCopilotEndpoint");
+      if (copilotKeyInp) config.keys.copilot = copilotKeyInp.value.trim();
+      if (!config.endpoints) config.endpoints = {};
+      if (copilotEndInp) config.endpoints.copilot = copilotEndInp.value.trim() || DEFAULT_COPILOT_ENDPOINT;
+      const ollamaInp = $("gcbOllamaEndpoint");
+      if (ollamaInp) config.keys.ollama = ollamaInp.value.trim() || "http://localhost:11434";
+      const customUrlInp = $("gcbCustomEndpointUrl");
+      const customModelInp = $("gcbCustomEndpointModel");
+      const customKeyInp = $("gcbCustomEndpointKey");
+      if (customUrlInp) config.endpoints.custom = customUrlInp.value.trim();
+      if (customKeyInp) config.keys.custom = customKeyInp.value.trim();
+      let selModel = modelSelect.value;
+      if (prov === "custom") {
+        selModel = (customModelInp?.value || "").trim() || config.models.custom || "gpt-4o-mini";
+      } else if (selModel === "custom") {
+        const customInp = $("gcbCustomModelInput");
+        selModel = (customInp?.value || "").trim();
+      }
+      config.models[prov] = selModel || PROVIDER_MODELS[prov]?.[0]?.id || "gemini-3.8-flash";
+      config.systemPrompt = sysPromptInput.value.trim() || DEFAULT_CONFIG.systemPrompt;
+      if (!config.connectorKeys) config.connectorKeys = {};
+      const alphaVantageKeyInput = $("gcbAlphaVantageKey");
+      const newsApiKeyInput = $("gcbNewsApiKey");
+      const fredKeyInput = $("gcbFredKey");
+      if (alphaVantageKeyInput) config.connectorKeys.alphaVantage = alphaVantageKeyInput.value.trim();
+      if (newsApiKeyInput) config.connectorKeys.newsApi = newsApiKeyInput.value.trim();
+      if (fredKeyInput) config.connectorKeys.fred = fredKeyInput.value.trim();
+      await saveConfig();
+      updateModelBadge();
+      closeOverlay();
+      showOK("\u2705 Settings saved persistently");
+    }
+    function updateModelBadge() {
+      const prov = config.activeProvider || "gemini";
+      const m = config.models[prov] || "gemini-3.8-flash";
+      modelBadge.textContent = `${prov.toUpperCase()}: ${m}`;
+    }
+    function checkDailyReset() {
+      if (usage.day !== todayKey()) {
+        usage.day = todayKey();
+        usage.requestsToday = 0;
+        usage.tokensToday = 0;
+        usage.minuteTimestamps = [];
+        saveUsageData();
+      }
+    }
+    function updateUsageModalStats(range = currentUsageRange) {
+      currentUsageRange = range;
+      let reqs = 0;
+      let toks = 0;
+      const tk = todayKey();
+      const currentWk = getWeekKey(Date.now());
+      const currentMo = getMonthKey(Date.now());
+      if (range === "today") {
+        reqs = usage.requestsToday || (usageHistory[tk]?.requests || 0);
+        toks = usage.tokensToday || (usageHistory[tk]?.tokens || 0);
+      } else if (range === "week") {
+        for (const [dateStr, data] of Object.entries(usageHistory)) {
+          if (getWeekKey(new Date(dateStr).getTime()) === currentWk) {
+            reqs += data.requests || 0;
+            toks += data.tokens || 0;
+          }
+        }
+        if (reqs === 0) {
+          reqs = usage.requestsToday || 0;
+          toks = usage.tokensToday || 0;
+        }
+      } else if (range === "month") {
+        for (const [dateStr, data] of Object.entries(usageHistory)) {
+          if (getMonthKey(new Date(dateStr).getTime()) === currentMo) {
+            reqs += data.requests || 0;
+            toks += data.tokens || 0;
+          }
+        }
+        if (reqs === 0) {
+          reqs = usage.requestsToday || 0;
+          toks = usage.tokensToday || 0;
+        }
+      } else {
+        reqs = usage.allTimeRequests || 0;
+        toks = usage.allTimeTokens || 0;
+        if (reqs === 0) {
+          for (const [, data] of Object.entries(usageHistory)) {
+            reqs += data.requests || 0;
+            toks += data.tokens || 0;
+          }
+        }
+      }
+      const titleMap = { today: "Today", week: "This Week", month: "This Month", all: "All-Time" };
+      const heading = $("gcbUsageHeading");
+      if (heading) heading.textContent = `\u{1F4CA} AI Usage Stats (${titleMap[range] || "Unified"})`;
+      $("gcbStatTodayReq").textContent = reqs;
+      $("gcbStatTodayTok").textContent = toks;
+      $("gcbStatTotalReq").textContent = usage.allTimeRequests || reqs;
+      $("gcbStatTotalTok").textContent = usage.allTimeTokens || toks;
+      $("gcbUsageProviderInfo").textContent = `Active Provider: ${(config.activeProvider || "gemini").toUpperCase()} (${config.models[config.activeProvider || "gemini"] || ""})`;
+      shadow.querySelectorAll(".gcb-usage-range-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.range === range);
+      });
+    }
+    function updateUsageStats(reqCount = 1, tokCount = 150) {
+      checkDailyReset();
+      const tk = todayKey();
+      usage.requestsToday = (usage.requestsToday || 0) + reqCount;
+      usage.tokensToday = (usage.tokensToday || 0) + tokCount;
+      usage.allTimeRequests = (usage.allTimeRequests || 0) + reqCount;
+      usage.allTimeTokens = (usage.allTimeTokens || 0) + tokCount;
+      saveUsageData();
+      if (!usageHistory[tk]) {
+        usageHistory[tk] = { requests: 0, tokens: 0 };
+      }
+      usageHistory[tk].requests = (usageHistory[tk].requests || 0) + reqCount;
+      usageHistory[tk].tokens = (usageHistory[tk].tokens || 0) + tokCount;
+      storageSet(STORAGE_KEYS.USAGE_LOGS, usageHistory);
+    }
+    function createNewSession(firstMsgText = "") {
+      const id = "sess_" + Date.now();
+      const title = firstMsgText ? firstMsgText.slice(0, 30) + (firstMsgText.length > 30 ? "..." : "") : "New Conversation";
+      const newSess = {
+        id,
+        title,
+        createdAt: Date.now(),
+        provider: config.activeProvider || "gemini",
+        model: config.models[config.activeProvider || "gemini"] || "gemini-3.8-flash",
+        messages: []
+      };
+      sessions.unshift(newSess);
+      activeSessionId = id;
+      saveSessions();
+      storageSet(STORAGE_KEYS.ACTIVE, activeSessionId);
+      return newSess;
+    }
+    function getActiveSession() {
+      let sess = sessions.find((s) => s.id === activeSessionId);
+      if (!sess && sessions.length > 0) {
+        sess = sessions[0];
+        activeSessionId = sess.id;
+      }
+      if (!sess) {
+        sess = createNewSession();
+      }
+      return sess;
+    }
+    function switchSession(sessId) {
+      activeSessionId = sessId;
+      storageSet(STORAGE_KEYS.ACTIVE, activeSessionId);
+      renderCurrentSessionMessages();
+      closeOverlay();
+      updateModelBadge();
+    }
+    function renderSessionItemHTML(s) {
+      const isActive = s.id === activeSessionId;
+      const timeStr = new Date(s.createdAt || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const msgCount = (s.messages || []).filter((m) => m.role !== "system").length;
+      return `
+            <div class="gcb-session-item ${isActive ? "active" : ""}" data-id="${s.id}">
                 <div class="gcb-session-info">
-                    <span class="gcb-session-title">${K(t.title||"Untitled Session")}</span>
+                    <span class="gcb-session-title">${escapeHtml(s.title || "Untitled Session")}</span>
                     <span class="gcb-session-meta">
-                        <span>${a}</span> \xB7 
-                        <span style="text-transform:uppercase;color:var(--gcb-primary);">${t.provider||"gemini"}</span> \xB7 
-                        <span>${i} msgs</span>
-                        ${e?'<strong style="color:#10b981;">\u2713 Active</strong>':""}
+                        <span>${timeStr}</span> \xB7 
+                        <span style="text-transform:uppercase;color:var(--gcb-primary);">${s.provider || "gemini"}</span> \xB7 
+                        <span>${msgCount} msgs</span>
+                        ${isActive ? '<strong style="color:#10b981;">\u2713 Active</strong>' : ""}
                     </span>
                 </div>
-                <button class="gcb-session-del" data-del="${t.id}" title="Delete session">\u{1F5D1}\uFE0F</button>
+                <button class="gcb-session-del" data-del="${s.id}" title="Delete session">\u{1F5D1}\uFE0F</button>
             </div>
-        `}function Po(t=Q){if(Q=t,me.querySelectorAll(".gcb-mem-filter-btn").forEach(e=>{e.classList.toggle("active",e.dataset.mode===t)}),!E||E.length===0){eo.innerHTML=`<div class="gcb-info" style="padding:16px;">No saved chat sessions. Click '\u2795 New Chat' to start one!</div>`;return}if(t==="all")eo.innerHTML=E.map(e=>xs(e)).join("");else{let e={};E.forEach(i=>{let d=i.createdAt||Date.now(),h="",p="";t==="date"?(h=Ue(d),p="\u{1F4C5} "+xe(h)):t==="week"?(h=Pe(d),p="\u{1F5D3}\uFE0F "+h):t==="month"&&(h=ke(d),p="\u{1F4CA} "+Le(h)),e[h]||(e[h]={label:p,items:[]}),e[h].items.push(i)});let a="";for(let i of Object.keys(e)){let d=e[i];a+=`<div class="gcb-group-header">${d.label} (${d.items.length} sessions)</div>`,a+=d.items.map(h=>xs(h)).join("")}eo.innerHTML=a}eo.querySelectorAll(".gcb-session-item").forEach(e=>{e.addEventListener("click",a=>{a.target.classList.contains("gcb-session-del")||hn(e.dataset.id)})}),eo.querySelectorAll(".gcb-session-del").forEach(e=>{e.addEventListener("click",a=>{a.stopPropagation(),xn(e.dataset.del)})})}function xn(t){E=E.filter(e=>e.id!==t),re(),M===t&&(M=E.length>0?E[0].id:null,M||Ro(),xt()),Po(Q)}function yn(){E=[],re(),Ro(),xt(),Po(Q),ga("Cleared all chat sessions")}function vn(t){let e=ge?.querySelector(`[data-msg-id="${t}"]`);if(e){e.classList.add("gcb-msg-deleting"),setTimeout(()=>e.remove(),250),X("\u{1F5D1}\uFE0F Message deleted from Operator stream");return}let a=zt();if(!a||!a.messages)return;let i=a.messages.findIndex(d=>d.id===t);if(i!==-1){a.messages.splice(i,1),re(),pa();let d=le?.querySelector(`[data-msg-id="${t}"]`);d&&(d.classList.add("gcb-msg-deleting"),setTimeout(()=>{d.remove(),a.messages.filter(h=>h.role!=="system").length===0&&xt()},250)),X("\u{1F5D1}\uFE0F Message deleted from conversation & AI memory")}}function xt(){le.innerHTML="";let e=(zt()?.messages||[]).filter(a=>a.role!=="system");if(e.length>0)for(let a of e)ao(a.role,a.content,a.id,a.type,a.dataUrl,a.svgCode,a.grounding,a.ragBadge);else ao("assistant","Hello! STARAGENT is ready. Select a template or ask anything!","welcome"),wn();pa()}function pa(){let t=me.getElementById("gcbBadge");t&&(t.textContent=E.length,t.classList.toggle("show",E.length>0))}function ao(t,e,a,i="text",d=null,h=null,p=null,c=null){let b=a||"msg_"+Date.now()+"_"+Math.random().toString(36).substr(2,5),v=document.createElement("div");v.className="gcb-msg "+(t==="user"?"user":"bot"),v.setAttribute("data-msg-id",b);let B=document.createElement("div");B.className="gcb-avatar",B.textContent=t==="user"?"\u{1F464}":"\u26A1";let q=document.createElement("div");if(q.className="gcb-msg-content-wrap",c){let U=document.createElement("div");U.className="gcb-rag-badge",U.innerHTML=K(c),q.appendChild(U)}let z=document.createElement("div");if(z.className="gcb-bubble",i==="image"&&d&&uo(d))z.innerHTML=`
+        `;
+    }
+    function renderSessionsList(mode = currentMemFilter) {
+      currentMemFilter = mode;
+      shadow.querySelectorAll(".gcb-mem-filter-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      if (!sessions || sessions.length === 0) {
+        sessionsList.innerHTML = `<div class="gcb-info" style="padding:16px;">No saved chat sessions. Click '\u2795 New Chat' to start one!</div>`;
+        return;
+      }
+      if (mode === "all") {
+        sessionsList.innerHTML = sessions.map((s) => renderSessionItemHTML(s)).join("");
+      } else {
+        const groups = {};
+        sessions.forEach((s) => {
+          const ts = s.createdAt || Date.now();
+          let key = "";
+          let label = "";
+          if (mode === "date") {
+            key = todayKey(ts);
+            label = "\u{1F4C5} " + formatDateLabel(key);
+          } else if (mode === "week") {
+            key = getWeekKey(ts);
+            label = "\u{1F5D3}\uFE0F " + key;
+          } else if (mode === "month") {
+            key = getMonthKey(ts);
+            label = "\u{1F4CA} " + formatMonthLabel(key);
+          }
+          if (!groups[key]) groups[key] = { label, items: [] };
+          groups[key].items.push(s);
+        });
+        let html = "";
+        for (const key of Object.keys(groups)) {
+          const grp = groups[key];
+          html += `<div class="gcb-group-header">${grp.label} (${grp.items.length} sessions)</div>`;
+          html += grp.items.map((s) => renderSessionItemHTML(s)).join("");
+        }
+        sessionsList.innerHTML = html;
+      }
+      sessionsList.querySelectorAll(".gcb-session-item").forEach((item) => {
+        item.addEventListener("click", (e) => {
+          if (e.target.classList.contains("gcb-session-del")) return;
+          switchSession(item.dataset.id);
+        });
+      });
+      sessionsList.querySelectorAll(".gcb-session-del").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteSession(btn.dataset.del);
+        });
+      });
+    }
+    function deleteSession(sessId) {
+      sessions = sessions.filter((s) => s.id !== sessId);
+      saveSessions();
+      if (activeSessionId === sessId) {
+        activeSessionId = sessions.length > 0 ? sessions[0].id : null;
+        if (!activeSessionId) createNewSession();
+        renderCurrentSessionMessages();
+      }
+      renderSessionsList(currentMemFilter);
+    }
+    function clearAllSessions() {
+      sessions = [];
+      saveSessions();
+      createNewSession();
+      renderCurrentSessionMessages();
+      renderSessionsList(currentMemFilter);
+      showOK("Cleared all chat sessions");
+    }
+    function deleteIndividualMessage(msgId) {
+      const opEl = operatorMessagesEl?.querySelector(`[data-msg-id="${msgId}"]`);
+      if (opEl) {
+        opEl.classList.add("gcb-msg-deleting");
+        setTimeout(() => opEl.remove(), 250);
+        showToast("\u{1F5D1}\uFE0F Message deleted from Operator stream");
+        return;
+      }
+      const sess = getActiveSession();
+      if (!sess || !sess.messages) return;
+      const idx = sess.messages.findIndex((m) => m.id === msgId);
+      if (idx !== -1) {
+        sess.messages.splice(idx, 1);
+        saveSessions();
+        updateBadgeCounter();
+        const el2 = messagesEl?.querySelector(`[data-msg-id="${msgId}"]`);
+        if (el2) {
+          el2.classList.add("gcb-msg-deleting");
+          setTimeout(() => {
+            el2.remove();
+            if (sess.messages.filter((m) => m.role !== "system").length === 0) {
+              renderCurrentSessionMessages();
+            }
+          }, 250);
+        }
+        showToast("\u{1F5D1}\uFE0F Message deleted from conversation & AI memory");
+      }
+    }
+    function renderCurrentSessionMessages() {
+      messagesEl.innerHTML = "";
+      const sess = getActiveSession();
+      const activeTurns = (sess?.messages || []).filter((m) => m.role !== "system");
+      if (activeTurns.length > 0) {
+        for (const m of activeTurns) {
+          addMsgToDOM(m.role, m.content, m.id, m.type, m.dataUrl, m.svgCode, m.grounding, m.ragBadge);
+        }
+      } else {
+        addMsgToDOM("assistant", "Hello! STARAGENT is ready. Select a template or ask anything!", "welcome");
+        renderQuickChips();
+      }
+      updateBadgeCounter();
+    }
+    function updateBadgeCounter() {
+      const badge = shadow.getElementById("gcbBadge");
+      if (badge) {
+        badge.textContent = sessions.length;
+        badge.classList.toggle("show", sessions.length > 0);
+      }
+    }
+    function addMsgToDOM(role, content, msgId, type = "text", dataUrl = null, svgCode = null, grounding = null, ragBadge = null) {
+      const id = msgId || "msg_" + Date.now() + "_" + Math.random().toString(36).substr(2, 5);
+      const m = document.createElement("div");
+      m.className = "gcb-msg " + (role === "user" ? "user" : "bot");
+      m.setAttribute("data-msg-id", id);
+      const av = document.createElement("div");
+      av.className = "gcb-avatar";
+      av.textContent = role === "user" ? "\u{1F464}" : "\u26A1";
+      const wrap = document.createElement("div");
+      wrap.className = "gcb-msg-content-wrap";
+      if (ragBadge) {
+        const badgeEl = document.createElement("div");
+        badgeEl.className = "gcb-rag-badge";
+        badgeEl.innerHTML = escapeHtml(ragBadge);
+        wrap.appendChild(badgeEl);
+      }
+      const b = document.createElement("div");
+      b.className = "gcb-bubble";
+      if (type === "image" && dataUrl && isSafeImageUrl(dataUrl)) {
+        b.innerHTML = `
                 <div class="gcb-image-card">
                     <div class="gcb-image-header">
                         <span class="gcb-image-badge">\u{1F3A8} AI VISUAL ASSET</span>
@@ -1611,11 +5265,14 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                         </div>
                     </div>
                     <div class="gcb-image-preview">
-                        <img src="${K(d)}" alt="Generated AI Visual" class="gcb-rendered-img" />
+                        <img src="${escapeHtml(dataUrl)}" alt="Generated AI Visual" class="gcb-rendered-img" />
                     </div>
-                    <div class="gcb-image-prompt">${K(e||"")}</div>
+                    <div class="gcb-image-prompt">${escapeHtml(content || "")}</div>
                 </div>
-            `;else if(i==="svg"&&h){let U=Bs(h);z.innerHTML=`
+            `;
+      } else if (type === "svg" && svgCode) {
+        const safeSvg = sanitizeSvg(svgCode);
+        b.innerHTML = `
                 <div class="gcb-image-card">
                     <div class="gcb-image-header">
                         <span class="gcb-image-badge">\u{1F3A8} DIGITAL VECTOR GRAPHIC</span>
@@ -1624,24 +5281,82 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                         </div>
                     </div>
                     <div class="gcb-image-preview">
-                        <div class="gcb-rendered-svg">${U||'<span class="gcb-info">Invalid or unsafe SVG blocked.</span>'}</div>
+                        <div class="gcb-rendered-svg">${safeSvg || '<span class="gcb-info">Invalid or unsafe SVG blocked.</span>'}</div>
                     </div>
-                    <div class="gcb-image-prompt">${K(e||"")}</div>
+                    <div class="gcb-image-prompt">${escapeHtml(content || "")}</div>
                 </div>
-            `}else z.innerHTML=at(e);if(p&&Array.isArray(p.sources)&&p.sources.length>0){let U=document.createElement("div");U.className="gcb-sources-panel",U.innerHTML=`
+            `;
+      } else {
+        b.innerHTML = renderMarkdown(content);
+      }
+      if (grounding && Array.isArray(grounding.sources) && grounding.sources.length > 0) {
+        const sourcesDiv = document.createElement("div");
+        sourcesDiv.className = "gcb-sources-panel";
+        sourcesDiv.innerHTML = `
                 <div class="gcb-sources-label">\u{1F310} Grounded Web Sources</div>
                 <div class="gcb-sources-list">
-                    ${p.sources.map(V=>`
-                        <a href="${K(V.uri)}" target="_blank" rel="noopener noreferrer" class="gcb-source-chip" title="${K(V.snippet||V.title||"")}">
-                            \u{1F517} ${K(V.title||"Source")}
+                    ${grounding.sources.map((s) => `
+                        <a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="gcb-source-chip" title="${escapeHtml(s.snippet || s.title || "")}">
+                            \u{1F517} ${escapeHtml(s.title || "Source")}
                         </a>
                     `).join("")}
                 </div>
-            `,z.appendChild(U)}let S=document.createElement("div");S.className="gcb-msg-actions",b!=="welcome"&&(S.innerHTML=`
+            `;
+        b.appendChild(sourcesDiv);
+      }
+      const actions = document.createElement("div");
+      actions.className = "gcb-msg-actions";
+      if (id !== "welcome") {
+        actions.innerHTML = `
                 <button class="gcb-msg-act-btn" data-act="copy-msg" title="Copy text">\u{1F4CB} Copy</button>
                 <button class="gcb-msg-act-btn" data-act="speak-msg" title="Read aloud">\u{1F50A} Speak</button>
                 <button class="gcb-msg-act-btn del" data-act="del-msg" title="Delete from chat & AI memory">\u{1F5D1}\uFE0F Delete</button>
-            `),q.appendChild(z),q.appendChild(S),v.appendChild(B),v.appendChild(q);let k=Se();k.appendChild(v),k.scrollTop=k.scrollHeight}let Oo=!1;function x(t,e,a="text",i=null,d=null,h=null,p=null){if(t==="user"&&Oo)return null;let c="msg_"+Date.now()+"_"+Math.random().toString(36).substr(2,5);if(!ue){let b=zt();b.messages.length===0&&t==="user"&&(b.title=e.slice(0,30)+(e.length>30?"...":""),b.provider=r.activeProvider||"gemini",b.model=r.models[r.activeProvider||"gemini"]||"gemini-3.8-flash"),b.messages.push({id:c,role:t,content:e,type:a,dataUrl:i,svgCode:d,grounding:h,ragBadge:p,timestamp:Date.now()}),re(),pa()}return ao(t,e,c,a,i,d,h,p),c}let zo=null;function He(){zo&&(clearInterval(zo),zo=null),se("local","Local \xB7 0 tok",!1);let t=me.getElementById("gcbTyping");t&&t.remove()}function rt(t="PROC",e="Executing digital pipeline\u2026",a="local"){He(),se(a,`${t} \xB7 Running\u2026`,!0);let i=Date.now(),d=document.createElement("div");d.className="gcb-msg bot",d.id="gcbTyping",d.innerHTML=`
+            `;
+      }
+      wrap.appendChild(b);
+      wrap.appendChild(actions);
+      m.appendChild(av);
+      m.appendChild(wrap);
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(m);
+      targetEl.scrollTop = targetEl.scrollHeight;
+    }
+    let suppressUserEcho = false;
+    function addMsg(role, content, type = "text", dataUrl = null, svgCode = null, grounding = null, ragBadge = null) {
+      if (role === "user" && suppressUserEcho) return null;
+      const id = "msg_" + Date.now() + "_" + Math.random().toString(36).substr(2, 5);
+      if (!operatorMode) {
+        const sess = getActiveSession();
+        if (sess.messages.length === 0 && role === "user") {
+          sess.title = content.slice(0, 30) + (content.length > 30 ? "..." : "");
+          sess.provider = config.activeProvider || "gemini";
+          sess.model = config.models[config.activeProvider || "gemini"] || "gemini-3.8-flash";
+        }
+        sess.messages.push({ id, role, content, type, dataUrl, svgCode, grounding, ragBadge, timestamp: Date.now() });
+        saveSessions();
+        updateBadgeCounter();
+      }
+      addMsgToDOM(role, content, id, type, dataUrl, svgCode, grounding, ragBadge);
+      return id;
+    }
+    let procHudTimer = null;
+    function clearProcessHud() {
+      if (procHudTimer) {
+        clearInterval(procHudTimer);
+        procHudTimer = null;
+      }
+      setAiIndicator("local", "Local \xB7 0 tok", false);
+      const t = shadow.getElementById("gcbTyping");
+      if (t) t.remove();
+    }
+    function showProcessHud(tag = "PROC", label = "Executing digital pipeline\u2026", mode = "local") {
+      clearProcessHud();
+      setAiIndicator(mode, `${tag} \xB7 Running\u2026`, true);
+      const started = Date.now();
+      const t = document.createElement("div");
+      t.className = "gcb-msg bot";
+      t.id = "gcbTyping";
+      t.innerHTML = `
             <div class="gcb-avatar">\u26A1</div>
             <div class="gcb-bubble gcb-typing-bubble">
                 <svg class="gcb-hud-ring" viewBox="0 0 24 24" aria-hidden="true">
@@ -1650,11 +5365,32 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                     <circle class="gcb-hud-arc-b" cx="12" cy="12" r="5.5" fill="none" stroke="var(--gcb-secondary)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="14 22"/>
                     <circle cx="12" cy="12" r="1.8" fill="var(--gcb-primary)"/>
                 </svg>
-                <span class="gcb-hud-badge">${K(t)}</span>
-                <span class="gcb-hud-label">${K(e)}</span>
+                <span class="gcb-hud-badge">${escapeHtml(tag)}</span>
+                <span class="gcb-hud-label">${escapeHtml(label)}</span>
                 <span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
                 <span class="gcb-hud-timer">0.0s</span>
-            </div>`;let h=Se();h.appendChild(d),h.scrollTop=h.scrollHeight;let p=d.querySelector(".gcb-hud-timer");zo=setInterval(()=>{p&&(p.textContent=`${((Date.now()-i)/1e3).toFixed(1)}s`)},100)}function Nt(t="AI is synthesizing response"){rt("NEURAL",t,"ai")}function Je(){He()}function wn(){let t=me.getElementById("gcbQuickChips");t&&t.remove();let e=document.createElement("div");e.className="gcb-quick-chips",e.id="gcbQuickChips",e.innerHTML=`
+            </div>`;
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(t);
+      targetEl.scrollTop = targetEl.scrollHeight;
+      const timerEl = t.querySelector(".gcb-hud-timer");
+      procHudTimer = setInterval(() => {
+        if (timerEl) timerEl.textContent = `${((Date.now() - started) / 1e3).toFixed(1)}s`;
+      }, 100);
+    }
+    function showTyping(label = "AI is synthesizing response") {
+      showProcessHud("NEURAL", label, "ai");
+    }
+    function removeTyping() {
+      clearProcessHud();
+    }
+    function renderQuickChips() {
+      const old = shadow.getElementById("gcbQuickChips");
+      if (old) old.remove();
+      const chips = document.createElement("div");
+      chips.className = "gcb-quick-chips";
+      chips.id = "gcbQuickChips";
+      chips.innerHTML = `
             <div class="gcb-chip-title">\u26A1 Instant Autonomous Data Tools</div>
             <div class="gcb-chips-row">
                 <button class="gcb-chip" data-prompt="GOLD PRICE TODAY">\u26A1 Gold Price Today</button>
@@ -1664,188 +5400,3213 @@ XPath: ${m.xpath}`})),m.text&&$.appendChild(s("div",{class:"gcb-op-sel",text:`Te
                 <button class="gcb-chip" data-prompt="/hn">\u{1F310} Tech Trends (HN)</button>
                 <button class="gcb-chip" data-prompt="Perform an OWASP Security & Vulnerability Audit on recent network traffic">\u{1F50D} Security Audit</button>
             </div>
-        `,le.appendChild(e),e.querySelectorAll(".gcb-chip").forEach(a=>{a.addEventListener("click",()=>{D.value=a.dataset.prompt,Ve()})})}function Ie(t){let e=document.createElement("div");e.className="gcb-msg bot",e.innerHTML=`<div class="gcb-avatar">\u26A0\uFE0F</div><div class="gcb-bubble" style="background:rgba(220,38,38,0.2);color:#f87171;border-color:rgba(248,113,113,0.4);">${K(t)}</div>`;let a=Se();a.appendChild(e),a.scrollTop=a.scrollHeight}function ga(t){X(t)}function kn(){if(!it)return;it.classList.contains("open")?No():(it.classList.add("open"),Mt&&(Mt.style.boxShadow="0 0 10px var(--gcb-primary-glow)"))}function No(){it&&it.classList.remove("open"),Mt&&(Mt.style.boxShadow="")}function ys(t){let e=m.find(i=>i.id===t);if(!e)return;me.querySelectorAll(".gcb-tpl-item").forEach(i=>{i.classList.toggle("active",i.dataset.tplId===t)});let a=D.value.trim();a?a.startsWith(e.prefix)||(D.value=e.prefix+a):D.value=e.prefix,on.textContent=`${e.icon} ${e.name} Mode Active`,Fa.classList.add("show"),No(),D.focus(),X(`\u2728 Applied ${e.name} template`)}function ba(){me.querySelectorAll(".gcb-tpl-item").forEach(t=>t.classList.remove("active")),Fa.classList.remove("show")}Mt&&Mt.addEventListener("click",t=>{t.stopPropagation(),kn()}),_a&&_a.addEventListener("click",t=>{t.stopPropagation(),No()}),it&&it.querySelectorAll(".gcb-tpl-item").forEach(t=>{t.addEventListener("click",e=>{e.stopPropagation(),ys(t.dataset.tplId)})}),me.addEventListener("click",t=>{it&&it.classList.contains("open")&&!t.target.closest("#gcbTemplatesDropdown")&&!t.target.closest("#gcbTemplatesToggleBtn")&&No()}),ja&&ja.addEventListener("click",ba);async function vs(t,e,a){if(!e||!e.trim())throw new Error(`API key for ${t.toUpperCase()} is missing in Settings.`);if(t==="gemini"){try{let v=`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(e.trim())}`,q=await fetch(v,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instances:[{prompt:a}],parameters:{sampleCount:1,aspectRatio:"1:1"}})});if(q.ok){let z=await q.json(),S=z.predictions?.[0]?.bytesBase64Encoded,k=z.predictions?.[0]?.mimeType||"image/png";if(S)return{type:"image",dataUrl:`data:${k};base64,${S}`,prompt:a,provider:"gemini"}}}catch{}return{type:"svg",svgCode:((await so("gemini",e,"gemini-3.8-flash",[{role:"system",content:'You are an elite digital SVG designer. Generate a stunning modern cyber digital vector SVG graphic for the user prompt. Return ONLY valid XML <svg>...</svg> code with width="100%" height="260" viewBox="0 0 500 350". Do not include markdown code fences or explanation text.'},{role:"user",content:`Generate modern digital vector SVG art for: ${a}`}])).reply||"").replace(/^```(xml|svg)?/i,"").replace(/```$/i,"").trim(),prompt:a,provider:"gemini"}}if(t==="openai"){let c=await fetch("https://api.openai.com/v1/images/generations",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${e.trim()}`},body:JSON.stringify({model:"dall-e-2",prompt:a,n:1,size:"256x256",response_format:"b64_json"})});if(!c.ok){let B=await c.json().catch(()=>({}));throw new Error(B.error?.message||`OpenAI DALL-E HTTP ${c.status}`)}let v=(await c.json()).data?.[0]?.b64_json;if(!v)throw new Error("No image data returned from OpenAI");return{type:"image",dataUrl:`data:image/png;base64,${v}`,prompt:a,provider:"openai"}}let i=t==="copilot"?"copilot":"groq";return{type:"svg",svgCode:((await so(i,e,i==="copilot"?"gpt-4o":"qwen/qwen3.8-27b",[{role:"system",content:'You are an elite digital SVG designer. Generate a clean, modern cyber digital vector SVG graphic for the user prompt. Return ONLY valid XML <svg>...</svg> with width="100%" height="260" viewBox="0 0 500 350". Do not include markdown fences or text.'},{role:"user",content:`Generate modern digital vector SVG art for: ${a}`}])).reply||"").replace(/^```(xml|svg)?/i,"").replace(/```$/i,"").trim(),prompt:a,provider:i}}async function Cn(t){if(J)return;let e=(t||"").trim();if(!e)return;let a=r.activeProvider||"gemini",i=r.keys[a]||"";if(!i){Ie(`\u{1F511} Please set API key for ${a.toUpperCase()} in Settings (\u2699\uFE0F).`),Io();return}J=!0,D.value="",ba(),x("user",`\u{1F3A8} Generate Visual: "${e}"`),Nt("Synthesizing digital visual asset...");try{let d=null;typeof chrome<"u"&&chrome.runtime&&chrome.runtime.sendMessage?d=await new Promise((h,p)=>{chrome.runtime.sendMessage({action:"aiGenerateImage",provider:a,apiKey:i,prompt:e},c=>{chrome.runtime.lastError||!c?.ok?vs(a,i,e).then(h).catch(p):h(c.result)})}):d=await vs(a,i,e),J=!1,Je(),x("assistant",`\u{1F3A8} Generated Visual Asset for: "${e}"`,d.type,d.dataUrl,d.svgCode),Ot(1,200),X("\u2728 Visual asset generated successfully!")}catch(d){J=!1,Je(),Ie("Image generation error: "+(d?.message||"Failed to generate visual asset"))}}async function so(t,e,a,i,d=!1){if(!e||!e.trim())throw new Error(`Please set API key for ${t.toUpperCase()} in Settings (\u2699\uFE0F).`);if(t==="gemini"){let k=[],U=null;for(let j of i||[])if(j)if(j.role==="system"){let be=typeof j.content=="string"?j.content:JSON.stringify(j.content);be.trim()&&(U={parts:[{text:be}]})}else{let be=j.role==="assistant"?"model":"user",pe=[];if(typeof j.content=="string"?j.content.trim()&&(pe=[{text:j.content}]):Array.isArray(j.content)&&(pe=j.content.map(Ee=>typeof Ee=="string"?{text:Ee}:{text:Ee.text||JSON.stringify(Ee)}).filter(Ee=>Ee.text)),!pe.length)continue;k.length>0&&k[k.length-1].role===be?k[k.length-1].parts.push(...pe):k.push({role:be,parts:pe})}if(k.length===0){let j="Hello";U?.parts?.[0]?.text&&(j=U.parts[0].text),k.push({role:"user",parts:[{text:j}]})}let oe=`https://generativelanguage.googleapis.com/v1beta/models/${a||"gemini-3.8-flash"}:generateContent?key=${encodeURIComponent(e.trim())}`,te={contents:k};U&&(te.systemInstruction=U),d&&(te.tools=[{googleSearch:{}}]);let ne=await fetch(oe,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(te)});if(!ne.ok&&te.tools&&(delete te.tools,ne=await fetch(oe,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(te)})),!ne.ok){let j=await ne.json().catch(()=>({}));throw new Error(j&&j.error&&j.error.message||`Gemini API HTTP ${ne.status}`)}let ve=(await ne.json()).candidates?.[0],H=Array.isArray(ve?.content?.parts)?ve.content.parts:[],G=H.filter(j=>j&&!j.thought&&typeof j.text=="string").map(j=>j.text).join("").trim()||H.map(j=>j?.text||"").join("").trim();if(!G)throw new Error("Empty response from Gemini API");let ie=null,W=ve?.groundingMetadata;if(W){let j=W.webSearchQueries||[],be=(W.groundingChunks||[]).map(pe=>({title:pe.web?.title||"Web Reference",uri:pe.web?.uri||""})).filter(pe=>pe.uri);(j.length>0||be.length>0)&&(ie={queries:j,sources:be})}return{reply:G,grounding:ie}}let h=a||(t==="groq"?"qwen/qwen3.8-27b":t==="copilot"?"gpt-4o":t==="openai"?"gpt-4o-mini":"gemini-3.8-flash"),p=t==="copilot"?Os(e,h,r.endpoints?.copilot||St):null,c=p?p.endpoint:t==="groq"?"https://api.groq.com/openai/v1/chat/completions":"https://api.openai.com/v1/chat/completions",b=(i||[]).filter(k=>k&&typeof k.content=="string"?k.content.trim().length>0:!!k?.content),v=await fetch(c,{method:"POST",headers:p?p.headers:{"Content-Type":"application/json",Authorization:`Bearer ${e.trim()}`},body:JSON.stringify({model:p?p.model:h,messages:b.length>0?b:i,temperature:.6,max_tokens:4096})});if(!v.ok){let k=await v.json().catch(()=>({}));throw new Error(k&&k.error&&k.error.message||`${t.toUpperCase()} HTTP ${v.status}`)}let q=(await v.json()).choices?.[0]||{},z=q.message||{},S=z.content||z.reasoning_content||q.text||q.delta?.content||"";if(typeof S=="object"&&(S=JSON.stringify(S)),!S||!String(S).trim())throw new Error(`Empty response payload from ${t.toUpperCase()} API.`);return{reply:String(S).trim()}}let qt=null,Ze=null,Oe=null,Ke=null,Z=()=>Ke||window.TDM?.state?.tabId||null,Bt=[];async function ua(t,e){if(!e)return;let a="doc_"+Date.now()+"_"+Math.random().toString(36).slice(2,6),i=(t||`Web Snippet ${new Date().toLocaleTimeString()}`).slice(0,60),d=N(e,a,i);return $.push({id:a,name:i,size:e.length,timestamp:Date.now(),chunks:d}),await Y(),Pt(),X(`\u{1F4BE} Saved "${i}" (${d.length} chunk${d.length===1?"":"s"}) to Vault`),i}function Sn(t,e,a){if(!t?.length)return;let i=document.createElement("div");i.className="gcb-msg bot";let d=t.map((p,c)=>{let b=p.fields?.length?`<div style="margin-top:4px;font-size:0.74rem;opacity:0.85"><strong>Fields:</strong> ${p.fields.map(v=>`<code>${K(v.name)}</code> (${K(v.type)})`).join(", ")}</div>`:"";return`<div style="margin-top:6px;padding:7px 9px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.22)">
+        `;
+      messagesEl.appendChild(chips);
+      chips.querySelectorAll(".gcb-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          userInput.value = btn.dataset.prompt;
+          sendMessage();
+        });
+      });
+    }
+    function showErr(msg) {
+      const e = document.createElement("div");
+      e.className = "gcb-msg bot";
+      e.innerHTML = `<div class="gcb-avatar">\u26A0\uFE0F</div><div class="gcb-bubble" style="background:rgba(220,38,38,0.2);color:#f87171;border-color:rgba(248,113,113,0.4);">${escapeHtml(msg)}</div>`;
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(e);
+      targetEl.scrollTop = targetEl.scrollHeight;
+    }
+    function showOK(msg) {
+      showToast(msg);
+    }
+    function toggleTemplatesDropdown() {
+      if (!templatesDropdown) return;
+      const isOpen = templatesDropdown.classList.contains("open");
+      if (isOpen) {
+        closeTemplatesDropdown();
+      } else {
+        templatesDropdown.classList.add("open");
+        if (templatesToggleBtn) templatesToggleBtn.style.boxShadow = "0 0 10px var(--gcb-primary-glow)";
+      }
+    }
+    function closeTemplatesDropdown() {
+      if (templatesDropdown) templatesDropdown.classList.remove("open");
+      if (templatesToggleBtn) templatesToggleBtn.style.boxShadow = "";
+    }
+    function setTemplate(tplId) {
+      const tpl = TEMPLATES.find((t) => t.id === tplId);
+      if (!tpl) return;
+      shadow.querySelectorAll(".gcb-tpl-item").forEach((c) => {
+        c.classList.toggle("active", c.dataset.tplId === tplId);
+      });
+      const curVal = userInput.value.trim();
+      if (curVal) {
+        if (!curVal.startsWith(tpl.prefix)) {
+          userInput.value = tpl.prefix + curVal;
+        }
+      } else {
+        userInput.value = tpl.prefix;
+      }
+      activeTplLabel.textContent = `${tpl.icon} ${tpl.name} Mode Active`;
+      activeTplBar.classList.add("show");
+      closeTemplatesDropdown();
+      userInput.focus();
+      showToast(`\u2728 Applied ${tpl.name} template`);
+    }
+    function clearTemplate() {
+      shadow.querySelectorAll(".gcb-tpl-item").forEach((c) => c.classList.remove("active"));
+      activeTplBar.classList.remove("show");
+    }
+    if (templatesToggleBtn) {
+      templatesToggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleTemplatesDropdown();
+      });
+    }
+    if (tplDropdownClose) {
+      tplDropdownClose.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeTemplatesDropdown();
+      });
+    }
+    if (templatesDropdown) {
+      templatesDropdown.querySelectorAll(".gcb-tpl-item").forEach((item) => {
+        item.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setTemplate(item.dataset.tplId);
+        });
+      });
+    }
+    shadow.addEventListener("click", (e) => {
+      if (templatesDropdown && templatesDropdown.classList.contains("open")) {
+        if (!e.target.closest("#gcbTemplatesDropdown") && !e.target.closest("#gcbTemplatesToggleBtn")) {
+          closeTemplatesDropdown();
+        }
+      }
+    });
+    if (activeTplClose) activeTplClose.addEventListener("click", clearTemplate);
+    async function directAiImageGeneration(provider, apiKey, prompt) {
+      if (!apiKey || !apiKey.trim()) throw new Error(`API key for ${provider.toUpperCase()} is missing in Settings.`);
+      if (provider === "gemini") {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey.trim())}`;
+          const payload = {
+            instances: [{ prompt }],
+            parameters: { sampleCount: 1, aspectRatio: "1:1" }
+          };
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const b64 = data.predictions?.[0]?.bytesBase64Encoded;
+            const mime = data.predictions?.[0]?.mimeType || "image/png";
+            if (b64) {
+              return { type: "image", dataUrl: `data:${mime};base64,${b64}`, prompt, provider: "gemini" };
+            }
+          }
+        } catch (_) {
+        }
+        const completion2 = await directAiCompletion("gemini", apiKey, "gemini-3.8-flash", [
+          { role: "system", content: 'You are an elite digital SVG designer. Generate a stunning modern cyber digital vector SVG graphic for the user prompt. Return ONLY valid XML <svg>...</svg> code with width="100%" height="260" viewBox="0 0 500 350". Do not include markdown code fences or explanation text.' },
+          { role: "user", content: `Generate modern digital vector SVG art for: ${prompt}` }
+        ]);
+        let svg2 = (completion2.reply || "").replace(/^```(xml|svg)?/i, "").replace(/```$/i, "").trim();
+        return { type: "svg", svgCode: svg2, prompt, provider: "gemini" };
+      }
+      if (provider === "openai") {
+        const res = await fetch("https://api.openai.com/v1/images/generations", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey.trim()}`
+          },
+          body: JSON.stringify({
+            model: "dall-e-2",
+            prompt,
+            n: 1,
+            size: "256x256",
+            response_format: "b64_json"
+          })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error?.message || `OpenAI DALL-E HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const b64 = data.data?.[0]?.b64_json;
+        if (!b64) throw new Error("No image data returned from OpenAI");
+        return { type: "image", dataUrl: `data:image/png;base64,${b64}`, prompt, provider: "openai" };
+      }
+      const svgProvider = provider === "copilot" ? "copilot" : "groq";
+      const svgModel = svgProvider === "copilot" ? "gpt-4o" : "qwen/qwen3.8-27b";
+      const completion = await directAiCompletion(svgProvider, apiKey, svgModel, [
+        { role: "system", content: 'You are an elite digital SVG designer. Generate a clean, modern cyber digital vector SVG graphic for the user prompt. Return ONLY valid XML <svg>...</svg> with width="100%" height="260" viewBox="0 0 500 350". Do not include markdown fences or text.' },
+        { role: "user", content: `Generate modern digital vector SVG art for: ${prompt}` }
+      ]);
+      let svg = (completion.reply || "").replace(/^```(xml|svg)?/i, "").replace(/```$/i, "").trim();
+      return { type: "svg", svgCode: svg, prompt, provider: svgProvider };
+    }
+    async function generateAiImage(promptText) {
+      if (isWaiting) return;
+      const prompt = (promptText || "").trim();
+      if (!prompt) return;
+      const prov = config.activeProvider || "gemini";
+      const apiKey = config.keys[prov] || "";
+      if (!apiKey) {
+        showErr(`\u{1F511} Please set API key for ${prov.toUpperCase()} in Settings (\u2699\uFE0F).`);
+        openLockModal();
+        return;
+      }
+      isWaiting = true;
+      userInput.value = "";
+      clearTemplate();
+      addMsg("user", `\u{1F3A8} Generate Visual: "${prompt}"`);
+      showTyping("Synthesizing digital visual asset...");
+      try {
+        let result = null;
+        if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+          result = await new Promise((resolve, reject) => {
+            chrome.runtime.sendMessage({
+              action: "aiGenerateImage",
+              provider: prov,
+              apiKey,
+              prompt
+            }, (res) => {
+              const lastErr = chrome.runtime.lastError;
+              if (lastErr || !res?.ok) {
+                directAiImageGeneration(prov, apiKey, prompt).then(resolve).catch(reject);
+              } else {
+                resolve(res.result);
+              }
+            });
+          });
+        } else {
+          result = await directAiImageGeneration(prov, apiKey, prompt);
+        }
+        isWaiting = false;
+        removeTyping();
+        addMsg("assistant", `\u{1F3A8} Generated Visual Asset for: "${prompt}"`, result.type, result.dataUrl, result.svgCode);
+        updateUsageStats(1, 200);
+        showToast("\u2728 Visual asset generated successfully!");
+      } catch (err) {
+        isWaiting = false;
+        removeTyping();
+        showErr("Image generation error: " + (err?.message || "Failed to generate visual asset"));
+      }
+    }
+    async function directAiCompletion(provider, apiKey, model, messages, webSearch = false) {
+      if (!apiKey || !apiKey.trim()) throw new Error(`Please set API key for ${provider.toUpperCase()} in Settings (\u2699\uFE0F).`);
+      if (provider === "gemini") {
+        const contents = [];
+        let systemInstruction = null;
+        for (const msg of messages || []) {
+          if (!msg) continue;
+          if (msg.role === "system") {
+            const sysText = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
+            if (sysText.trim()) systemInstruction = { parts: [{ text: sysText }] };
+          } else {
+            const role = msg.role === "assistant" ? "model" : "user";
+            let parts2 = [];
+            if (typeof msg.content === "string") {
+              if (msg.content.trim()) parts2 = [{ text: msg.content }];
+            } else if (Array.isArray(msg.content)) {
+              parts2 = msg.content.map((c) => typeof c === "string" ? { text: c } : { text: c.text || JSON.stringify(c) }).filter((p) => p.text);
+            }
+            if (!parts2.length) continue;
+            if (contents.length > 0 && contents[contents.length - 1].role === role) {
+              contents[contents.length - 1].parts.push(...parts2);
+            } else {
+              contents.push({ role, parts: parts2 });
+            }
+          }
+        }
+        if (contents.length === 0) {
+          let fallbackText = "Hello";
+          if (systemInstruction?.parts?.[0]?.text) {
+            fallbackText = systemInstruction.parts[0].text;
+          }
+          contents.push({ role: "user", parts: [{ text: fallbackText }] });
+        }
+        let gModel = model || "gemini-3.8-flash";
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+        const payload = { contents };
+        if (systemInstruction) payload.systemInstruction = systemInstruction;
+        if (webSearch) payload.tools = [{ googleSearch: {} }];
+        let res2 = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res2.ok && payload.tools) {
+          delete payload.tools;
+          res2 = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        }
+        if (!res2.ok) {
+          const ed = await res2.json().catch(() => ({}));
+          throw new Error(ed && ed.error && ed.error.message || `Gemini API HTTP ${res2.status}`);
+        }
+        const data2 = await res2.json();
+        const candidate = data2.candidates?.[0];
+        const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+        const reply2 = parts.filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim() || parts.map((p) => p?.text || "").join("").trim();
+        if (!reply2) throw new Error("Empty response from Gemini API");
+        let grounding = null;
+        const gm = candidate?.groundingMetadata;
+        if (gm) {
+          const queries = gm.webSearchQueries || [];
+          const sources = (gm.groundingChunks || []).map((c) => ({
+            title: c.web?.title || "Web Reference",
+            uri: c.web?.uri || ""
+          })).filter((s) => s.uri);
+          if (queries.length > 0 || sources.length > 0) grounding = { queries, sources };
+        }
+        return { reply: reply2, grounding };
+      }
+      const activeModel = model || (provider === "groq" ? "qwen/qwen3.8-27b" : provider === "copilot" ? "gpt-4o" : provider === "openai" ? "gpt-4o-mini" : "gemini-3.8-flash");
+      const copilotCfg = provider === "copilot" ? resolveCopilotRequestConfig(apiKey, activeModel, config.endpoints?.copilot || DEFAULT_COPILOT_ENDPOINT) : null;
+      const endpoint = copilotCfg ? copilotCfg.endpoint : provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
+      const validMessages = (messages || []).filter((m) => m && typeof m.content === "string" ? m.content.trim().length > 0 : Boolean(m?.content));
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: copilotCfg ? copilotCfg.headers : {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey.trim()}`
+        },
+        body: JSON.stringify({
+          model: copilotCfg ? copilotCfg.model : activeModel,
+          messages: validMessages.length > 0 ? validMessages : messages,
+          temperature: 0.6,
+          max_tokens: 4096
+        })
+      });
+      if (!res.ok) {
+        const ed = await res.json().catch(() => ({}));
+        throw new Error(ed && ed.error && ed.error.message || `${provider.toUpperCase()} HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const choice = data.choices?.[0] || {};
+      const msgObj = choice.message || {};
+      let reply = msgObj.content || msgObj.reasoning_content || choice.text || choice.delta?.content || "";
+      if (typeof reply === "object") reply = JSON.stringify(reply);
+      if (!reply || !String(reply).trim()) throw new Error(`Empty response payload from ${provider.toUpperCase()} API.`);
+      return { reply: String(reply).trim() };
+    }
+    let pendingWarnMsg = null;
+    let pendingClickConfirm = null;
+    let lastExtractedSnippet = null;
+    let operatorTabId = null;
+    const getOperatorTabId = () => operatorTabId || window.TDM?.state?.tabId || null;
+    const researchTrail = [];
+    async function saveSnippetToVault(name, contentText) {
+      if (!contentText) return;
+      const docId = "doc_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const docName = (name || `Web Snippet ${(/* @__PURE__ */ new Date()).toLocaleTimeString()}`).slice(0, 60);
+      const chunks = chunkText(contentText, docId, docName);
+      docs.push({ id: docId, name: docName, size: contentText.length, timestamp: Date.now(), chunks });
+      await saveDocs();
+      renderDocsList();
+      showToast(`\u{1F4BE} Saved "${docName}" (${chunks.length} chunk${chunks.length === 1 ? "" : "s"}) to Vault`);
+      return docName;
+    }
+    function appendSectionCard(sections, pageUrl, query) {
+      if (!sections?.length) return;
+      const wrap = document.createElement("div");
+      wrap.className = "gcb-msg bot";
+      const blocks = sections.map((s, idx) => {
+        const fieldsHtml = s.fields?.length ? `<div style="margin-top:4px;font-size:0.74rem;opacity:0.85"><strong>Fields:</strong> ${s.fields.map((f) => `<code>${escapeHtml(f.name)}</code> (${escapeHtml(f.type)})`).join(", ")}</div>` : "";
+        return `<div style="margin-top:6px;padding:7px 9px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(148,163,184,0.22)">
                 <div style="display:flex;align-items:center;gap:6px;justify-content:space-between">
-                    <span><strong>[${c+1}] &lt;${K(p.tag)}&gt;</strong> <code>${K(p.selector)}</code></span>
-                    <button class="gcb-img-btn" data-save-sec="${c}">\u{1F4BE} Save</button>
+                    <span><strong>[${idx + 1}] &lt;${escapeHtml(s.tag)}&gt;</strong> <code>${escapeHtml(s.selector)}</code></span>
+                    <button class="gcb-img-btn" data-save-sec="${idx}">\u{1F4BE} Save</button>
                 </div>
-                ${p.heading?`<div style="font-weight:600;margin-top:3px">${K(p.heading)}</div>`:""}
-                <div style="margin-top:4px;font-size:0.76rem;white-space:pre-wrap;max-height:110px;overflow:auto;opacity:0.9">${K(p.text.slice(0,500))}${p.text.length>500?"\u2026":""}</div>
-                ${b}
-            </div>`}).join("");i.innerHTML=`
+                ${s.heading ? `<div style="font-weight:600;margin-top:3px">${escapeHtml(s.heading)}</div>` : ""}
+                <div style="margin-top:4px;font-size:0.76rem;white-space:pre-wrap;max-height:110px;overflow:auto;opacity:0.9">${escapeHtml(s.text.slice(0, 500))}${s.text.length > 500 ? "\u2026" : ""}</div>
+                ${fieldsHtml}
+            </div>`;
+      }).join("");
+      wrap.innerHTML = `
             <div class="gcb-avatar">\u{1F4E6}</div>
             <div class="gcb-msg-wrap">
                 <div class="gcb-bubble">
-                    Extracted <strong>${t.length}</strong> matching section${t.length>1?"s":""} for <code>${K(a)}</code>:
-                    ${d}
+                    Extracted <strong>${sections.length}</strong> matching section${sections.length > 1 ? "s" : ""} for <code>${escapeHtml(query)}</code>:
+                    ${blocks}
                 </div>
             </div>
-        `,Oe={name:`${a} (${new URL(e).hostname})`,text:t.map((p,c)=>`## [${c+1}] <${p.tag}> ${p.selector}
-URL: ${e}
-${p.heading?"Heading: "+p.heading+`
-`:""}
-${p.text}`).join(`
-
----
-
-`)},i.querySelectorAll("[data-save-sec]").forEach(p=>{p.onclick=async()=>{let c=t[Number(p.dataset.saveSec)];if(!c)return;let b=`URL: ${e}
-Selector: ${c.selector}
-Tag: <${c.tag}>
-${c.heading?"Heading: "+c.heading+`
-`:""}
-${c.text}`,v=await ua(`${c.heading||a} \u2014 ${c.tag}`,b);p.textContent="\u2713 Saved",p.disabled=!0,x("assistant",`\u{1F4BE} Saved **${v}** to your Knowledge Vault (indexed for future AI chats).`)}});let h=Se();h.appendChild(i),h.scrollTop=h.scrollHeight}function ma(t,e){if(!t?.length)return;let a=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),i=document.createElement("div");i.className="gcb-msg bot";let d=t.map((v,B)=>{let q=v.rows||[],z=q[0]||[],S=q.slice(1,20),k=`<table><thead><tr>${z.map(U=>`<th>${a(U)}</th>`).join("")}</tr></thead><tbody>${S.map(U=>`<tr>${U.map(V=>`<td>${a(V)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;return`<div style="margin-top:8px;padding:7px 9px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.22);overflow-x:auto">
+        `;
+      lastExtractedSnippet = {
+        name: `${query} (${new URL(pageUrl).hostname})`,
+        text: sections.map((s, i) => `## [${i + 1}] <${s.tag}> ${s.selector}
+URL: ${pageUrl}
+${s.heading ? "Heading: " + s.heading + "\n" : ""}
+${s.text}`).join("\n\n---\n\n")
+      };
+      wrap.querySelectorAll("[data-save-sec]").forEach((btn) => {
+        btn.onclick = async () => {
+          const s = sections[Number(btn.dataset.saveSec)];
+          if (!s) return;
+          const txt = `URL: ${pageUrl}
+Selector: ${s.selector}
+Tag: <${s.tag}>
+${s.heading ? "Heading: " + s.heading + "\n" : ""}
+${s.text}`;
+          const savedName = await saveSnippetToVault(`${s.heading || query} \u2014 ${s.tag}`, txt);
+          btn.textContent = "\u2713 Saved";
+          btn.disabled = true;
+          addMsg("assistant", `\u{1F4BE} Saved **${savedName}** to your Knowledge Vault (indexed for future AI chats).`);
+        };
+      });
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(wrap);
+      targetEl.scrollTop = targetEl.scrollHeight;
+    }
+    function appendTablesCard(tables, pageUrl) {
+      if (!tables?.length) return;
+      const escCell = (c) => String(c ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const wrap = document.createElement("div");
+      wrap.className = "gcb-msg bot";
+      const blocks = tables.map((tb, idx) => {
+        const rows = tb.rows || [];
+        const head = rows[0] || [];
+        const body = rows.slice(1, 20);
+        const tblHtml = `<table><thead><tr>${head.map((h) => `<th>${escCell(h)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${escCell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+        return `<div style="margin-top:8px;padding:7px 9px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.22);overflow-x:auto">
                 <div style="display:flex;align-items:center;gap:6px;justify-content:space-between;margin-bottom:4px">
-                    <span style="font-size:0.74rem;font-weight:700">\u{1F4CA} ${v.kind==="grid"?"Data Grid":"Table"} #${B+1} (${q.length} rows)</span>
+                    <span style="font-size:0.74rem;font-weight:700">\u{1F4CA} ${tb.kind === "grid" ? "Data Grid" : "Table"} #${idx + 1} (${rows.length} rows)</span>
                     <div style="display:flex;gap:4px;align-items:center">
-                        <input type="text" class="gcb-op-input" data-tbl-filter="${B}" placeholder="Filter rows\u2026" style="max-width:110px;padding:2px 6px;font-size:0.65rem" />
-                        <button class="gcb-img-btn" data-tbl-csv="${B}">\u2B07 CSV</button>
-                        <button class="gcb-img-btn" data-tbl-json="${B}">\u2B07 JSON</button>
-                        <button class="gcb-img-btn" data-tbl-save="${B}">\u{1F4BE} Save</button>
+                        <input type="text" class="gcb-op-input" data-tbl-filter="${idx}" placeholder="Filter rows\u2026" style="max-width:110px;padding:2px 6px;font-size:0.65rem" />
+                        <button class="gcb-img-btn" data-tbl-csv="${idx}">\u2B07 CSV</button>
+                        <button class="gcb-img-btn" data-tbl-json="${idx}">\u2B07 JSON</button>
+                        <button class="gcb-img-btn" data-tbl-save="${idx}">\u{1F4BE} Save</button>
                     </div>
                 </div>
-                ${k}
-                ${q.length>21?`<div style="font-size:0.7rem;opacity:0.7;margin-top:4px">Showing first 20 of ${q.length-1} data rows (download CSV/JSON for all)</div>`:""}
-            </div>`}).join("");i.innerHTML=`<div class="gcb-avatar">\u{1F4CA}</div><div class="gcb-msg-wrap"><div class="gcb-bubble">Extracted <strong>${t.length}</strong> table${t.length>1?"s":""} <em>(\u{1F5A5}\uFE0F Local \xB7 0 tok)</em>:${d}</div></div>`;let h=v=>v.map(B=>B.map(q=>{let z=String(q??"");return/[",\n]/.test(z)?`"${z.replace(/"/g,'""')}"`:z}).join(",")).join(`
-`),p=v=>{if(v.length<2)return JSON.stringify(v,null,2);let B=v[0];return JSON.stringify(v.slice(1).map(q=>B.reduce((z,S,k)=>(z[S||`col_${k+1}`]=q[k]??"",z),{})),null,2)},c=(v,B,q)=>{let z=document.createElement("a");z.href=URL.createObjectURL(new Blob([B],{type:q})),z.download=v,z.click()};i.querySelectorAll("[data-tbl-csv]").forEach(v=>v.onclick=()=>c(`table-${Date.now()}.csv`,h(t[Number(v.dataset.tblCsv)].rows),"text/csv")),i.querySelectorAll("[data-tbl-json]").forEach(v=>v.onclick=()=>c(`table-${Date.now()}.json`,p(t[Number(v.dataset.tblJson)].rows),"application/json")),i.querySelectorAll("[data-tbl-save]").forEach(v=>v.onclick=async()=>{let B=t[Number(v.dataset.tblSave)],q=await ua(`Table (${B.rows.length} rows)`,`URL: ${e}
+                ${tblHtml}
+                ${rows.length > 21 ? `<div style="font-size:0.7rem;opacity:0.7;margin-top:4px">Showing first 20 of ${rows.length - 1} data rows (download CSV/JSON for all)</div>` : ""}
+            </div>`;
+      }).join("");
+      wrap.innerHTML = `<div class="gcb-avatar">\u{1F4CA}</div><div class="gcb-msg-wrap"><div class="gcb-bubble">Extracted <strong>${tables.length}</strong> table${tables.length > 1 ? "s" : ""} <em>(\u{1F5A5}\uFE0F Local \xB7 0 tok)</em>:${blocks}</div></div>`;
+      const toCsv = (rows) => rows.map((r) => r.map((c) => {
+        const s = String(c ?? "");
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }).join(",")).join("\n");
+      const toJson = (rows) => {
+        if (rows.length < 2) return JSON.stringify(rows, null, 2);
+        const hdr = rows[0];
+        return JSON.stringify(rows.slice(1).map((r) => hdr.reduce((o, h, i) => {
+          o[h || `col_${i + 1}`] = r[i] ?? "";
+          return o;
+        }, {})), null, 2);
+      };
+      const dl = (name, txt, mime) => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([txt], { type: mime }));
+        a.download = name;
+        a.click();
+      };
+      wrap.querySelectorAll("[data-tbl-csv]").forEach((b) => b.onclick = () => dl(`table-${Date.now()}.csv`, toCsv(tables[Number(b.dataset.tblCsv)].rows), "text/csv"));
+      wrap.querySelectorAll("[data-tbl-json]").forEach((b) => b.onclick = () => dl(`table-${Date.now()}.json`, toJson(tables[Number(b.dataset.tblJson)].rows), "application/json"));
+      wrap.querySelectorAll("[data-tbl-save]").forEach((b) => b.onclick = async () => {
+        const tb = tables[Number(b.dataset.tblSave)];
+        const savedName = await saveSnippetToVault(`Table (${tb.rows.length} rows)`, `URL: ${pageUrl}
 
-${h(B.rows).slice(0,6e3)}`);v.textContent="\u2713 Saved",v.disabled=!0,x("assistant",`\u{1F4BE} Saved **${q}** to Knowledge Vault.`)}),i.querySelectorAll("[data-tbl-filter]").forEach(v=>{v.addEventListener("input",()=>{let B=v.value.trim().toLowerCase(),q=v.closest("div")?.parentElement?.nextElementSibling;!q||q.tagName!=="TABLE"||q.querySelectorAll("tbody tr").forEach(z=>{z.style.display=!B||z.textContent.toLowerCase().includes(B)?"":"none"})})}),Oe={name:`Tables (${t.length})`,text:h(t[0].rows).slice(0,6e3)};let b=Se();b.appendChild(i),b.scrollTop=b.scrollHeight}function $n(t,e,a="",i=""){let d=document.createElement("div");d.className="gcb-msg bot";let h=window.TDMAU?.steps?.length||0;d.innerHTML=`
+${toCsv(tb.rows).slice(0, 6e3)}`);
+        b.textContent = "\u2713 Saved";
+        b.disabled = true;
+        addMsg("assistant", `\u{1F4BE} Saved **${savedName}** to Knowledge Vault.`);
+      });
+      wrap.querySelectorAll("[data-tbl-filter]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const q = inp.value.trim().toLowerCase();
+          const tbl = inp.closest("div")?.parentElement?.nextElementSibling;
+          if (!tbl || tbl.tagName !== "TABLE") return;
+          tbl.querySelectorAll("tbody tr").forEach((tr) => {
+            tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? "" : "none";
+          });
+        });
+      });
+      lastExtractedSnippet = { name: `Tables (${tables.length})`, text: toCsv(tables[0].rows).slice(0, 6e3) };
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(wrap);
+      targetEl.scrollTop = targetEl.scrollHeight;
+    }
+    function appendNavActionsCard(tabId, pageUrl, pageTitle = "", pageDigest = "") {
+      const wrap = document.createElement("div");
+      wrap.className = "gcb-msg bot";
+      const stepsCount = window.TDMAU?.steps?.length || 0;
+      wrap.innerHTML = `
             <div class="gcb-avatar">\u{1F9ED}</div>
             <div class="gcb-msg-wrap">
                 <div class="gcb-bubble" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
                     <button class="gcb-img-btn" data-nav="back">\u2190 Back</button>
-                    <button class="gcb-img-btn" data-nav="save-flow" ${h?"":"disabled"}>\u{1F4BE} Save Flow (${h})</button>
+                    <button class="gcb-img-btn" data-nav="save-flow" ${!stepsCount ? "disabled" : ""}>\u{1F4BE} Save Flow (${stepsCount})</button>
                     <button class="gcb-img-btn" data-nav="summarize" style="border-color:rgba(56,189,248,0.45);color:#7dd3fc">\u2728 Summarize (~180 tok)</button>
                     <span style="font-size:0.72rem;opacity:0.75">\u{1F5A5}\uFE0F Local \xB7 0 tok</span>
                 </div>
             </div>
-        `,d.querySelector('[data-nav="back"]').onclick=async()=>{let c=await new Promise(b=>{try{chrome.runtime.sendMessage({action:"aiGoBack",tabId:t},v=>b(v))}catch(v){b({ok:!1,error:v?.message||String(v)})}});if(c?.ok&&c.result){let b=window.TDM_AI_OP?.compactUrl?window.TDM_AI_OP.compactUrl(c.result.url):c.result.url;x("assistant",`\u2B05\uFE0F **Back to**: [${c.result.title||b}](${c.result.url})`)}else x("assistant",`\u26A0\uFE0F Could not go back: ${c?.error||"No history"}`)},d.querySelector('[data-nav="save-flow"]').onclick=async()=>{let c=window.TDMWS?.automation;if(!c)return;let b=await c.saveRecording();b&&x("assistant",`\u{1F4BE} Saved automation flow **"${b}"** (replay anytime at 0 AI tokens).`)},d.querySelector('[data-nav="summarize"]').onclick=()=>{let c=window.TDM_AI_OP?.compactUrl?window.TDM_AI_OP.compactUrl(e):e;D.value=`Summarize ${c} (${a}):
+        `;
+      wrap.querySelector('[data-nav="back"]').onclick = async () => {
+        const res = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiGoBack", tabId }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        if (res?.ok && res.result) {
+          const cUrl = window.TDM_AI_OP?.compactUrl ? window.TDM_AI_OP.compactUrl(res.result.url) : res.result.url;
+          addMsg("assistant", `\u2B05\uFE0F **Back to**: [${res.result.title || cUrl}](${res.result.url})`);
+        } else {
+          addMsg("assistant", `\u26A0\uFE0F Could not go back: ${res?.error || "No history"}`);
+        }
+      };
+      wrap.querySelector('[data-nav="save-flow"]').onclick = async () => {
+        const ctrl = window.TDMWS?.automation;
+        if (!ctrl) return;
+        const saved = await ctrl.saveRecording();
+        if (saved) addMsg("assistant", `\u{1F4BE} Saved automation flow **"${saved}"** (replay anytime at 0 AI tokens).`);
+      };
+      wrap.querySelector('[data-nav="summarize"]').onclick = () => {
+        const cUrl = window.TDM_AI_OP?.compactUrl ? window.TDM_AI_OP.compactUrl(pageUrl) : pageUrl;
+        userInput.value = `Summarize ${cUrl} (${pageTitle}):
 
-${String(i||"").slice(0,600)}`,Ve(!0)};let p=Se();p.appendChild(d),p.scrollTop=p.scrollHeight}async function Ut(t){if(!t)return;Ze=null,se("local","Local Click \xB7 0 tok"),x("assistant",`\u{1F5B1}\uFE0F Clicking **${t.tag.toUpperCase()}** \`${t.text}\` and checking the updated page\u2026`);let e=await new Promise(c=>{try{chrome.runtime.sendMessage({action:"aiClickAndResearch",tabId:t.tabId,selector:t.selector,frameId:t.frameId??0,query:t.query||""},b=>c(b))}catch(b){c({ok:!1,error:b?.message||String(b)})}});if(!e?.ok||!e.result){x("assistant",`\u26A0\uFE0F Could not click element: ${e?.error||"Unknown error"}`);return}let a=e.result;e.tabId&&(Ke=e.tabId);let i=window.TDM_AI_OP?.compactUrl?window.TDM_AI_OP.compactUrl(a.url):a.url;Bt.push({url:i,title:(a.title||i).slice(0,50),via:t.text.slice(0,30)}),Bt.length>4&&Bt.shift(),window.TDM_AI_OP?.saveTabContext?.(e.tabId,{url:i,title:a.title||"",trail:Bt,lastDigest:a.visibleText||""}),window.TDMAU&&Array.isArray(window.TDMAU.steps)&&(window.TDMAU.steps.push({enabled:!0,type:"click",selector:t.selector,frameUrl:i,tag:t.tag,text:t.text.slice(0,80),label:`AI: ${t.text.slice(0,40)}`,ts:Date.now(),url:i}),window.TDM?.emit?.("automationState",window.TDMWS?.automation?.getState?.()));let d=Bt.length>1?`\u{1F9ED} **Trail**: ${Bt.map(c=>`[${c.via}]`).join(" \u2192 ")}`:"",h=e.triggeredApis?.total?`\u{1F4E1} **Triggered ${e.triggeredApis.total} API(s)**${e.triggeredApis.errors?` (${e.triggeredApis.errors} error)`:" (all OK)"}${e.triggeredApis.endpoints?.length?`: \`${e.triggeredApis.endpoints.slice(0,3).join(" \xB7 ")}\``:""}`:"",p=[`\u{1F310} **${e.spawnedNewTab?"New Tab":"Page"}**: [${a.title||i}](${a.url})`,d,h,a.matches?.length?`**Key content (${a.matches.length}):**
-${a.matches.slice(0,6).map(c=>`- ${c}`).join(`
-`)}`:"",a.actionMap?.length?`**Next actions:** ${a.actionMap.slice(0,6).join(" \xB7 ")}`:""].filter(Boolean).join(`
-
-`);x("assistant",p),$n(e.tabId,a.url,a.title,a.visibleText)}function qo(t,e,a){let i=t.slice(0,3).map(c=>({...c,tabId:e,query:a}));Ze={choices:i};let d=document.createElement("div");d.className="gcb-msg bot";let h=i.map((c,b)=>`
-            <div style="display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid ${c.isDestructive?"rgba(239,68,68,0.45)":"rgba(148,163,184,0.2)"}">
+${String(pageDigest || "").slice(0, 600)}`;
+        sendMessage(true);
+      };
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(wrap);
+      targetEl.scrollTop = targetEl.scrollHeight;
+    }
+    async function executeConfirmedClick(item) {
+      if (!item) return;
+      pendingClickConfirm = null;
+      setAiIndicator("local", "Local Click \xB7 0 tok");
+      addMsg("assistant", `\u{1F5B1}\uFE0F Clicking **${item.tag.toUpperCase()}** \`${item.text}\` and checking the updated page\u2026`);
+      const res = await new Promise((resolve) => {
+        try {
+          chrome.runtime.sendMessage({
+            action: "aiClickAndResearch",
+            tabId: item.tabId,
+            selector: item.selector,
+            frameId: item.frameId ?? 0,
+            query: item.query || ""
+          }, (r) => resolve(r));
+        } catch (e) {
+          resolve({ ok: false, error: e?.message || String(e) });
+        }
+      });
+      if (!res?.ok || !res.result) {
+        addMsg("assistant", `\u26A0\uFE0F Could not click element: ${res?.error || "Unknown error"}`);
+        return;
+      }
+      const pg = res.result;
+      if (res.tabId) operatorTabId = res.tabId;
+      const cUrl = window.TDM_AI_OP?.compactUrl ? window.TDM_AI_OP.compactUrl(pg.url) : pg.url;
+      researchTrail.push({ url: cUrl, title: (pg.title || cUrl).slice(0, 50), via: item.text.slice(0, 30) });
+      if (researchTrail.length > 4) researchTrail.shift();
+      window.TDM_AI_OP?.saveTabContext?.(res.tabId, {
+        url: cUrl,
+        title: pg.title || "",
+        trail: researchTrail,
+        lastDigest: pg.visibleText || ""
+      });
+      if (window.TDMAU && Array.isArray(window.TDMAU.steps)) {
+        window.TDMAU.steps.push({
+          enabled: true,
+          type: "click",
+          selector: item.selector,
+          frameUrl: cUrl,
+          tag: item.tag,
+          text: item.text.slice(0, 80),
+          label: `AI: ${item.text.slice(0, 40)}`,
+          ts: Date.now(),
+          url: cUrl
+        });
+        window.TDM?.emit?.("automationState", window.TDMWS?.automation?.getState?.());
+      }
+      const trailLine = researchTrail.length > 1 ? `\u{1F9ED} **Trail**: ${researchTrail.map((t) => `[${t.via}]`).join(" \u2192 ")}` : "";
+      const apiDeltaLine = res.triggeredApis?.total ? `\u{1F4E1} **Triggered ${res.triggeredApis.total} API(s)**${res.triggeredApis.errors ? ` (${res.triggeredApis.errors} error)` : " (all OK)"}${res.triggeredApis.endpoints?.length ? `: \`${res.triggeredApis.endpoints.slice(0, 3).join(" \xB7 ")}\`` : ""}` : "";
+      const lines = [
+        `\u{1F310} **${res.spawnedNewTab ? "New Tab" : "Page"}**: [${pg.title || cUrl}](${pg.url})`,
+        trailLine,
+        apiDeltaLine,
+        pg.matches?.length ? `**Key content (${pg.matches.length}):**
+${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
+        pg.actionMap?.length ? `**Next actions:** ${pg.actionMap.slice(0, 6).join(" \xB7 ")}` : ""
+      ].filter(Boolean).join("\n\n");
+      addMsg("assistant", lines);
+      appendNavActionsCard(res.tabId, pg.url, pg.title, pg.visibleText);
+    }
+    function appendConfirmClickCard(matches, tabId, query) {
+      const top = matches.slice(0, 3).map((m) => ({ ...m, tabId, query }));
+      pendingClickConfirm = { choices: top };
+      const wrap = document.createElement("div");
+      wrap.className = "gcb-msg bot";
+      const rowsHtml = top.map((item, idx) => `
+            <div style="display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid ${item.isDestructive ? "rgba(239,68,68,0.45)" : "rgba(148,163,184,0.2)"}">
                 <div style="flex:1;min-width:0">
-                    <div><strong>[${b+1}] ${K(c.tag.toUpperCase())}</strong> <code>${K(c.text)}</code>${c.isDestructive?' <span style="color:#f87171;font-size:0.72rem;font-weight:700">\u26A0\uFE0F Destructive</span>':""}</div>
-                    ${c.href?`<div style="font-size:0.72rem;opacity:0.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${K(c.href)}</div>`:""}
+                    <div><strong>[${idx + 1}] ${escapeHtml(item.tag.toUpperCase())}</strong> <code>${escapeHtml(item.text)}</code>${item.isDestructive ? ' <span style="color:#f87171;font-size:0.72rem;font-weight:700">\u26A0\uFE0F Destructive</span>' : ""}</div>
+                    ${item.href ? `<div style="font-size:0.72rem;opacity:0.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(item.href)}</div>` : ""}
                 </div>
-                <button class="gcb-img-btn" data-pick-idx="${b}" style="background:${c.isDestructive?"rgba(239,68,68,0.2)":"rgba(34,197,94,0.2)"};border-color:${c.isDestructive?"rgba(239,68,68,0.5)":"rgba(34,197,94,0.5)"};color:${c.isDestructive?"#fecaca":"#86efac"}">\u2705 Click</button>
+                <button class="gcb-img-btn" data-pick-idx="${idx}" style="background:${item.isDestructive ? "rgba(239,68,68,0.2)" : "rgba(34,197,94,0.2)"};border-color:${item.isDestructive ? "rgba(239,68,68,0.5)" : "rgba(34,197,94,0.5)"};color:${item.isDestructive ? "#fecaca" : "#86efac"}">\u2705 Click</button>
             </div>
-        `).join("");d.innerHTML=`
+        `).join("");
+      wrap.innerHTML = `
             <div class="gcb-avatar">\u{1F3AF}</div>
             <div class="gcb-msg-wrap">
                 <div class="gcb-bubble">
-                    Found <strong>${i.length}</strong> matching clickable element${i.length>1?"s":""}. Choose one to click &amp; research <em>(or reply <strong>yes</strong> / <strong>1-${i.length}</strong>)</em>:
-                    ${h}
+                    Found <strong>${top.length}</strong> matching clickable element${top.length > 1 ? "s" : ""}. Choose one to click &amp; research <em>(or reply <strong>yes</strong> / <strong>1-${top.length}</strong>)</em>:
+                    ${rowsHtml}
                     <div style="margin-top:8px"><button class="gcb-img-btn" data-confirm="no">\u2715 Cancel</button></div>
                 </div>
             </div>
-        `,d.querySelectorAll("[data-pick-idx]").forEach(c=>{c.onclick=()=>{let b=i[Number(c.dataset.pickIdx)];d.querySelectorAll("button").forEach(v=>v.disabled=!0),Ut(b)}}),d.querySelector('[data-confirm="no"]').onclick=()=>{Ze=null,d.querySelectorAll("button").forEach(c=>c.disabled=!0),x("assistant","Cancelled \u2014 did not click.")};let p=Se();p.appendChild(d),p.scrollTop=p.scrollHeight}async function Ve(t=!1){try{return await Tn(t)}catch(e){J=!1,Ie("Error: "+(e?.message||String(e||"Command failed")))}finally{He()}}async function Tn(t=!1){if(J)return;let e=(qt||D.value||"").trim();if(!e)return;let a=e,i=typeof window<"u"?window.TDM_AI_OP:null;if(!t&&/^(?:\/clear|clear\s+(?:this\s+|current\s+)?chat)$/i.test(e)){D.value="",As();return}if(Ze?.choices?.length){let o=e.match(/^([1-3])$/);if(o&&Ze.choices[Number(o[1])-1]){let n=Ze.choices[Number(o[1])-1];D.value="",x("user",e),await Ut(n);return}if(/^(yes|y|ok|yeah|yep|confirm|click(\s+it)?|go\s+ahead)$/i.test(e)){let n=Ze.choices[0];D.value="",x("user",e),await Ut(n);return}if(/^(no|n|nope|cancel|stop)$/i.test(e)){D.value="",x("user",e),Ze=null,x("assistant","Cancelled \u2014 did not click.");return}Ze=null}let d=!t&&e.match(/^(close|switch\s+to)\s+(?:the\s+)?tab(?:\s+(.+))?$/i);if(d){let o=d[1].toLowerCase().startsWith("close")?"close":"switch",n=(d[2]||"").trim();D.value="",x("user",e);let l=Te?await Te.refresh():[],f=l.find(u=>u.id===Z())||l[0];if(n){let u=Number(n);Number.isInteger(u)&&u>=1&&l[u-1]?f=l[u-1]:f=l.find(A=>(A.title||"").toLowerCase().includes(n.toLowerCase())||(A.url||"").toLowerCase().includes(n.toLowerCase()))||f}if(!f){x("assistant","\u26A0\uFE0F No matching browser tab found.");return}o==="close"?(await F({action:"closeTab",tabId:f.id}),Ke===f.id&&(Ke=null),Te&&setTimeout(()=>Te.refresh(),150),x("assistant",`\u{1F5C2}\uFE0F Closed tab **${f.title||f.url}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`)):(Ke=f.id,await F({action:"switchTab",tabId:f.id}),Te&&Te.refresh(),x("assistant",`\u{1F500} Switched operator control to **${f.title||f.url}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`));return}if(!t&&/^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(e)){D.value="",se("local","Local Auto-Fill \xB7 0 tok"),x("user",e);let o=Z(),n=await F({action:"autoFillForm",tabId:o});if(!n?.ok){x("assistant",`\u26A0\uFE0F Could not auto-fill form: ${n?.error||"Unavailable"}`);return}let l=(n.filled||[]).slice(0,12).map(f=>`- \`${f.label}\`: **${f.value}**`).join(`
-`);x("assistant",`\u26A1 **Auto-filled ${n.count||0} form field(s)** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*${l?`
+        `;
+      wrap.querySelectorAll("[data-pick-idx]").forEach((b) => {
+        b.onclick = () => {
+          const chosen = top[Number(b.dataset.pickIdx)];
+          wrap.querySelectorAll("button").forEach((btn) => btn.disabled = true);
+          executeConfirmedClick(chosen);
+        };
+      });
+      wrap.querySelector('[data-confirm="no"]').onclick = () => {
+        pendingClickConfirm = null;
+        wrap.querySelectorAll("button").forEach((btn) => btn.disabled = true);
+        addMsg("assistant", "Cancelled \u2014 did not click.");
+      };
+      const targetEl = activeMessagesEl();
+      targetEl.appendChild(wrap);
+      targetEl.scrollTop = targetEl.scrollHeight;
+    }
+    async function sendMessage(bypassTokenWarn = false) {
+      try {
+        return await sendMessageInner(bypassTokenWarn);
+      } catch (err) {
+        isWaiting = false;
+        showErr("Error: " + (err?.message || String(err || "Command failed")));
+      } finally {
+        clearProcessHud();
+      }
+    }
+    async function sendMessageInner(bypassTokenWarn = false) {
+      if (isWaiting) return;
+      let rawMsg = (pendingWarnMsg || userInput.value || "").trim();
+      if (!rawMsg) return;
+      const userRawMsg = rawMsg;
+      const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+      if (!bypassTokenWarn && /^(?:\/clear|clear\s+(?:this\s+|current\s+)?chat)$/i.test(rawMsg)) {
+        userInput.value = "";
+        clearActiveChat();
+        return;
+      }
+      if (pendingClickConfirm?.choices?.length) {
+        const numM = rawMsg.match(/^([1-3])$/);
+        if (numM && pendingClickConfirm.choices[Number(numM[1]) - 1]) {
+          const chosen = pendingClickConfirm.choices[Number(numM[1]) - 1];
+          userInput.value = "";
+          addMsg("user", rawMsg);
+          await executeConfirmedClick(chosen);
+          return;
+        }
+        if (/^(yes|y|ok|yeah|yep|confirm|click(\s+it)?|go\s+ahead)$/i.test(rawMsg)) {
+          const chosen = pendingClickConfirm.choices[0];
+          userInput.value = "";
+          addMsg("user", rawMsg);
+          await executeConfirmedClick(chosen);
+          return;
+        }
+        if (/^(no|n|nope|cancel|stop)$/i.test(rawMsg)) {
+          userInput.value = "";
+          addMsg("user", rawMsg);
+          pendingClickConfirm = null;
+          addMsg("assistant", "Cancelled \u2014 did not click.");
+          return;
+        }
+        pendingClickConfirm = null;
+      }
+      const tabCmdM = !bypassTokenWarn && rawMsg.match(/^(close|switch\s+to)\s+(?:the\s+)?tab(?:\s+(.+))?$/i);
+      if (tabCmdM) {
+        const act = tabCmdM[1].toLowerCase().startsWith("close") ? "close" : "switch";
+        const arg = (tabCmdM[2] || "").trim();
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        const tabs = tabBarCtrl ? await tabBarCtrl.refresh() : [];
+        let target = tabs.find((t) => t.id === getOperatorTabId()) || tabs[0];
+        if (arg) {
+          const idx = Number(arg);
+          if (Number.isInteger(idx) && idx >= 1 && tabs[idx - 1]) target = tabs[idx - 1];
+          else target = tabs.find((t) => (t.title || "").toLowerCase().includes(arg.toLowerCase()) || (t.url || "").toLowerCase().includes(arg.toLowerCase())) || target;
+        }
+        if (!target) {
+          addMsg("assistant", "\u26A0\uFE0F No matching browser tab found.");
+          return;
+        }
+        if (act === "close") {
+          await sendBg({ action: "closeTab", tabId: target.id });
+          if (operatorTabId === target.id) operatorTabId = null;
+          if (tabBarCtrl) setTimeout(() => tabBarCtrl.refresh(), 150);
+          addMsg("assistant", `\u{1F5C2}\uFE0F Closed tab **${target.title || target.url}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        } else {
+          operatorTabId = target.id;
+          await sendBg({ action: "switchTab", tabId: target.id });
+          if (tabBarCtrl) tabBarCtrl.refresh();
+          addMsg("assistant", `\u{1F500} Switched operator control to **${target.title || target.url}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        }
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Auto-Fill \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        const fRes = await sendBg({ action: "autoFillForm", tabId });
+        if (!fRes?.ok) {
+          addMsg("assistant", `\u26A0\uFE0F Could not auto-fill form: ${fRes?.error || "Unavailable"}`);
+          return;
+        }
+        const summary = (fRes.filled || []).slice(0, 12).map((x) => `- \`${x.label}\`: **${x.value}**`).join("\n");
+        addMsg("assistant", `\u26A1 **Auto-filled ${fRes.count || 0} form field(s)** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*${summary ? `
 
-${l}`:""}`);return}if(!t&&/^(?:show|get|watch|list)\s+(?:all\s+)?(?:the\s+)?(?:console\s+|page\s+|runtime\s+)?errors?$/i.test(e)){D.value="",se("local","Local Errors \xB7 0 tok"),x("user",e);let o=Z(),n=Array.isArray(window.TDM?.state?.all)?window.TDM.state.all:[];if(!n.length&&o){let u=await F({action:"getAPIs",tabId:o,sinceSeq:0});Array.isArray(u?.requests)&&(n=u.requests)}let l=n.filter(u=>u.type==="error"||u.statusCode>=400||u.statusCode===0||!!u.error),f=Se();Gs(f,l,u=>{let A=JSON.stringify({type:u.type,url:u.url,method:u.method,statusCode:u.statusCode,error:u.error,message:u.message,responseBody:u.responseBody},null,2).slice(0,1500);D.value=`Diagnose and fix this error:
-${A}`,Ve(!0)},()=>{f.scrollTop=f.scrollHeight});return}if(!t&&/^(?:take\s+(?:a\s+)?)?(?:screenshot|screen\s*shot|capture\s+(?:tab|page|screen))$/i.test(e)){D.value="",se("local","Local Screenshot \xB7 0 tok"),x("user",e);let o=Z(),n=await F({action:"captureScreenshot",tabId:o});if(!n?.ok||!n.dataUrl){x("assistant",`\u26A0\uFE0F Cannot capture screenshot: ${n?.error||"Make sure an http(s) tab is active"}`);return}let l=Se();Hs(l,n.dataUrl,()=>{l.scrollTop=l.scrollHeight});return}if(!t&&/^(?:(?:get|show|list|view|inspect)\s+(?:all\s+)?(?:the\s+)?)(?:storage|cookies?|local\s*storage|session\s*storage)(?:\s+(?:of|on|in|from)\s+(?:this|the)\s+(?:page|tab))?$/i.test(e)){D.value="",se("local","Local Storage \xB7 0 tok"),x("user",e);let o=Z(),n=await F({action:"getTabStorage",tabId:o});if(!n?.ok){x("assistant",`\u26A0\uFE0F Cannot inspect storage on this tab: ${n?.error||"Restricted or unavailable tab"}`);return}let l=Se();Vs(l,n.data||{},()=>{l.scrollTop=l.scrollHeight});return}if(!t&&/^(?:(?:get|show|list|find|check)\s+(?:all\s+)?(?:the\s+)?)?broken\s+(?:images?|imgs?|pictures?)(?:\s+(?:of|on|in|from)\s+(?:this|the)\s+(?:page|tab))?$/i.test(e)){D.value="",se("local","Local Broken Images \xB7 0 tok"),x("user",e);let o=Z(),n=await F({action:"operatorQueryElements",tabId:o,kind:"brokenimages"});if(!n?.ok){x("assistant",`\u26A0\uFE0F Cannot check broken images on this tab: ${n?.error||"Restricted or unavailable tab"}`);return}let l=n.data?.items||[];if(!l.length){x("assistant","\u2705 **No broken images found** on this page! All visible `<img>` elements have valid dimensions. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*");return}let f=Se();Wo(f,"brokenimages",l,o,F,()=>{f.scrollTop=f.scrollHeight});return}let h=!t&&e.match(/^(?:(?:get|show|list|find|extract|give)\s+(?:me\s+)?)?(?:all\s+)?(?:the\s+)?(dropdowns?|selects?|buttons?|checkbox(?:es)?|radios?|toggles?|switch(?:es)?|search\s*box(?:es)?|text\s*box(?:es)?|text\s*areas?|inputs?|fields?|links?|forms?|emails?|phones?|phone\s*numbers?|contacts?)(?:\s+(?:of|on|in|from)\s+(?:this|the)\s+(?:page|tab))?$/i);if(h){let o=h[1].toLowerCase(),n=/email|phone|contact/.test(o)?"contacts":/checkbox|radio|toggle|switch/.test(o)?"checkboxes":/dropdown|select/.test(o)?"dropdowns":/button/.test(o)?"buttons":/search/.test(o)?"searchboxes":/text\s*box|text\s*area/.test(o)?"textboxes":/link/.test(o)?"links":/form/.test(o)?"forms":"inputs";D.value="",se("local",`Local ${n} \xB7 0 tok`),x("user",e),rt("SCAN",`Scanning page for ${n}\u2026`);let l=Z(),f=await F({action:"operatorQueryElements",tabId:l,kind:n});if(He(),!f?.ok){x("assistant",`\u26A0\uFE0F Cannot inspect ${n} on this tab: ${f?.error||"Restricted or unavailable tab"}`);return}let u=Se();n==="contacts"?js(u,f.data||{},()=>{u.scrollTop=u.scrollHeight}):Wo(u,n,f.data?.items||[],l,F,()=>{u.scrollTop=u.scrollHeight});return}let p=!t&&e.match(/^(?:wait(?:\s+until|\s+for)?)\s+(?:text\s+)?["']?(.+?)["']?$/i);if(p){let o=/^(?:network\s+idle|page\s+load|ready|idle|settle)$/i.test(p[1].trim())?"":p[1].trim();D.value="",se("local","Local Wait \xB7 0 tok"),x("user",e);let n=await new Promise(l=>{try{chrome.runtime.sendMessage({action:"aiWaitForReady",tabId:Z(),text:o,timeoutMs:6e3},f=>l(f))}catch(f){l({ok:!1,error:f?.message||String(f)})}});n?.ok?x("assistant",o?n.foundText?`\u23F1\uFE0F **Ready**: \`${o}\` is visible on [${n.title||n.url}](${n.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F Timed out waiting for \`${o}\` on ${n.url}`:`\u23F1\uFE0F **Page settled** (network idle + DOM ready) on [${n.title||n.url}](${n.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`):x("assistant",`\u26A0\uFE0F Wait failed: ${n?.error||"Unavailable"}`);return}let c=!t&&i?.parseVerifyCommand?i.parseVerifyCommand(e):null;if(c){D.value="",se("local","Local Verify \xB7 0 tok"),x("user",e);let o=await new Promise(w=>{try{chrome.runtime.sendMessage({action:"aiVerifyPage",tabId:Z(),text:c.text},_=>w(_))}catch(_){w({ok:!1,error:_?.message||String(_)})}}),n=!!(o?.ok&&o.result?.found),l=Array.isArray(window.TDM?.state?.all)?window.TDM.state.all:[],f=Date.now(),u=l.filter(w=>f-(w.timestamp||0)<6e4&&(w.type==="error"||w.statusCode>=400||w.statusCode===0||!!w.error));window.TDMAU&&Array.isArray(window.TDMAU.steps)&&(window.TDMAU.steps.push({enabled:!0,type:"assertText",text:c.text,label:`Verify: ${c.text}`,ts:Date.now(),url:o?.result?.url||""}),window.TDM?.emit?.("automationState",window.TDMWS?.automation?.getState?.()));let A=c.checkErrors?u.length?`
-- \u274C **Network/JS Errors**: ${u.length} error(s) in last 60s`:`
-- \u2705 **Network/JS Errors**: 0 errors in last 60s`:u.length?`
-- \u2139\uFE0F Recent errors observed: ${u.length}`:"";x("assistant",`${n&&(!c.checkErrors||!u.length)?"\u2705 **Verification Passed**":"\u274C **Verification Failed**"} *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*
-- ${n?"\u2705":"\u274C"} Text \`${c.text}\` ${n?"found":"not found"} on page${A}`);return}if(!t&&/^(?:re?fresh|re?load)(?:\s+(?:this|the)\s+(?:page|tab))?$/i.test(e)){D.value="",se("local","Local Reload \xB7 0 tok"),x("user",e),rt("NAV","Reloading target tab & awaiting load\u2026");let o=await new Promise(n=>{try{chrome.runtime.sendMessage({action:"aiReloadTab",tabId:Z()},l=>n(l))}catch(l){n({ok:!1,error:l?.message||String(l)})}});He(),x("assistant",o?.ok?`\u{1F504} **Reloaded**: [${o.title||o.url}](${o.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F Could not reload tab: ${o?.error||"Unknown error"}`);return}if(!t&&/^(?:go\s+back|back|previous\s+page)$/i.test(e)){D.value="",se("local","Local Back \xB7 0 tok"),x("user",e);let o=await new Promise(n=>{try{chrome.runtime.sendMessage({action:"aiGoBack",tabId:Z()},l=>n(l))}catch(l){n({ok:!1,error:l?.message||String(l)})}});x("assistant",o?.ok&&o.result?`\u2B05\uFE0F **Back to**: [${o.result.title||o.result.url}](${o.result.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F Could not go back: ${o?.error||"No history"}`);return}if(!t&&/^(?:go\s+forward|forward|next\s+page)$/i.test(e)){D.value="",se("local","Local Forward \xB7 0 tok"),x("user",e);let o=await new Promise(n=>{try{chrome.runtime.sendMessage({action:"aiGoForward",tabId:Z()},l=>n(l))}catch(l){n({ok:!1,error:l?.message||String(l)})}});x("assistant",o?.ok&&o.result?`\u27A1\uFE0F **Forward to**: [${o.result.title||o.result.url}](${o.result.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F Could not go forward: ${o?.error||"No forward history"}`);return}let b=!t&&i?.parseTrafficQueryCommand?i.parseTrafficQueryCommand(e):null;if(b){D.value="",se("local","Local API Tools \xB7 0 tok"),x("user",e),rt("API",b.action==="rerun"?"Executing API replay in tab\u2026":"Querying captured traffic & payloads\u2026");let o=Z(),n=[];if(o){let A=await F({action:"getAPIs",tabId:o,sinceSeq:0});Array.isArray(A?.requests)&&(n=A.requests)}!n.length&&Array.isArray(window.TDM?.state?.all)&&(n=window.TDM.state.all);let l=i?.filterRequestsByCriteria?i.filterRequestsByCriteria(n,b):[];if(!l.length){x("assistant",b.onlyErr?"\u2705 No matching failed API requests captured yet.":`\u{1F310} No captured API requests matched${b.keyword?` **${b.keyword}**`:""}. Interact with or reload the page first.`);return}let f=Se(),u=A=>{!T&&!je&&window.TDM?.selectRequest?(window.TDMWS?.switchModule?.("network"),window.TDM.selectRequest(A.id)):F({action:"openMainInspector",tabId:o,reqId:A.id})};if(b.action==="rerun"){let A=l[0];if(!o){x("assistant","\u26A0\uFE0F No controlled browser tab selected to replay this API.");return}let w={};for(let[Re,Ae]of Object.entries(A.requestHeaders||{}))/^(host|content-length|connection|origin|referer)$/i.test(Re)||(w[Re]=Ae);let _=A.requestBody!=null&&!["GET","HEAD"].includes(String(A.method||"GET").toUpperCase())?typeof A.requestBody=="string"?A.requestBody:JSON.stringify(A.requestBody):void 0,ee=await F({action:"executeInTab",tabId:o,fetchArgs:[A.url,{method:A.method||"GET",headers:w,..._?{body:_}:{}}]}),fe=ee?.result;if(!ee?.ok||!fe?.ok)x("assistant",`\u274C Rerun failed for \`${A.method||"GET"} ${A.url}\`: ${fe?.error||ee?.error||"Request failed"}`);else{let Re=fe.text||"";try{Re=JSON.parse(Re)}catch{}Tt(f,{title:`Rerun ${A.method||"GET"} \xB7 HTTP ${fe.status} (${fe.elapsed}ms)`,path:"$",matches:[Re],sourceUrl:A.url},()=>{f.scrollTop=f.scrollHeight})}Yo(f,[A],o,F,()=>{f.scrollTop=f.scrollHeight},u);return}if(b.action==="jsonpath"){let A=l[0],w=A.responseBody;if(w==null&&o&&!/^wss?:/i.test(A.url||"")){let ee={};for(let[Re,Ae]of Object.entries(A.requestHeaders||{}))/^(host|content-length|connection|origin|referer)$/i.test(Re)||(ee[Re]=Ae);let fe=await F({action:"executeInTab",tabId:o,fetchArgs:[A.url,{method:A.method||"GET",headers:ee}]});fe?.ok&&fe.result?.ok&&(w=fe.result.text)}if(typeof w=="string")try{w=JSON.parse(w)}catch{}if(w==null||typeof w!="object"){x("assistant",`\u26A0\uFE0F Selected request \`${A.url}\` does not have a JSON response body yet. Click **\u25B6 Run** on the card below to fetch it live.`),Yo(f,l.slice(0,5),o,F,()=>{f.scrollTop=f.scrollHeight},u);return}let _=[];try{_=i?.evalJsonPath?i.evalJsonPath(w,b.jsonPath||"$"):[w]}catch(ee){x("assistant",`\u26A0\uFE0F Invalid JSONPath \`${b.jsonPath}\`: ${ee?.message||ee}`);return}Tt(f,{title:`${A.method||"GET"} JSONPath`,path:b.jsonPath||"$",matches:_,sourceUrl:A.url},()=>{f.scrollTop=f.scrollHeight});return}Yo(f,l,o,F,()=>{f.scrollTop=f.scrollHeight},u);return}let v=!t&&e.match(/^(?:extract|get|show|list|grab|find)\s+(?:all\s+)?(?:the\s+)?(?:page\s+)?(images?|imgs?|pictures?|photos?|text|visible\s+text|links?|urls?|forms?|tables?)(?:\s+(?:from|on)\s+(?:this|the)\s+(?:page|tab))?$/i);if(v){let o=v[1].toLowerCase(),n=/img|image|picture|photo/.test(o)?"images":/text/.test(o)?"text":/link|url/.test(o)?"links":/form/.test(o)?"forms":"tables";D.value="",se("local",`Local ${n} \xB7 0 tok`),x("user",e);let l=Z();if(n==="tables"){let w=await F({action:"aiExtractTables",tabId:l}),_=w?.ok&&Array.isArray(w.tables)?w.tables:[];if(_.length||(_=((await F({action:"operatorQueryElements",tabId:l,kind:"tables"}))?.data?.items||[]).map(fe=>({kind:"table",rows:fe.rows||[]}))),!_.length){x("assistant","\u26A0\uFE0F No visible tables or data grids found on this page.");return}ma(_,w?.url||"");return}let f=await new Promise(w=>{try{chrome.runtime.sendMessage({action:"analyzePage",tabId:l,kind:n},_=>w(_))}catch(_){w({ok:!1,error:_?.message||String(_)})}});if(!f?.ok||f.result==null){x("assistant",`\u26A0\uFE0F Could not extract ${n}: ${f?.error||"Unavailable on this tab"}`);return}let u=f.result;if(n==="images"){let w=await F({action:"operatorQueryElements",tabId:l,kind:"images"}),_=w?.ok&&Array.isArray(w.data?.items)&&w.data.items.length?w.data.items:Array.isArray(u)?u.map(fe=>({src:fe.src,alt:fe.alt,width:fe.w,height:fe.h,kind:"img"})):[];if(!_.length){x("assistant","\u{1F5BC}\uFE0F No images found on this page.");return}let ee=Se();Fs(ee,me,_,()=>{ee.scrollTop=ee.scrollHeight});return}if(n==="text"){let w=String(u||"").trim();Oe={name:"Page Visible Text",text:w.slice(0,6e3)},x("assistant",`\u{1F4C4} **Extracted Text (${w.length.toLocaleString()} chars)** *(\u{1F5A5}\uFE0F Local \xB7 0 tok \u2014 type \`save this\` to store in Vault)*:
+${summary}` : ""}`);
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:show|get|watch|list)\s+(?:all\s+)?(?:the\s+)?(?:console\s+|page\s+|runtime\s+)?errors?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Errors \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        let all = Array.isArray(window.TDM?.state?.all) ? window.TDM.state.all : [];
+        if (!all.length && tabId) {
+          const apiRes = await sendBg({ action: "getAPIs", tabId, sinceSeq: 0 });
+          if (Array.isArray(apiRes?.requests)) all = apiRes.requests;
+        }
+        const errs = all.filter((r) => r.type === "error" || r.statusCode >= 400 || r.statusCode === 0 || !!r.error);
+        const streamEl = activeMessagesEl();
+        appendOperatorErrorsCard(
+          streamEl,
+          errs,
+          (errItem) => {
+            const desc = JSON.stringify({ type: errItem.type, url: errItem.url, method: errItem.method, statusCode: errItem.statusCode, error: errItem.error, message: errItem.message, responseBody: errItem.responseBody }, null, 2).slice(0, 1500);
+            userInput.value = `Diagnose and fix this error:
+${desc}`;
+            sendMessage(true);
+          },
+          () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          }
+        );
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:take\s+(?:a\s+)?)?(?:screenshot|screen\s*shot|capture\s+(?:tab|page|screen))$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Screenshot \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        const sRes = await sendBg({ action: "captureScreenshot", tabId });
+        if (!sRes?.ok || !sRes.dataUrl) {
+          addMsg("assistant", `\u26A0\uFE0F Cannot capture screenshot: ${sRes?.error || "Make sure an http(s) tab is active"}`);
+          return;
+        }
+        const streamEl = activeMessagesEl();
+        appendOperatorScreenshotCard(streamEl, sRes.dataUrl, () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:(?:get|show|list|view|inspect)\s+(?:all\s+)?(?:the\s+)?)(?:storage|cookies?|local\s*storage|session\s*storage)(?:\s+(?:of|on|in|from)\s+(?:this|the)\s+(?:page|tab))?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Storage \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        const stRes = await sendBg({ action: "getTabStorage", tabId });
+        if (!stRes?.ok) {
+          addMsg("assistant", `\u26A0\uFE0F Cannot inspect storage on this tab: ${stRes?.error || "Restricted or unavailable tab"}`);
+          return;
+        }
+        const streamEl = activeMessagesEl();
+        appendOperatorStorageCard(streamEl, stRes.data || {}, () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:(?:get|show|list|find|check)\s+(?:all\s+)?(?:the\s+)?)?broken\s+(?:images?|imgs?|pictures?)(?:\s+(?:of|on|in|from)\s+(?:this|the)\s+(?:page|tab))?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Broken Images \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        const bRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "brokenimages" });
+        if (!bRes?.ok) {
+          addMsg("assistant", `\u26A0\uFE0F Cannot check broken images on this tab: ${bRes?.error || "Restricted or unavailable tab"}`);
+          return;
+        }
+        const items = bRes.data?.items || [];
+        if (!items.length) {
+          addMsg("assistant", "\u2705 **No broken images found** on this page! All visible `<img>` elements have valid dimensions. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*");
+          return;
+        }
+        const streamEl = activeMessagesEl();
+        appendOperatorElementsCard(streamEl, "brokenimages", items, tabId, sendBg, () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      const elemQueryM = !bypassTokenWarn && rawMsg.match(/^(?:(?:get|show|list|find|extract|give)\s+(?:me\s+)?)?(?:all\s+)?(?:the\s+)?(dropdowns?|selects?|buttons?|checkbox(?:es)?|radios?|toggles?|switch(?:es)?|search\s*box(?:es)?|text\s*box(?:es)?|text\s*areas?|inputs?|fields?|links?|forms?|emails?|phones?|phone\s*numbers?|contacts?)(?:\s+(?:of|on|in|from)\s+(?:this|the)\s+(?:page|tab))?$/i);
+      if (elemQueryM) {
+        const kRaw = elemQueryM[1].toLowerCase();
+        const kind = /email|phone|contact/.test(kRaw) ? "contacts" : /checkbox|radio|toggle|switch/.test(kRaw) ? "checkboxes" : /dropdown|select/.test(kRaw) ? "dropdowns" : /button/.test(kRaw) ? "buttons" : /search/.test(kRaw) ? "searchboxes" : /text\s*box|text\s*area/.test(kRaw) ? "textboxes" : /link/.test(kRaw) ? "links" : /form/.test(kRaw) ? "forms" : "inputs";
+        userInput.value = "";
+        setAiIndicator("local", `Local ${kind} \xB7 0 tok`);
+        addMsg("user", rawMsg);
+        showProcessHud("SCAN", `Scanning page for ${kind}\u2026`);
+        const tabId = getOperatorTabId();
+        const qRes = await sendBg({ action: "operatorQueryElements", tabId, kind });
+        clearProcessHud();
+        if (!qRes?.ok) {
+          addMsg("assistant", `\u26A0\uFE0F Cannot inspect ${kind} on this tab: ${qRes?.error || "Restricted or unavailable tab"}`);
+          return;
+        }
+        const streamEl = activeMessagesEl();
+        if (kind === "contacts") {
+          appendOperatorContactsCard(streamEl, qRes.data || {}, () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          });
+        } else {
+          appendOperatorElementsCard(streamEl, kind, qRes.data?.items || [], tabId, sendBg, () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          });
+        }
+        return;
+      }
+      const waitM = !bypassTokenWarn && rawMsg.match(/^(?:wait(?:\s+until|\s+for)?)\s+(?:text\s+)?["']?(.+?)["']?$/i);
+      if (waitM) {
+        const want = /^(?:network\s+idle|page\s+load|ready|idle|settle)$/i.test(waitM[1].trim()) ? "" : waitM[1].trim();
+        userInput.value = "";
+        setAiIndicator("local", "Local Wait \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const wRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiWaitForReady", tabId: getOperatorTabId(), text: want, timeoutMs: 6e3 }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        if (wRes?.ok) {
+          addMsg("assistant", want ? wRes.foundText ? `\u23F1\uFE0F **Ready**: \`${want}\` is visible on [${wRes.title || wRes.url}](${wRes.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Timed out waiting for \`${want}\` on ${wRes.url}` : `\u23F1\uFE0F **Page settled** (network idle + DOM ready) on [${wRes.title || wRes.url}](${wRes.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        } else {
+          addMsg("assistant", `\u26A0\uFE0F Wait failed: ${wRes?.error || "Unavailable"}`);
+        }
+        return;
+      }
+      const verCmd = !bypassTokenWarn && aiOp?.parseVerifyCommand ? aiOp.parseVerifyCommand(rawMsg) : null;
+      if (verCmd) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Verify \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const vRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiVerifyPage", tabId: getOperatorTabId(), text: verCmd.text }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        const domOk = Boolean(vRes?.ok && vRes.result?.found);
+        const allReqs = Array.isArray(window.TDM?.state?.all) ? window.TDM.state.all : [];
+        const now = Date.now();
+        const recentErrs = allReqs.filter((r) => now - (r.timestamp || 0) < 6e4 && (r.type === "error" || r.statusCode >= 400 || r.statusCode === 0 || !!r.error));
+        if (window.TDMAU && Array.isArray(window.TDMAU.steps)) {
+          window.TDMAU.steps.push({ enabled: true, type: "assertText", text: verCmd.text, label: `Verify: ${verCmd.text}`, ts: Date.now(), url: vRes?.result?.url || "" });
+          window.TDM?.emit?.("automationState", window.TDMWS?.automation?.getState?.());
+        }
+        const errNote = verCmd.checkErrors ? recentErrs.length ? `
+- \u274C **Network/JS Errors**: ${recentErrs.length} error(s) in last 60s` : `
+- \u2705 **Network/JS Errors**: 0 errors in last 60s` : recentErrs.length ? `
+- \u2139\uFE0F Recent errors observed: ${recentErrs.length}` : "";
+        addMsg("assistant", `${domOk && (!verCmd.checkErrors || !recentErrs.length) ? "\u2705 **Verification Passed**" : "\u274C **Verification Failed**"} *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*
+- ${domOk ? "\u2705" : "\u274C"} Text \`${verCmd.text}\` ${domOk ? "found" : "not found"} on page${errNote}`);
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:re?fresh|re?load)(?:\s+(?:this|the)\s+(?:page|tab))?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Reload \xB7 0 tok");
+        addMsg("user", rawMsg);
+        showProcessHud("NAV", "Reloading target tab & awaiting load\u2026");
+        const r = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiReloadTab", tabId: getOperatorTabId() }, (res) => resolve(res));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        clearProcessHud();
+        addMsg("assistant", r?.ok ? `\u{1F504} **Reloaded**: [${r.title || r.url}](${r.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Could not reload tab: ${r?.error || "Unknown error"}`);
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:go\s+back|back|previous\s+page)$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Back \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const r = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiGoBack", tabId: getOperatorTabId() }, (res) => resolve(res));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        addMsg("assistant", r?.ok && r.result ? `\u2B05\uFE0F **Back to**: [${r.result.title || r.result.url}](${r.result.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Could not go back: ${r?.error || "No history"}`);
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:go\s+forward|forward|next\s+page)$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Forward \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const r = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiGoForward", tabId: getOperatorTabId() }, (res) => resolve(res));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        addMsg("assistant", r?.ok && r.result ? `\u27A1\uFE0F **Forward to**: [${r.result.title || r.result.url}](${r.result.url}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Could not go forward: ${r?.error || "No forward history"}`);
+        return;
+      }
+      const trafficCmd = !bypassTokenWarn && aiOp?.parseTrafficQueryCommand ? aiOp.parseTrafficQueryCommand(rawMsg) : null;
+      if (trafficCmd) {
+        userInput.value = "";
+        setAiIndicator("local", "Local API Tools \xB7 0 tok");
+        addMsg("user", rawMsg);
+        showProcessHud("API", trafficCmd.action === "rerun" ? "Executing API replay in tab\u2026" : "Querying captured traffic & payloads\u2026");
+        const tabId = getOperatorTabId();
+        let all = [];
+        if (tabId) {
+          const apiRes = await sendBg({ action: "getAPIs", tabId, sinceSeq: 0 });
+          if (Array.isArray(apiRes?.requests)) all = apiRes.requests;
+        }
+        if (!all.length && Array.isArray(window.TDM?.state?.all)) {
+          all = window.TDM.state.all;
+        }
+        const apis = aiOp?.filterRequestsByCriteria ? aiOp.filterRequestsByCriteria(all, trafficCmd) : [];
+        if (!apis.length) {
+          addMsg("assistant", trafficCmd.onlyErr ? "\u2705 No matching failed API requests captured yet." : `\u{1F310} No captured API requests matched${trafficCmd.keyword ? ` **${trafficCmd.keyword}**` : ""}. Interact with or reload the page first.`);
+          return;
+        }
+        const streamEl = activeMessagesEl();
+        const openInExt = (api) => {
+          if (!isBrowserPage && !isStandaloneChat && window.TDM?.selectRequest) {
+            window.TDMWS?.switchModule?.("network");
+            window.TDM.selectRequest(api.id);
+          } else {
+            sendBg({ action: "openMainInspector", tabId, reqId: api.id });
+          }
+        };
+        if (trafficCmd.action === "rerun") {
+          const targetApi = apis[0];
+          if (!tabId) {
+            addMsg("assistant", "\u26A0\uFE0F No controlled browser tab selected to replay this API.");
+            return;
+          }
+          const hdrs = {};
+          for (const [k, v] of Object.entries(targetApi.requestHeaders || {})) {
+            if (!/^(host|content-length|connection|origin|referer)$/i.test(k)) hdrs[k] = v;
+          }
+          const bodyStr = targetApi.requestBody != null && !["GET", "HEAD"].includes(String(targetApi.method || "GET").toUpperCase()) ? typeof targetApi.requestBody === "string" ? targetApi.requestBody : JSON.stringify(targetApi.requestBody) : void 0;
+          const execRes = await sendBg({
+            action: "executeInTab",
+            tabId,
+            fetchArgs: [targetApi.url, { method: targetApi.method || "GET", headers: hdrs, ...bodyStr ? { body: bodyStr } : {} }]
+          });
+          const rr = execRes?.result;
+          if (!execRes?.ok || !rr?.ok) {
+            addMsg("assistant", `\u274C Rerun failed for \`${targetApi.method || "GET"} ${targetApi.url}\`: ${rr?.error || execRes?.error || "Request failed"}`);
+          } else {
+            let parsed = rr.text || "";
+            try {
+              parsed = JSON.parse(parsed);
+            } catch (_) {
+            }
+            appendOperatorJsonResultCard(
+              streamEl,
+              { title: `Rerun ${targetApi.method || "GET"} \xB7 HTTP ${rr.status} (${rr.elapsed}ms)`, path: "$", matches: [parsed], sourceUrl: targetApi.url },
+              () => {
+                streamEl.scrollTop = streamEl.scrollHeight;
+              }
+            );
+          }
+          appendOperatorApisCard(streamEl, [targetApi], tabId, sendBg, () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          }, openInExt);
+          return;
+        }
+        if (trafficCmd.action === "jsonpath") {
+          const targetApi = apis[0];
+          let payload = targetApi.responseBody;
+          if (payload == null && tabId && !/^wss?:/i.test(targetApi.url || "")) {
+            const hdrs = {};
+            for (const [k, v] of Object.entries(targetApi.requestHeaders || {})) {
+              if (!/^(host|content-length|connection|origin|referer)$/i.test(k)) hdrs[k] = v;
+            }
+            const execRes = await sendBg({ action: "executeInTab", tabId, fetchArgs: [targetApi.url, { method: targetApi.method || "GET", headers: hdrs }] });
+            if (execRes?.ok && execRes.result?.ok) payload = execRes.result.text;
+          }
+          if (typeof payload === "string") {
+            try {
+              payload = JSON.parse(payload);
+            } catch (_) {
+            }
+          }
+          if (payload == null || typeof payload !== "object") {
+            addMsg("assistant", `\u26A0\uFE0F Selected request \`${targetApi.url}\` does not have a JSON response body yet. Click **\u25B6 Run** on the card below to fetch it live.`);
+            appendOperatorApisCard(streamEl, apis.slice(0, 5), tabId, sendBg, () => {
+              streamEl.scrollTop = streamEl.scrollHeight;
+            }, openInExt);
+            return;
+          }
+          let matches = [];
+          try {
+            matches = aiOp?.evalJsonPath ? aiOp.evalJsonPath(payload, trafficCmd.jsonPath || "$") : [payload];
+          } catch (err) {
+            addMsg("assistant", `\u26A0\uFE0F Invalid JSONPath \`${trafficCmd.jsonPath}\`: ${err?.message || err}`);
+            return;
+          }
+          appendOperatorJsonResultCard(
+            streamEl,
+            { title: `${targetApi.method || "GET"} JSONPath`, path: trafficCmd.jsonPath || "$", matches, sourceUrl: targetApi.url },
+            () => {
+              streamEl.scrollTop = streamEl.scrollHeight;
+            }
+          );
+          return;
+        }
+        appendOperatorApisCard(
+          streamEl,
+          apis,
+          tabId,
+          sendBg,
+          () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          },
+          openInExt
+        );
+        return;
+      }
+      const mediaM = !bypassTokenWarn && rawMsg.match(/^(?:extract|get|show|list|grab|find)\s+(?:all\s+)?(?:the\s+)?(?:page\s+)?(images?|imgs?|pictures?|photos?|text|visible\s+text|links?|urls?|forms?|tables?)(?:\s+(?:from|on)\s+(?:this|the)\s+(?:page|tab))?$/i);
+      if (mediaM) {
+        const rawKind = mediaM[1].toLowerCase();
+        const kind = /img|image|picture|photo/.test(rawKind) ? "images" : /text/.test(rawKind) ? "text" : /link|url/.test(rawKind) ? "links" : /form/.test(rawKind) ? "forms" : "tables";
+        userInput.value = "";
+        setAiIndicator("local", `Local ${kind} \xB7 0 tok`);
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        if (kind === "tables") {
+          const tRes = await sendBg({ action: "aiExtractTables", tabId });
+          let tables = tRes?.ok && Array.isArray(tRes.tables) ? tRes.tables : [];
+          if (!tables.length) {
+            const qRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "tables" });
+            tables = (qRes?.data?.items || []).map((tb) => ({ kind: "table", rows: tb.rows || [] }));
+          }
+          if (!tables.length) {
+            addMsg("assistant", "\u26A0\uFE0F No visible tables or data grids found on this page.");
+            return;
+          }
+          appendTablesCard(tables, tRes?.url || "");
+          return;
+        }
+        const res = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "analyzePage", tabId, kind }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        if (!res?.ok || res.result == null) {
+          addMsg("assistant", `\u26A0\uFE0F Could not extract ${kind}: ${res?.error || "Unavailable on this tab"}`);
+          return;
+        }
+        const d = res.result;
+        if (kind === "images") {
+          const imgsRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "images" });
+          const richImgs = imgsRes?.ok && Array.isArray(imgsRes.data?.items) && imgsRes.data.items.length ? imgsRes.data.items : Array.isArray(d) ? d.map((im) => ({ src: im.src, alt: im.alt, width: im.w, height: im.h, kind: "img" })) : [];
+          if (!richImgs.length) {
+            addMsg("assistant", "\u{1F5BC}\uFE0F No images found on this page.");
+            return;
+          }
+          const streamEl = activeMessagesEl();
+          appendOperatorImagesCard(streamEl, shadow, richImgs, () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          });
+          return;
+        }
+        if (kind === "text") {
+          const txt = String(d || "").trim();
+          lastExtractedSnippet = { name: "Page Visible Text", text: txt.slice(0, 6e3) };
+          addMsg("assistant", `\u{1F4C4} **Extracted Text (${txt.length.toLocaleString()} chars)** *(\u{1F5A5}\uFE0F Local \xB7 0 tok \u2014 type \`save this\` to store in Vault)*:
 
-${w.slice(0,1500)}${w.length>1500?`
+${txt.slice(0, 1500)}${txt.length > 1500 ? "\n\n\u2026*(truncated)*" : ""}`);
+          return;
+        }
+        if (kind === "links") {
+          const links = Array.isArray(d) ? d.slice(0, 15) : [];
+          const md = `\u{1F517} **Extracted ${d.length} link(s)** *(showing ${links.length}, \u{1F5A5}\uFE0F Local \xB7 0 tok)*:
 
-\u2026*(truncated)*`:""}`);return}if(n==="links"){let w=Array.isArray(u)?u.slice(0,15):[],_=`\u{1F517} **Extracted ${u.length} link(s)** *(showing ${w.length}, \u{1F5A5}\uFE0F Local \xB7 0 tok)*:
-
-`+w.map((ee,fe)=>`${fe+1}. [${ee.text||ee.href}](${ee.href})`).join(`
-`);Oe={name:`Links (${u.length})`,text:_},x("assistant",_);return}let A=JSON.stringify(u,null,2);Oe={name:`Extracted ${n}`,text:A.slice(0,6e3)},x("assistant",`\u{1F4E6} **Extracted ${n}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok \u2014 type \`save this\` to store in Vault)*:
+` + links.map((l, i) => `${i + 1}. [${l.text || l.href}](${l.href})`).join("\n");
+          lastExtractedSnippet = { name: `Links (${d.length})`, text: md };
+          addMsg("assistant", md);
+          return;
+        }
+        const jsonPreview = JSON.stringify(d, null, 2);
+        lastExtractedSnippet = { name: `Extracted ${kind}`, text: jsonPreview.slice(0, 6e3) };
+        addMsg("assistant", `\u{1F4E6} **Extracted ${kind}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok \u2014 type \`save this\` to store in Vault)*:
 \`\`\`json
-${A.slice(0,1600)}
-\`\`\``);return}let B=!t&&e.match(/^(?:scroll\s+(up|down|left|right|top|bottom|to\s+top|to\s+bottom|to\s+.+)|page\s+(up|down))$/i);if(B){let o=(B[1]||B[2]||"").trim(),n=/^(up|down|left|right|top|bottom|to\s+top|to\s+bottom)$/i.test(o),l=o.replace(/^to\s+/i,"").toLowerCase();D.value="",se("local","Local Scroll \xB7 0 tok"),x("user",e);let f=await F({action:"aiScrollPage",tabId:Z(),dir:n?l:"down",targetText:n?"":o.replace(/^to\s+/i,"")});x("assistant",f?.ok?`\u2195\uFE0F **${f.msg}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F ${f?.error||"Scroll failed"}`);return}let q=!t&&e.match(/^(?:(?:set\s+)?zoom\s+(?:to\s+)?(in|out|reset|normal|\d+(?:\.\d+)?%?)|reset\s+zoom)$/i);if(q){let o=(q[1]||"reset").trim().toLowerCase(),n=o,l=null;if(o==="normal"||o==="reset")n="reset";else if(o!=="in"&&o!=="out"){n="set";let u=parseFloat(o);l=o.endsWith("%")||u>5?u/100:u}D.value="",se("local","Local Zoom \xB7 0 tok"),x("user",e);let f=await F({action:"aiZoomPage",tabId:Z(),mode:n,factor:l});x("assistant",f?.ok?`\u{1F50E} **Page zoom set to ${f.pct}%** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F ${f?.error||"Zoom failed"}`);return}let z=!t&&e.match(/^(?:clear|remove|hide)\s+highlights?$|^unhighlight(?:\s+all)?$/i),S=!t&&!z&&e.match(/^highlight\s+(?:the\s+)?(selected\s+text|selection|section\s+.+|text\s+.+|["'].+["']|.+)$/i);if(z||S){let o=S?S[1].trim():"",n=/^(selected\s+text|selection)$/i.test(o),l=n?"":o.replace(/^(?:section|text)\s+/i,"").replace(/^["']|["']$/g,"").trim();D.value="",se("local","Local Highlight \xB7 0 tok"),x("user",e);let f=await F({action:"aiHighlightPage",tabId:Z(),mode:z?"clear":n?"selection":"query",query:l});x("assistant",f?.ok?`\u{1F58D}\uFE0F **${f.msg}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F ${f?.error||"Highlight failed"}`);return}let k=!t&&e.match(/^select\s+text\s+["']?(.+?)["']?$/i);if(k){D.value="",se("local","Local Select \xB7 0 tok"),x("user",e);let o=await F({action:"aiSelectPageText",tabId:Z(),query:k[1].trim()});x("assistant",o?.ok?`\u{1F524} **Selected text:** "${o.text}" *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F ${o?.error||"Text not found"}`);return}let U=!t&&e.match(/^copy\s+(?:the\s+)?(?:selected\s+text|selection|select\s+text)$/i),V=!t&&!U&&e.match(/^copy\s+(?:(?:the\s+)?(?:section|element|heading|paragraph|text)\s+["']?(.+?)["']?|["'](.+?)["'])$/i);if(U||V){let o=V?(V[1]||V[2]||"").trim():"";D.value="",se("local","Local Copy \xB7 0 tok"),x("user",e);let n=await F({action:"aiCopyPageText",tabId:Z(),mode:U?"selection":"query",query:o});if(n?.ok&&n.text){await wt(n.text);let l=n.text.length>260?`${n.text.slice(0,260)}\u2026`:n.text;x("assistant",`\u{1F4CB} **Copied ${n.label||"text"} to clipboard** *(${n.text.length} chars \xB7 \u{1F5A5}\uFE0F Local \xB7 0 tok)*:
+${jsonPreview.slice(0, 1600)}
+\`\`\``);
+        return;
+      }
+      const scrollM = !bypassTokenWarn && rawMsg.match(/^(?:scroll\s+(up|down|left|right|top|bottom|to\s+top|to\s+bottom|to\s+.+)|page\s+(up|down))$/i);
+      if (scrollM) {
+        const arg = (scrollM[1] || scrollM[2] || "").trim();
+        const isDir = /^(up|down|left|right|top|bottom|to\s+top|to\s+bottom)$/i.test(arg);
+        const dir = arg.replace(/^to\s+/i, "").toLowerCase();
+        userInput.value = "";
+        setAiIndicator("local", "Local Scroll \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const sRes = await sendBg({ action: "aiScrollPage", tabId: getOperatorTabId(), dir: isDir ? dir : "down", targetText: isDir ? "" : arg.replace(/^to\s+/i, "") });
+        addMsg("assistant", sRes?.ok ? `\u2195\uFE0F **${sRes.msg}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${sRes?.error || "Scroll failed"}`);
+        return;
+      }
+      const zoomM = !bypassTokenWarn && rawMsg.match(/^(?:(?:set\s+)?zoom\s+(?:to\s+)?(in|out|reset|normal|\d+(?:\.\d+)?%?)|reset\s+zoom)$/i);
+      if (zoomM) {
+        const rawArg = (zoomM[1] || "reset").trim().toLowerCase();
+        let mode = rawArg;
+        let factor = null;
+        if (rawArg === "normal" || rawArg === "reset") mode = "reset";
+        else if (rawArg !== "in" && rawArg !== "out") {
+          mode = "set";
+          const num = parseFloat(rawArg);
+          factor = rawArg.endsWith("%") || num > 5 ? num / 100 : num;
+        }
+        userInput.value = "";
+        setAiIndicator("local", "Local Zoom \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const zRes = await sendBg({ action: "aiZoomPage", tabId: getOperatorTabId(), mode, factor });
+        addMsg("assistant", zRes?.ok ? `\u{1F50E} **Page zoom set to ${zRes.pct}%** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${zRes?.error || "Zoom failed"}`);
+        return;
+      }
+      const clearHlM = !bypassTokenWarn && rawMsg.match(/^(?:clear|remove|hide)\s+highlights?$|^unhighlight(?:\s+all)?$/i);
+      const hlM = !bypassTokenWarn && !clearHlM && rawMsg.match(/^highlight\s+(?:the\s+)?(selected\s+text|selection|section\s+.+|text\s+.+|["'].+["']|.+)$/i);
+      if (clearHlM || hlM) {
+        const arg = hlM ? hlM[1].trim() : "";
+        const isSel = /^(selected\s+text|selection)$/i.test(arg);
+        const query = isSel ? "" : arg.replace(/^(?:section|text)\s+/i, "").replace(/^["']|["']$/g, "").trim();
+        userInput.value = "";
+        setAiIndicator("local", "Local Highlight \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const hRes = await sendBg({
+          action: "aiHighlightPage",
+          tabId: getOperatorTabId(),
+          mode: clearHlM ? "clear" : isSel ? "selection" : "query",
+          query
+        });
+        addMsg("assistant", hRes?.ok ? `\u{1F58D}\uFE0F **${hRes.msg}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${hRes?.error || "Highlight failed"}`);
+        return;
+      }
+      const selTextM = !bypassTokenWarn && rawMsg.match(/^select\s+text\s+["']?(.+?)["']?$/i);
+      if (selTextM) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Select \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const stRes = await sendBg({ action: "aiSelectPageText", tabId: getOperatorTabId(), query: selTextM[1].trim() });
+        addMsg("assistant", stRes?.ok ? `\u{1F524} **Selected text:** "${stRes.text}" *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${stRes?.error || "Text not found"}`);
+        return;
+      }
+      const copySelM = !bypassTokenWarn && rawMsg.match(/^copy\s+(?:the\s+)?(?:selected\s+text|selection|select\s+text)$/i);
+      const copyQryM = !bypassTokenWarn && !copySelM && rawMsg.match(/^copy\s+(?:(?:the\s+)?(?:section|element|heading|paragraph|text)\s+["']?(.+?)["']?|["'](.+?)["'])$/i);
+      if (copySelM || copyQryM) {
+        const query = copyQryM ? (copyQryM[1] || copyQryM[2] || "").trim() : "";
+        userInput.value = "";
+        setAiIndicator("local", "Local Copy \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const cRes = await sendBg({
+          action: "aiCopyPageText",
+          tabId: getOperatorTabId(),
+          mode: copySelM ? "selection" : "query",
+          query
+        });
+        if (cRes?.ok && cRes.text) {
+          await copyTextSafe(cRes.text);
+          const preview = cRes.text.length > 260 ? `${cRes.text.slice(0, 260)}\u2026` : cRes.text;
+          addMsg("assistant", `\u{1F4CB} **Copied ${cRes.label || "text"} to clipboard** *(${cRes.text.length} chars \xB7 \u{1F5A5}\uFE0F Local \xB7 0 tok)*:
 \`\`\`
-${l}
-\`\`\``)}else x("assistant",`\u26A0\uFE0F ${n?.error||"Copy failed"}`);return}let oe=!t&&e.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);if(oe&&!/^(?:for|that)\b/i.test(oe[2])){let o=oe[1].toLowerCase(),n=o==="check"?!0:o==="uncheck"?!1:null;D.value="",se("local","Local Toggle \xB7 0 tok"),x("user",e);let l=await new Promise(f=>{try{chrome.runtime.sendMessage({action:"aiToggleCheck",tabId:Z(),query:oe[2].trim(),desired:n},u=>f(u))}catch(u){f({ok:!1,error:u?.message||String(u)})}});x("assistant",l?.ok?`\u2611\uFE0F **${l.label}** is now **${l.checked?"checked":"unchecked"}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F ${l?.error||"Checkbox not found"}`);return}let te=!t&&i?.parseInspectElementCommand?i.parseInspectElementCommand(e):null;if(te){D.value="",se("local","Local Deep Inspect \xB7 0 tok"),x("user",e),rt("DOM",te.mode==="web-data"?"Extracting exposed JSON-LD, __NEXT_DATA__ & meta\u2026":`Deep inspecting ${te.query}\u2026`);let o=Z(),n=Se();if(te.mode==="web-data"){let f=await F({action:"operatorExtractWebData",tabId:o});if(He(),!f?.ok){x("assistant",`\u26A0\uFE0F Could not extract exposed page data: ${f?.error||"No response"}`);return}Qs(n,f,()=>{n.scrollTop=n.scrollHeight});return}if(te.mode==="find-text"){let f=await F({action:"operatorFindTextElements",tabId:o,query:te.query});He();let u=f?.ok&&Array.isArray(f.items)?f.items:[];if(!u.length){x("assistant",`\u26A0\uFE0F No visible page elements matched \`${te.query}\`.`);return}if(te.autoClick){let A=u[0],w=await F({action:"operatorElementAction",tabId:o,op:"click",selector:A.clickSelector||A.selector});if(w?.ok&&w.revealedJson!=null){Tt(n,{title:`Expanded JSON (${A.label||te.query})`,path:"$",matches:[w.revealedJson],sourceUrl:A.selector},()=>{n.scrollTop=n.scrollHeight});return}if(w?.ok&&w.revealedText){Oe={name:`Revealed (${A.label||te.query})`,text:w.revealedText},Qo(n,A.label||te.query,w.revealedText,()=>{n.scrollTop=n.scrollHeight});return}}Wo(n,`matches for "${te.query}"`,u,o,F,()=>{n.scrollTop=n.scrollHeight});return}let l=await F({action:"operatorInspectElement",tabId:o,query:te.query});if(He(),!l?.ok||!l.element){x("assistant",`\u26A0\uFE0F ${l?.error||`No element matched "${te.query}".`}`);return}Da(n,l.element,o,F,()=>{n.scrollTop=n.scrollHeight});return}let ne=!t&&i?.parseTableFilterCommand?i.parseTableFilterCommand(e):null;if(ne&&i?.filterTableRows){D.value="",se("local","Local Table Filter \xB7 0 tok"),x("user",e);let o=await new Promise(l=>{try{chrome.runtime.sendMessage({action:"aiExtractTables",tabId:Z()},f=>l(f))}catch(f){l({ok:!1,error:f?.message||String(f)})}});if(!o?.ok||!o.tables?.length){x("assistant","\u26A0\uFE0F No visible tables or data grids found on this page to filter.");return}let n=i.filterTableRows(o.tables,ne);if(!n.length){x("assistant",`\u26A0\uFE0F No rows matched **${ne.colHint}** ${ne.op} \`${ne.value}\`.`);return}if(ne.format==="json"){let l=Se(),f=n.flatMap(u=>{let A=u.rows[0]||[];return u.rows.slice(1).map(w=>A.reduce((_,ee,fe)=>(_[ee||`col_${fe+1}`]=w[fe]??"",_),{}))});Tt(l,{title:`Filtered Table Rows (${ne.colHint}: ${ne.value})`,path:"$",matches:[f],sourceUrl:o.url||""},()=>{l.scrollTop=l.scrollHeight});return}ma(n,o.url||"");return}if(!t&&/^(?:(?:get|extract|show|list|grab|export|read|give)\s+(?:me\s+)?(?:all\s+)?(?:the\s+)?)?(?:tabular\s+data|tables?\s+data|grid\s+data|tables?|grids?)(?:\s+(?:from|on|of|in)\s+(?:this|the)\s+(?:page|tab))?$/i.test(e)){D.value="",se("local","Local Tables \xB7 0 tok"),x("user",e);let o=await new Promise(n=>{try{chrome.runtime.sendMessage({action:"aiExtractTables",tabId:Z()},l=>n(l))}catch(l){n({ok:!1,error:l?.message||String(l)})}});if(!o?.ok||!o.tables?.length){x("assistant","\u26A0\uFE0F No visible tables or data grids found on this page.");return}ma(o.tables,o.url||"");return}if(!t&&/^(?:close|dismiss|hide)\s+(?:the\s+)?(?:popup|pop\s*up|modal|dialog|overlay|screen|alert)|^press\s+esc(?:ape)?$/i.test(e)){D.value="",se("local","Local Close \xB7 0 tok"),x("user",e);let o=await new Promise(n=>{try{chrome.runtime.sendMessage({action:"aiClosePopup",tabId:Z()},l=>n(l))}catch(l){n({ok:!1,error:l?.message||String(l)})}});x("assistant",o?.ok?`\u2716\uFE0F **Closed popup/modal** (${o.method}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F ${o?.error||"Could not close popup"}`);return}let tt=!t&&e.match(/^(?:do|click(?:\s+on)?|press|tap|trigger|hit)\s+(?:the\s+)?(?:button\s+|link\s+)?(.+?)(?:\s+(?:button|link))?$/i);if(tt&&!/^(?:record|stop|replay|save)\b/i.test(tt[1])){let o=tt[1].trim();D.value="",se("local","Local Find \xB7 0 tok"),x("user",e);let n=await new Promise(f=>{try{chrome.runtime.sendMessage({action:"aiFindElement",tabId:Z(),query:o},u=>f(u))}catch(u){f({ok:!1,error:u?.message||String(u)})}}),l=n?.ok&&Array.isArray(n.result?.matches)?n.result.matches:[];l.length===1&&!l[0].isDestructive?await Ut({...l[0],tabId:n.tabId,query:o}):l.length?qo(l,n.tabId,o):x("assistant",`\u26A0\uFE0F No visible clickable button or link matched \`${o}\` on this page.`);return}if(i&&/^\/profile(s)?\b/i.test(e)){if(D.value="",se("local"),/^\/profiles\b/i.test(e)){x("user",e);let l=await i.loadProfiles();x("assistant",l.length?`\u{1F510} **Saved Profiles (${l.length}):**
-${l.map(f=>`- \`${f.name}\` (${f.username})`).join(`
-`)}
+${preview}
+\`\`\``);
+        } else {
+          addMsg("assistant", `\u26A0\uFE0F ${cRes?.error || "Copy failed"}`);
+        }
+        return;
+      }
+      const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+      if (chkM && !/^(?:for|that)\b/i.test(chkM[2])) {
+        const verb = chkM[1].toLowerCase();
+        const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
+        userInput.value = "";
+        setAiIndicator("local", "Local Toggle \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiToggleCheck", tabId: getOperatorTabId(), query: chkM[2].trim(), desired }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        addMsg("assistant", tRes?.ok ? `\u2611\uFE0F **${tRes.label}** is now **${tRes.checked ? "checked" : "unchecked"}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${tRes?.error || "Checkbox not found"}`);
+        return;
+      }
+      const inspectCmd = !bypassTokenWarn && aiOp?.parseInspectElementCommand ? aiOp.parseInspectElementCommand(rawMsg) : null;
+      if (inspectCmd) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Deep Inspect \xB7 0 tok");
+        addMsg("user", rawMsg);
+        showProcessHud("DOM", inspectCmd.mode === "web-data" ? "Extracting exposed JSON-LD, __NEXT_DATA__ & meta\u2026" : `Deep inspecting ${inspectCmd.query}\u2026`);
+        const tabId = getOperatorTabId();
+        const streamEl = activeMessagesEl();
+        if (inspectCmd.mode === "web-data") {
+          const wRes = await sendBg({ action: "operatorExtractWebData", tabId });
+          clearProcessHud();
+          if (!wRes?.ok) {
+            addMsg("assistant", `\u26A0\uFE0F Could not extract exposed page data: ${wRes?.error || "No response"}`);
+            return;
+          }
+          appendOperatorWebDataCard(streamEl, wRes, () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          });
+          return;
+        }
+        if (inspectCmd.mode === "find-text") {
+          const fRes = await sendBg({ action: "operatorFindTextElements", tabId, query: inspectCmd.query });
+          clearProcessHud();
+          const items = fRes?.ok && Array.isArray(fRes.items) ? fRes.items : [];
+          if (!items.length) {
+            addMsg("assistant", `\u26A0\uFE0F No visible page elements matched \`${inspectCmd.query}\`.`);
+            return;
+          }
+          if (inspectCmd.autoClick) {
+            const top = items[0];
+            const cRes = await sendBg({ action: "operatorElementAction", tabId, op: "click", selector: top.clickSelector || top.selector });
+            if (cRes?.ok && cRes.revealedJson != null) {
+              appendOperatorJsonResultCard(
+                streamEl,
+                { title: `Expanded JSON (${top.label || inspectCmd.query})`, path: "$", matches: [cRes.revealedJson], sourceUrl: top.selector },
+                () => {
+                  streamEl.scrollTop = streamEl.scrollHeight;
+                }
+              );
+              return;
+            }
+            if (cRes?.ok && cRes.revealedText) {
+              lastExtractedSnippet = { name: `Revealed (${top.label || inspectCmd.query})`, text: cRes.revealedText };
+              appendOperatorRevealedCard(streamEl, top.label || inspectCmd.query, cRes.revealedText, () => {
+                streamEl.scrollTop = streamEl.scrollHeight;
+              });
+              return;
+            }
+          }
+          appendOperatorElementsCard(streamEl, `matches for "${inspectCmd.query}"`, items, tabId, sendBg, () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          });
+          return;
+        }
+        const elRes = await sendBg({ action: "operatorInspectElement", tabId, query: inspectCmd.query });
+        clearProcessHud();
+        if (!elRes?.ok || !elRes.element) {
+          addMsg("assistant", `\u26A0\uFE0F ${elRes?.error || `No element matched "${inspectCmd.query}".`}`);
+          return;
+        }
+        appendOperatorElementDetailCard(streamEl, elRes.element, tabId, sendBg, () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      const tblFilterRule = !bypassTokenWarn && aiOp?.parseTableFilterCommand ? aiOp.parseTableFilterCommand(rawMsg) : null;
+      if (tblFilterRule && aiOp?.filterTableRows) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Table Filter \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiExtractTables", tabId: getOperatorTabId() }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        if (!tRes?.ok || !tRes.tables?.length) {
+          addMsg("assistant", "\u26A0\uFE0F No visible tables or data grids found on this page to filter.");
+          return;
+        }
+        const matchedTables = aiOp.filterTableRows(tRes.tables, tblFilterRule);
+        if (!matchedTables.length) {
+          addMsg("assistant", `\u26A0\uFE0F No rows matched **${tblFilterRule.colHint}** ${tblFilterRule.op} \`${tblFilterRule.value}\`.`);
+          return;
+        }
+        if (tblFilterRule.format === "json") {
+          const streamEl = activeMessagesEl();
+          const jsonRows = matchedTables.flatMap((tb) => {
+            const hdr = tb.rows[0] || [];
+            return tb.rows.slice(1).map((r) => hdr.reduce((o, h, i) => {
+              o[h || `col_${i + 1}`] = r[i] ?? "";
+              return o;
+            }, {}));
+          });
+          appendOperatorJsonResultCard(
+            streamEl,
+            { title: `Filtered Table Rows (${tblFilterRule.colHint}: ${tblFilterRule.value})`, path: "$", matches: [jsonRows], sourceUrl: tRes.url || "" },
+            () => {
+              streamEl.scrollTop = streamEl.scrollHeight;
+            }
+          );
+          return;
+        }
+        appendTablesCard(matchedTables, tRes.url || "");
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:(?:get|extract|show|list|grab|export|read|give)\s+(?:me\s+)?(?:all\s+)?(?:the\s+)?)?(?:tabular\s+data|tables?\s+data|grid\s+data|tables?|grids?)(?:\s+(?:from|on|of|in)\s+(?:this|the)\s+(?:page|tab))?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Tables \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiExtractTables", tabId: getOperatorTabId() }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        if (!tRes?.ok || !tRes.tables?.length) {
+          addMsg("assistant", `\u26A0\uFE0F No visible tables or data grids found on this page.`);
+          return;
+        }
+        appendTablesCard(tRes.tables, tRes.url || "");
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:close|dismiss|hide)\s+(?:the\s+)?(?:popup|pop\s*up|modal|dialog|overlay|screen|alert)|^press\s+esc(?:ape)?$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Close \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const cRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiClosePopup", tabId: getOperatorTabId() }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        addMsg("assistant", cRes?.ok ? `\u2716\uFE0F **Closed popup/modal** (${cRes.method}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${cRes?.error || "Could not close popup"}`);
+        return;
+      }
+      const clickIntentM = !bypassTokenWarn && rawMsg.match(/^(?:do|click(?:\s+on)?|press|tap|trigger|hit)\s+(?:the\s+)?(?:button\s+|link\s+)?(.+?)(?:\s+(?:button|link))?$/i);
+      if (clickIntentM && !/^(?:record|stop|replay|save)\b/i.test(clickIntentM[1])) {
+        const targetQuery = clickIntentM[1].trim();
+        userInput.value = "";
+        setAiIndicator("local", "Local Find \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const elemRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({
+              action: "aiFindElement",
+              tabId: getOperatorTabId(),
+              query: targetQuery
+            }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        const matches = elemRes?.ok && Array.isArray(elemRes.result?.matches) ? elemRes.result.matches : [];
+        if (matches.length === 1 && !matches[0].isDestructive) {
+          await executeConfirmedClick({ ...matches[0], tabId: elemRes.tabId, query: targetQuery });
+        } else if (matches.length) {
+          appendConfirmClickCard(matches, elemRes.tabId, targetQuery);
+        } else {
+          addMsg("assistant", `\u26A0\uFE0F No visible clickable button or link matched \`${targetQuery}\` on this page.`);
+        }
+        return;
+      }
+      if (aiOp && /^\/profile(s)?\b/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local");
+        if (/^\/profiles\b/i.test(rawMsg)) {
+          addMsg("user", rawMsg);
+          const list = await aiOp.loadProfiles();
+          addMsg("assistant", list.length ? `\u{1F510} **Saved Profiles (${list.length}):**
+${list.map((p) => `- \`${p.name}\` (${p.username})`).join("\n")}
 
-Use: \`open https://site.com and login as ${l[0].name}\``:"No saved profiles yet. Save one with:\n`/profile save qa-user user@example.com MyPass123`");return}let o=e.match(/^\/profile\s+save\s+(\S+)\s+(\S+)\s+(.+)$/i);if(o){x("user",`/profile save ${o[1]} ${o[2]} [REDACTED]`),await i.saveProfile(o[1],o[2],o[3].trim()),x("assistant",`\u{1F510} Saved profile **\`${o[1]}\`** locally (0 AI tokens). Run \`login as ${o[1]}\` anytime.`);return}let n=e.match(/^\/profile\s+(?:del|delete|rm)\s+(\S+)$/i);if(n){x("user",e);let l=await i.deleteProfile(n[1]);x("assistant",l?`\u{1F5D1}\uFE0F Deleted profile **\`${n[1]}\`**.`:`\u26A0\uFE0F Profile \`${n[1]}\` not found.`);return}}let ve=!t&&i?i.parseProfileLoginCommand(e):null;if(ve){D.value="",se("local","Local Login \xB7 0 tok"),x("user",e);let n=(await i.loadProfiles()).find(A=>A.name.toLowerCase()===ve.profileName.toLowerCase());if(!n){x("assistant",`\u26A0\uFE0F Profile \`${ve.profileName}\` not found. Save it first:
-\`/profile save ${ve.profileName} user@example.com YourPassword\``);return}let l=Z();if(ve.url){let A=await new Promise(w=>{try{chrome.runtime.sendMessage({action:"aiRunPageAndSearch",url:ve.url,query:"",tabId:l},_=>w(_))}catch(_){w({ok:!1,error:_?.message||String(_)})}});if(!A?.ok){x("assistant",`\u26A0\uFE0F Could not open ${ve.url}: ${A?.error||"Error"}`);return}l=A.tabId,Ke=A.tabId}let f=await new Promise(A=>{try{chrome.runtime.sendMessage({action:"aiFillField",tabId:l,fieldQuery:"username email",value:n.username,submit:!1},w=>A(w))}catch{A({ok:!1})}}),u=await new Promise(A=>{try{chrome.runtime.sendMessage({action:"aiFillField",tabId:l,fieldQuery:"password",value:n.password,submit:ve.shouldSubmit},w=>A(w))}catch{A({ok:!1})}});x("assistant",`\u{1F510} **Profile \`${n.name}\` applied** (\u{1F5A5}\uFE0F Local \xB7 0 tok):
-- Username: ${f?.ok?"\u2705 filled":"\u26A0\uFE0F not found"}
-- Password: ${u?.ok?"\u2705 filled (`[REDACTED]`)":"\u26A0\uFE0F not found"}${ve.shouldSubmit?`
-- Submitted form`:""}`);return}let H=!t&&!Oo&&i?i.splitChainedCommands(e):[e];if(H.length>1){D.value="",x("user",e);for(let o of H){if(Ze){x("assistant","\u23F8\uFE0F Paused chain for confirmation before continuing remaining step(s).");break}D.value=o,Oo=!0;try{await Ve(!1)}finally{Oo=!1}}return}if(Oe&&/^(?:save\s+(?:this|it|details|element|div|section|data)|keep\s+this)$/i.test(e)){D.value="",x("user",e);let o=await ua(Oe.name,Oe.text);x("assistant",`\u{1F4BE} Saved **${o}** to your Knowledge Vault. You can ask questions about it anytime!`);return}let G=!t&&i?.parseFillCommand?i.parseFillCommand(e):null;if(G){let{fillUrl:o,pairs:n,shouldSubmit:l}=G;D.value="";let f=e;for(let w of n)/passw|pwd|secret|token|pin/i.test(w.fq)&&w.fv&&(f=f.split(w.fv).join("[REDACTED]"));x("user",f);let u=Z();if(o){let w=await new Promise(_=>{try{chrome.runtime.sendMessage({action:"aiRunPageAndSearch",url:o,query:"",tabId:u},ee=>_(ee))}catch(ee){_({ok:!1,error:ee?.message||String(ee)})}});if(!w?.ok){x("assistant",`\u26A0\uFE0F Could not open ${o}: ${w?.error||"Unknown error"}`);return}u=w.tabId,Ke=w.tabId}let A=[];for(let w=0;w<n.length;w++){let{fq:_,fv:ee}=n[w],fe=l&&w===n.length-1,Re=await new Promise(Ae=>{try{chrome.runtime.sendMessage({action:"aiFillField",tabId:u,fieldQuery:_,value:ee,submit:fe},Kt=>Ae(Kt))}catch(Kt){Ae({ok:!1,error:Kt?.message||String(Kt)})}});if(Re?.ok&&Re.filled){let Ae=Re.filled;window.TDMAU&&Array.isArray(window.TDMAU.steps)&&window.TDMAU.steps.push({enabled:!0,type:Ae.tag==="select"?"select":"input",selector:Ae.selector,value:Ae.isSecret?"{{secret}}":Ae.actualValue||ee,secret:!!Ae.isSecret,label:`AI fill: ${Ae.label||_}`,ts:Date.now(),url:Ae.url});let Kt=Ae.verified===!1?` *(\u26A0\uFE0F DOM readback: \`${Ae.actualValue||"empty"}\` \u2014 click field if framework reset it)*`:"";A.push(`\u2705 Filled **&lt;${Ae.tag}&gt;** (\`${Ae.selector}\`) with ${Ae.isSecret?"`[REDACTED]`":`\`${Ae.value||ee}\``}${fe?" and submitted":""}${Kt}`)}else A.push(`\u26A0\uFE0F Could not fill **${_}**: ${Re?.error||"Field not found"}`)}window.TDM?.emit?.("automationState",window.TDMWS?.automation?.getState?.()),x("assistant",A.join(`
+Use: \`open https://site.com and login as ${list[0].name}\`` : "No saved profiles yet. Save one with:\n`/profile save qa-user user@example.com MyPass123`");
+          return;
+        }
+        const saveM = rawMsg.match(/^\/profile\s+save\s+(\S+)\s+(\S+)\s+(.+)$/i);
+        if (saveM) {
+          addMsg("user", `/profile save ${saveM[1]} ${saveM[2]} [REDACTED]`);
+          await aiOp.saveProfile(saveM[1], saveM[2], saveM[3].trim());
+          addMsg("assistant", `\u{1F510} Saved profile **\`${saveM[1]}\`** locally (0 AI tokens). Run \`login as ${saveM[1]}\` anytime.`);
+          return;
+        }
+        const delM = rawMsg.match(/^\/profile\s+(?:del|delete|rm)\s+(\S+)$/i);
+        if (delM) {
+          addMsg("user", rawMsg);
+          const removed = await aiOp.deleteProfile(delM[1]);
+          addMsg("assistant", removed ? `\u{1F5D1}\uFE0F Deleted profile **\`${delM[1]}\`**.` : `\u26A0\uFE0F Profile \`${delM[1]}\` not found.`);
+          return;
+        }
+      }
+      const profLogin = !bypassTokenWarn && aiOp ? aiOp.parseProfileLoginCommand(rawMsg) : null;
+      if (profLogin) {
+        userInput.value = "";
+        setAiIndicator("local", "Local Login \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const list = await aiOp.loadProfiles();
+        const prof = list.find((p) => p.name.toLowerCase() === profLogin.profileName.toLowerCase());
+        if (!prof) {
+          addMsg("assistant", `\u26A0\uFE0F Profile \`${profLogin.profileName}\` not found. Save it first:
+\`/profile save ${profLogin.profileName} user@example.com YourPassword\``);
+          return;
+        }
+        let targetTabId = getOperatorTabId();
+        if (profLogin.url) {
+          const openRes = await new Promise((resolve) => {
+            try {
+              chrome.runtime.sendMessage({ action: "aiRunPageAndSearch", url: profLogin.url, query: "", tabId: targetTabId }, (r) => resolve(r));
+            } catch (e) {
+              resolve({ ok: false, error: e?.message || String(e) });
+            }
+          });
+          if (!openRes?.ok) {
+            addMsg("assistant", `\u26A0\uFE0F Could not open ${profLogin.url}: ${openRes?.error || "Error"}`);
+            return;
+          }
+          targetTabId = openRes.tabId;
+          operatorTabId = openRes.tabId;
+        }
+        const uRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiFillField", tabId: targetTabId, fieldQuery: "username email", value: prof.username, submit: false }, (r) => resolve(r));
+          } catch (_e) {
+            resolve({ ok: false });
+          }
+        });
+        const pRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({ action: "aiFillField", tabId: targetTabId, fieldQuery: "password", value: prof.password, submit: profLogin.shouldSubmit }, (r) => resolve(r));
+          } catch (_e) {
+            resolve({ ok: false });
+          }
+        });
+        addMsg("assistant", `\u{1F510} **Profile \`${prof.name}\` applied** (\u{1F5A5}\uFE0F Local \xB7 0 tok):
+- Username: ${uRes?.ok ? "\u2705 filled" : "\u26A0\uFE0F not found"}
+- Password: ${pRes?.ok ? "\u2705 filled (`[REDACTED]`)" : "\u26A0\uFE0F not found"}${profLogin.shouldSubmit ? "\n- Submitted form" : ""}`);
+        return;
+      }
+      const chainSteps = !bypassTokenWarn && !suppressUserEcho && aiOp ? aiOp.splitChainedCommands(rawMsg) : [rawMsg];
+      if (chainSteps.length > 1) {
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        for (const stepCmd of chainSteps) {
+          if (pendingClickConfirm) {
+            addMsg("assistant", `\u23F8\uFE0F Paused chain for confirmation before continuing remaining step(s).`);
+            break;
+          }
+          userInput.value = stepCmd;
+          suppressUserEcho = true;
+          try {
+            await sendMessage(false);
+          } finally {
+            suppressUserEcho = false;
+          }
+        }
+        return;
+      }
+      if (lastExtractedSnippet && /^(?:save\s+(?:this|it|details|element|div|section|data)|keep\s+this)$/i.test(rawMsg)) {
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        const savedName = await saveSnippetToVault(lastExtractedSnippet.name, lastExtractedSnippet.text);
+        addMsg("assistant", `\u{1F4BE} Saved **${savedName}** to your Knowledge Vault. You can ask questions about it anytime!`);
+        return;
+      }
+      const parsedFill = !bypassTokenWarn && aiOp?.parseFillCommand ? aiOp.parseFillCommand(rawMsg) : null;
+      if (parsedFill) {
+        const { fillUrl, pairs, shouldSubmit } = parsedFill;
+        userInput.value = "";
+        let safeEcho = rawMsg;
+        for (const p of pairs) {
+          if (/passw|pwd|secret|token|pin/i.test(p.fq) && p.fv) {
+            safeEcho = safeEcho.split(p.fv).join("[REDACTED]");
+          }
+        }
+        addMsg("user", safeEcho);
+        let targetTabId = getOperatorTabId();
+        if (fillUrl) {
+          const openRes = await new Promise((resolve) => {
+            try {
+              chrome.runtime.sendMessage({ action: "aiRunPageAndSearch", url: fillUrl, query: "", tabId: targetTabId }, (r) => resolve(r));
+            } catch (e) {
+              resolve({ ok: false, error: e?.message || String(e) });
+            }
+          });
+          if (!openRes?.ok) {
+            addMsg("assistant", `\u26A0\uFE0F Could not open ${fillUrl}: ${openRes?.error || "Unknown error"}`);
+            return;
+          }
+          targetTabId = openRes.tabId;
+          operatorTabId = openRes.tabId;
+        }
+        const results = [];
+        for (let idx = 0; idx < pairs.length; idx++) {
+          const { fq, fv } = pairs[idx];
+          const submitNow = shouldSubmit && idx === pairs.length - 1;
+          const fillRes = await new Promise((resolve) => {
+            try {
+              chrome.runtime.sendMessage({
+                action: "aiFillField",
+                tabId: targetTabId,
+                fieldQuery: fq,
+                value: fv,
+                submit: submitNow
+              }, (r) => resolve(r));
+            } catch (e) {
+              resolve({ ok: false, error: e?.message || String(e) });
+            }
+          });
+          if (fillRes?.ok && fillRes.filled) {
+            const f = fillRes.filled;
+            if (window.TDMAU && Array.isArray(window.TDMAU.steps)) {
+              window.TDMAU.steps.push({
+                enabled: true,
+                type: f.tag === "select" ? "select" : "input",
+                selector: f.selector,
+                value: f.isSecret ? "{{secret}}" : f.actualValue || fv,
+                secret: !!f.isSecret,
+                label: `AI fill: ${f.label || fq}`,
+                ts: Date.now(),
+                url: f.url
+              });
+            }
+            const warnNote = f.verified === false ? ` *(\u26A0\uFE0F DOM readback: \`${f.actualValue || "empty"}\` \u2014 click field if framework reset it)*` : "";
+            results.push(`\u2705 Filled **&lt;${f.tag}&gt;** (\`${f.selector}\`) with ${f.isSecret ? "`[REDACTED]`" : `\`${f.value || fv}\``}${submitNow ? " and submitted" : ""}${warnNote}`);
+          } else {
+            results.push(`\u26A0\uFE0F Could not fill **${fq}**: ${fillRes?.error || "Field not found"}`);
+          }
+        }
+        window.TDM?.emit?.("automationState", window.TDMWS?.automation?.getState?.());
+        addMsg("assistant", results.join("\n\n"));
+        return;
+      }
+      const secMatch = !bypassTokenWarn && rawMsg.match(/^(?:get\s+details\s+(?:from|of|for)|inspect|read|extract|show\s+details\s+(?:of|for))\s+(?:the\s+)?(.+?)\s*(?:div|section|card|panel|box|container|form|table|area)\b/i);
+      if (secMatch) {
+        const secQuery = secMatch[1].replace(/^["']|["']$/g, "").trim();
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        const secRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({
+              action: "aiInspectSection",
+              tabId: window.TDM?.state?.tabId || null,
+              query: secQuery
+            }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        const secs = secRes?.ok && secRes.result?.sections;
+        if (!secs?.length) {
+          addMsg("assistant", `\u26A0\uFE0F No visible div/section matched \`${secQuery}\` on this page.`);
+          return;
+        }
+        appendSectionCard(secs, secRes.result.url || "", secQuery);
+        return;
+      }
+      const au = typeof window !== "undefined" ? window.TDMWS?.automation : null;
+      if (au && /^\/(record|stop|replay|save)(\s|$)/i.test(rawMsg)) {
+        userInput.value = "";
+        if (/^\/record\b/i.test(rawMsg)) {
+          addMsg("user", rawMsg);
+          const ok = await au.startRecording();
+          addMsg("assistant", ok ? "\u{1F534} **Recording started** on the target tab. Interact with the page, then run `/stop`, `/replay`, or `/save <name>`." : "\u26A0\uFE0F Could not start recording on the target tab.");
+        } else if (/^\/stop\b/i.test(rawMsg)) {
+          addMsg("user", rawMsg);
+          const st = au.getState();
+          if (st.playing) await au.stopPlayback();
+          if (st.recording) await au.stopRecording();
+          const after = au.getState();
+          addMsg("assistant", `\u23F9 **Stopped.** Captured **${after.stepsCount} step(s)**. Run \`/replay\` to test or \`/save My Flow\` to save.`);
+        } else if (/^\/replay\b/i.test(rawMsg)) {
+          addMsg("user", rawMsg);
+          addMsg("assistant", "\u25B6 **Replaying recorded steps\u2026**");
+          const sum = await au.replay();
+          if (sum) addMsg("assistant", `\u2705 Replay finished: **${sum.passed}/${sum.total} passed**${sum.failed ? `, **${sum.failed} failed**` : ""} (${sum.totalMs} ms).`);
+        } else if (/^\/save\b/i.test(rawMsg)) {
+          addMsg("user", rawMsg);
+          const name = rawMsg.replace(/^\/save\s*/i, "").trim();
+          const saved = await au.saveRecording(name || void 0);
+          addMsg("assistant", saved ? `\u{1F4BE} Saved flow **"${saved}"**.` : "\u26A0\uFE0F Save cancelled or no recorded steps.");
+        }
+        return;
+      }
+      const syncInspectorToTab = (tabId, tabUrl = "") => {
+        if (!tabId) return;
+        operatorTabId = tabId;
+        if (tabBarCtrl) tabBarCtrl.refresh();
+        if (!isBrowserPage && !isStandaloneChat) {
+          try {
+            window.TDM?.setInspectedTab?.(tabId, tabUrl);
+          } catch (_) {
+          }
+        }
+      };
+      const openExtensionModule = (tabId, mod) => {
+        if (!isBrowserPage && !isStandaloneChat && window.TDMWS?.switchModule) {
+          syncInspectorToTab(tabId);
+          window.TDMWS.switchModule(mod);
+        } else {
+          sendBg({ action: "openMainInspector", tabId, module: mod });
+        }
+      };
+      if (!bypassTokenWarn && /^(?:\/qa\b|run\s+(?:full\s+)?qa\b)/i.test(rawMsg)) {
+        const qaUrlM = rawMsg.match(/^(?:\/qa|run\s+(?:full\s+)?qa)\s+(https?:\/\/[^\s]+|localhost(?::\d+)?(?:\/[^\s]*)?|127\.0\.0\.1(?::\d+)?(?:\/[^\s]*)?|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?)/i);
+        const targetUrl = qaUrlM && aiOp?.normalizeUrlInput ? aiOp.normalizeUrlInput(qaUrlM[1]) : null;
+        userInput.value = "";
+        setAiIndicator("local", "QA Pipeline \xB7 0 tok");
+        addMsg("user", rawMsg);
+        showProcessHud("QA", "Running Flow Assertions + Full-Stack Audit\u2026");
+        const steps = Array.isArray(window.TDMAU?.steps) && window.TDMAU.steps.length ? window.TDMAU.steps : null;
+        const qRes = await sendBg({ action: "aiRunQaPipeline", url: targetUrl, tabId: getOperatorTabId(), steps });
+        clearProcessHud();
+        if (!qRes?.ok) {
+          addMsg("assistant", `\u26A0\uFE0F QA Pipeline failed: ${qRes?.error || "Unavailable"}`);
+          return;
+        }
+        syncInspectorToTab(qRes.tabId, qRes.url);
+        const streamEl = activeMessagesEl();
+        appendOperatorQaCard(streamEl, qRes, (mod) => openExtensionModule(qRes.tabId, mod), () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:crawl(?:\s+(?:this|the)\s+(?:app|site|routes?|pages?))?|(?:scan|check)\s+all\s+(?:routes?|pages?))$/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "Route Crawler \xB7 0 tok");
+        addMsg("user", rawMsg);
+        showProcessHud("CRAWL", "Crawling up to 7 same-origin routes\u2026");
+        const cRes = await sendBg({ action: "aiCrawlRoutes", tabId: getOperatorTabId() });
+        clearProcessHud();
+        if (!cRes?.ok) {
+          addMsg("assistant", `\u26A0\uFE0F Route crawl failed: ${cRes?.error || "Unavailable"}`);
+          return;
+        }
+        const streamEl = activeMessagesEl();
+        appendOperatorCrawlCard(streamEl, cRes, (routeUrl) => {
+          userInput.value = `audit ${routeUrl}`;
+          sendMessage(false);
+        }, () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      if (!bypassTokenWarn && /^(?:\/upload\b|(?:upload|attach|select)\s+(?:a\s+|another\s+)?file\b|(?:.*?\bfile\s+upload\b.*trigger.*|.*trigger.*\bfile\s+upload\b))/i.test(rawMsg)) {
+        userInput.value = "";
+        setAiIndicator("local", "File Upload Bridge \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const tabId = getOperatorTabId();
+        const fRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "files" });
+        const fileInputs = fRes?.ok && Array.isArray(fRes.data?.items) ? fRes.data.items : [];
+        const streamEl = activeMessagesEl();
+        appendOperatorUploadCard(streamEl, tabId, fileInputs, sendBg, () => {
+          streamEl.scrollTop = streamEl.scrollHeight;
+        });
+        return;
+      }
+      const vpM = !bypassTokenWarn && rawMsg.match(/^(?:test|switch\s+to|resize\s+to|set\s+viewport(?:\s+to)?)\s+(mobile|tablet|desktop)\b/i);
+      if (vpM) {
+        const preset = vpM[1].toLowerCase();
+        userInput.value = "";
+        setAiIndicator("local", `Viewport ${preset} \xB7 0 tok`);
+        addMsg("user", rawMsg);
+        const vRes = await sendBg({ action: "aiSetViewport", tabId: getOperatorTabId(), preset });
+        addMsg("assistant", vRes?.ok ? `\u{1F4F1} **Viewport \u2192 ${preset.toUpperCase()}** (${vRes.innerWidth}\xD7${vRes.innerHeight}px) \xB7 ${vRes.horizontalOverflow ? `\u26A0\uFE0F **Horizontal overflow detected** (scrollWidth ${vRes.scrollWidth}px > ${vRes.innerWidth}px)` : "\u2705 No horizontal overflow"} *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Viewport resize failed: ${vRes?.error || "Unavailable"}`);
+        return;
+      }
+      const netModeM = !bypassTokenWarn && rawMsg.match(/^(?:(?:simulate|go|set)\s+(offline|online|timeout)|(?:disable|reset)\s+(offline|network))$/i);
+      if (netModeM) {
+        const mode = (netModeM[1] || "online").toLowerCase();
+        userInput.value = "";
+        setAiIndicator("local", `Network ${mode} \xB7 0 tok`);
+        addMsg("user", rawMsg);
+        const nRes = await sendBg({ action: "aiSetNetworkMode", tabId: getOperatorTabId(), mode });
+        addMsg("assistant", nRes?.ok ? mode === "online" ? "\u{1F7E2} **Network restored to ONLINE** (all simulation rules cleared)." : `\u2708\uFE0F **Network set to ${mode.toUpperCase()}** on controlled tab *(run \`go online\` to restore)*.` : `\u26A0\uFE0F Network toggle failed: ${nRes?.error || "Unavailable"}`);
+        return;
+      }
+      const auditUrlTokenM = rawMsg.match(/^(?:open|run|visit|load|analyze|analyse|audit|inspect)\s+(https?:\/\/[^\s]+|localhost(?::\d+)?(?:\/[^\s]*)?|127\.0\.0\.1(?::\d+)?(?:\/[^\s]*)?|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/[^\s]*)?|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?)\b/i);
+      const isExplicitAuditCmd = !bypassTokenWarn && (/^(?:(?:run|do|perform|show|get)\s+(?:a\s+|full\s+)?)?(?:audit|analyze|analyse|inspect|profile)(?:\s+(?:this|the)\s+(?:page|tab|site))?$/i.test(rawMsg) || /^(?:open|run|visit|load|analyze|analyse|audit|inspect)\s+(?:https?:\/\/[^\s]+|localhost(?::\d+)?(?:\/[^\s]*)?|[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s]*)?)(?:\s+(?:and|then|&)\s+(?:analyze|analyse|audit|inspect|check(?:\s+(?:perf|performance|a11y|seo|security))?))?$/i.test(rawMsg) && /\b(?:analyze|analyse|audit|inspect|perf|performance|a11y|accessibility|seo|security)\b/i.test(rawMsg) || /^(?:check|run|show|audit|analyze|analyse)\s+(?:page\s+)?(?:perf|performance|a11y|accessibility|wcag|seo|meta(?:\s+tags)?|dom\s+health|full\s+audit|security(?:\s+audit)?)(?:\s+(?:of|on|for)\s+(?:this|the)\s+(?:page|tab))?$/i.test(rawMsg));
+      if (isExplicitAuditCmd) {
+        const targetUrl = auditUrlTokenM ? aiOp?.normalizeUrlInput ? aiOp.normalizeUrlInput(auditUrlTokenM[1]) : /^https?:\/\//i.test(auditUrlTokenM[1]) ? auditUrlTokenM[1] : `https://${auditUrlTokenM[1]}` : null;
+        const focusKind = /\b(perf|performance|speed|timings?|vitals)\b/i.test(rawMsg) ? "perf" : /\b(a11y|accessibility|wcag)\b/i.test(rawMsg) ? "a11y" : /\b(seo|meta|headings?)\b/i.test(rawMsg) ? "seo" : /\b(security|headers?|owasp|vulnerabilit)\b/i.test(rawMsg) ? "security" : "full";
+        userInput.value = "";
+        setAiIndicator("local", `Extension Audit \xB7 0 tok`);
+        addMsg("user", rawMsg);
+        showProcessHud("AUDIT", "Profiling Performance, A11y, SEO & Security\u2026");
+        const aRes = await sendBg({
+          action: "aiAuditPage",
+          url: targetUrl,
+          tabId: getOperatorTabId(),
+          forceNew: /\bnew\s+tab\b/i.test(rawMsg)
+        });
+        clearProcessHud();
+        if (!aRes?.ok || !aRes.audit) {
+          addMsg("assistant", `\u26A0\uFE0F Could not audit page: ${aRes?.error || "Unavailable on this tab"}`);
+          return;
+        }
+        syncInspectorToTab(aRes.tabId, aRes.url);
+        const streamEl = activeMessagesEl();
+        appendOperatorAuditCard(
+          streamEl,
+          { tabId: aRes.tabId, url: aRes.url, title: aRes.title, audit: aRes.audit, focusKind },
+          (mod) => openExtensionModule(aRes.tabId, mod),
+          () => {
+            streamEl.scrollTop = streamEl.scrollHeight;
+          }
+        );
+        lastExtractedSnippet = {
+          name: `Audit (${aRes.title || aRes.url})`,
+          text: JSON.stringify({
+            url: aRes.url,
+            perf: aRes.audit.perf,
+            a11yCount: aRes.audit.a11y?.issues?.length || 0,
+            a11yTop: (aRes.audit.a11y?.issues || []).slice(0, 8),
+            seo: aRes.audit.seo,
+            requestsCount: aRes.audit.requests?.length || 0
+          }, null, 2).slice(0, 6e3)
+        };
+        return;
+      }
+      const urlMatch = rawMsg.match(/(https?:\/\/[^\s]+|(?:open|run|visit|go\s+to|load|check)\s+(?:https?:\/\/)?(?:(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:\/[^\s]*)?|([a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?)))/i);
+      const isCheckElemCmd = !bypassTokenWarn && /^(?:check|find|look)\s+(?:for\s+)?(?:the\s+)?(?:button|link|element)?\s*(.+?)(?:\s+(?:on|in)\s+(?:this|the)\s+(?:page|tab))?$/i.test(rawMsg);
+      const isPageSearchCmd = !bypassTokenWarn && (Boolean(urlMatch && /^(?:open|run|visit|go\s+to|load|fetch|search|find)\b/i.test(rawMsg)) || /\b(?:search|find|scan|extract|check)\b.*\b(?:this\s+page|current\s+page|current\s+tab|the\s+page)\b/i.test(rawMsg) || isCheckElemCmd);
+      if (isPageSearchCmd) {
+        let targetUrl = null;
+        if (urlMatch) {
+          const rawToken = urlMatch[0].match(/https?:\/\/[^\s]+/i)?.[0] || urlMatch[2] && urlMatch[0].replace(/^(?:open|run|visit|go\s+to|load|check)\s+/i, "").split(/\s+/)[0] || urlMatch[3] || "";
+          targetUrl = aiOp?.normalizeUrlInput ? aiOp.normalizeUrlInput(rawToken) : /^https?:\/\//i.test(rawToken) ? rawToken : rawToken ? `https://${rawToken}` : null;
+        }
+        const qMatch = rawMsg.match(/\b(?:search(?:\s+for)?|find|look\s+for|check(?:\s+for)?|extract|about)\s+(.+?)(?:\s+(?:on|from|in)\s+(?:this|the)\s+(?:page|tab|site))?$/i);
+        const searchQuery = qMatch ? qMatch[1].replace(/^(?:the\s+)?(?:button|link|element)\s+/i, "").replace(/^["']|["']$/g, "").trim() : "";
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        const runRes = await new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage({
+              action: "aiRunPageAndSearch",
+              url: targetUrl,
+              query: searchQuery,
+              tabId: getOperatorTabId(),
+              forceNew: /\bnew\s+tab\b/i.test(rawMsg)
+            }, (r) => resolve(r));
+          } catch (e) {
+            resolve({ ok: false, error: e?.message || String(e) });
+          }
+        });
+        if (!runRes?.ok || !runRes.result) {
+          addMsg("assistant", `\u26A0\uFE0F Could not run page search: ${runRes?.error || "Unknown error"}`);
+          return;
+        }
+        if (runRes.tabId) syncInspectorToTab(runRes.tabId, runRes.result.url || "");
+        const pg = runRes.result;
+        const summaryLines = [
+          `\u{1F310} **Page**: [${pg.title || pg.url}](${pg.url})`,
+          searchQuery ? `\u{1F50E} **Query**: \`${searchQuery}\`` : "",
+          pg.matches?.length ? `**Matching snippets (${pg.matches.length}):**
+${pg.matches.slice(0, 8).map((l) => `- ${l}`).join("\n")}` : "_No direct text matches found._",
+          pg.matchingLinks?.length ? `**Matching links (${pg.matchingLinks.length}):**
+${pg.matchingLinks.slice(0, 6).map((l) => `- [${l.text || l.href}](${l.href})`).join("\n")}` : ""
+        ].filter(Boolean).join("\n\n");
+        addMsg("assistant", summaryLines);
+        if (searchQuery) {
+          const elemRes = await new Promise((resolve) => {
+            try {
+              chrome.runtime.sendMessage({
+                action: "aiFindElement",
+                tabId: runRes.tabId || window.TDM?.state?.tabId || null,
+                query: searchQuery
+              }, (r) => resolve(r));
+            } catch (_) {
+              resolve(null);
+            }
+          });
+          const topMatches = elemRes?.ok && Array.isArray(elemRes.result?.matches) ? elemRes.result.matches : [];
+          if (topMatches.length) {
+            appendConfirmClickCard(topMatches, elemRes.tabId, searchQuery);
+            return;
+          }
+        }
+        const hasKey = !!config.keys?.[config.activeProvider || "gemini"];
+        if (!hasKey && (config.activeProvider || "gemini") !== "ollama") return;
+        rawMsg = `User asked: "${rawMsg}"
 
-`));return}let ie=!t&&e.match(/^(?:get\s+details\s+(?:from|of|for)|inspect|read|extract|show\s+details\s+(?:of|for))\s+(?:the\s+)?(.+?)\s*(?:div|section|card|panel|box|container|form|table|area)\b/i);if(ie){let o=ie[1].replace(/^["']|["']$/g,"").trim();D.value="",x("user",e);let n=await new Promise(f=>{try{chrome.runtime.sendMessage({action:"aiInspectSection",tabId:window.TDM?.state?.tabId||null,query:o},u=>f(u))}catch(u){f({ok:!1,error:u?.message||String(u)})}}),l=n?.ok&&n.result?.sections;if(!l?.length){x("assistant",`\u26A0\uFE0F No visible div/section matched \`${o}\` on this page.`);return}Sn(l,n.result.url||"",o);return}let W=typeof window<"u"?window.TDMWS?.automation:null;if(W&&/^\/(record|stop|replay|save)(\s|$)/i.test(e)){if(D.value="",/^\/record\b/i.test(e)){x("user",e);let o=await W.startRecording();x("assistant",o?"\u{1F534} **Recording started** on the target tab. Interact with the page, then run `/stop`, `/replay`, or `/save <name>`.":"\u26A0\uFE0F Could not start recording on the target tab.")}else if(/^\/stop\b/i.test(e)){x("user",e);let o=W.getState();o.playing&&await W.stopPlayback(),o.recording&&await W.stopRecording();let n=W.getState();x("assistant",`\u23F9 **Stopped.** Captured **${n.stepsCount} step(s)**. Run \`/replay\` to test or \`/save My Flow\` to save.`)}else if(/^\/replay\b/i.test(e)){x("user",e),x("assistant","\u25B6 **Replaying recorded steps\u2026**");let o=await W.replay();o&&x("assistant",`\u2705 Replay finished: **${o.passed}/${o.total} passed**${o.failed?`, **${o.failed} failed**`:""} (${o.totalMs} ms).`)}else if(/^\/save\b/i.test(e)){x("user",e);let o=e.replace(/^\/save\s*/i,"").trim(),n=await W.saveRecording(o||void 0);x("assistant",n?`\u{1F4BE} Saved flow **"${n}"**.`:"\u26A0\uFE0F Save cancelled or no recorded steps.")}return}let j=(o,n="")=>{if(o&&(Ke=o,Te&&Te.refresh(),!T&&!je))try{window.TDM?.setInspectedTab?.(o,n)}catch{}},be=(o,n)=>{!T&&!je&&window.TDMWS?.switchModule?(j(o),window.TDMWS.switchModule(n)):F({action:"openMainInspector",tabId:o,module:n})};if(!t&&/^(?:\/qa\b|run\s+(?:full\s+)?qa\b)/i.test(e)){let o=e.match(/^(?:\/qa|run\s+(?:full\s+)?qa)\s+(https?:\/\/[^\s]+|localhost(?::\d+)?(?:\/[^\s]*)?|127\.0\.0\.1(?::\d+)?(?:\/[^\s]*)?|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?)/i),n=o&&i?.normalizeUrlInput?i.normalizeUrlInput(o[1]):null;D.value="",se("local","QA Pipeline \xB7 0 tok"),x("user",e),rt("QA","Running Flow Assertions + Full-Stack Audit\u2026");let l=Array.isArray(window.TDMAU?.steps)&&window.TDMAU.steps.length?window.TDMAU.steps:null,f=await F({action:"aiRunQaPipeline",url:n,tabId:Z(),steps:l});if(He(),!f?.ok){x("assistant",`\u26A0\uFE0F QA Pipeline failed: ${f?.error||"Unavailable"}`);return}j(f.tabId,f.url);let u=Se();Ks(u,f,A=>be(f.tabId,A),()=>{u.scrollTop=u.scrollHeight});return}if(!t&&/^(?:crawl(?:\s+(?:this|the)\s+(?:app|site|routes?|pages?))?|(?:scan|check)\s+all\s+(?:routes?|pages?))$/i.test(e)){D.value="",se("local","Route Crawler \xB7 0 tok"),x("user",e),rt("CRAWL","Crawling up to 7 same-origin routes\u2026");let o=await F({action:"aiCrawlRoutes",tabId:Z()});if(He(),!o?.ok){x("assistant",`\u26A0\uFE0F Route crawl failed: ${o?.error||"Unavailable"}`);return}let n=Se();Ws(n,o,l=>{D.value=`audit ${l}`,Ve(!1)},()=>{n.scrollTop=n.scrollHeight});return}if(!t&&/^(?:\/upload\b|(?:upload|attach|select)\s+(?:a\s+|another\s+)?file\b|(?:.*?\bfile\s+upload\b.*trigger.*|.*trigger.*\bfile\s+upload\b))/i.test(e)){D.value="",se("local","File Upload Bridge \xB7 0 tok"),x("user",e);let o=Z(),n=await F({action:"operatorQueryElements",tabId:o,kind:"files"}),l=n?.ok&&Array.isArray(n.data?.items)?n.data.items:[],f=Se();Ys(f,o,l,F,()=>{f.scrollTop=f.scrollHeight});return}let pe=!t&&e.match(/^(?:test|switch\s+to|resize\s+to|set\s+viewport(?:\s+to)?)\s+(mobile|tablet|desktop)\b/i);if(pe){let o=pe[1].toLowerCase();D.value="",se("local",`Viewport ${o} \xB7 0 tok`),x("user",e);let n=await F({action:"aiSetViewport",tabId:Z(),preset:o});x("assistant",n?.ok?`\u{1F4F1} **Viewport \u2192 ${o.toUpperCase()}** (${n.innerWidth}\xD7${n.innerHeight}px) \xB7 ${n.horizontalOverflow?`\u26A0\uFE0F **Horizontal overflow detected** (scrollWidth ${n.scrollWidth}px > ${n.innerWidth}px)`:"\u2705 No horizontal overflow"} *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`:`\u26A0\uFE0F Viewport resize failed: ${n?.error||"Unavailable"}`);return}let Ee=!t&&e.match(/^(?:(?:simulate|go|set)\s+(offline|online|timeout)|(?:disable|reset)\s+(offline|network))$/i);if(Ee){let o=(Ee[1]||"online").toLowerCase();D.value="",se("local",`Network ${o} \xB7 0 tok`),x("user",e);let n=await F({action:"aiSetNetworkMode",tabId:Z(),mode:o});x("assistant",n?.ok?o==="online"?"\u{1F7E2} **Network restored to ONLINE** (all simulation rules cleared).":`\u2708\uFE0F **Network set to ${o.toUpperCase()}** on controlled tab *(run \`go online\` to restore)*.`:`\u26A0\uFE0F Network toggle failed: ${n?.error||"Unavailable"}`);return}let ze=e.match(/^(?:open|run|visit|load|analyze|analyse|audit|inspect)\s+(https?:\/\/[^\s]+|localhost(?::\d+)?(?:\/[^\s]*)?|127\.0\.0\.1(?::\d+)?(?:\/[^\s]*)?|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/[^\s]*)?|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?)\b/i);if(!t&&(/^(?:(?:run|do|perform|show|get)\s+(?:a\s+|full\s+)?)?(?:audit|analyze|analyse|inspect|profile)(?:\s+(?:this|the)\s+(?:page|tab|site))?$/i.test(e)||/^(?:open|run|visit|load|analyze|analyse|audit|inspect)\s+(?:https?:\/\/[^\s]+|localhost(?::\d+)?(?:\/[^\s]*)?|[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s]*)?)(?:\s+(?:and|then|&)\s+(?:analyze|analyse|audit|inspect|check(?:\s+(?:perf|performance|a11y|seo|security))?))?$/i.test(e)&&/\b(?:analyze|analyse|audit|inspect|perf|performance|a11y|accessibility|seo|security)\b/i.test(e)||/^(?:check|run|show|audit|analyze|analyse)\s+(?:page\s+)?(?:perf|performance|a11y|accessibility|wcag|seo|meta(?:\s+tags)?|dom\s+health|full\s+audit|security(?:\s+audit)?)(?:\s+(?:of|on|for)\s+(?:this|the)\s+(?:page|tab))?$/i.test(e))){let o=ze?i?.normalizeUrlInput?i.normalizeUrlInput(ze[1]):/^https?:\/\//i.test(ze[1])?ze[1]:`https://${ze[1]}`:null,n=/\b(perf|performance|speed|timings?|vitals)\b/i.test(e)?"perf":/\b(a11y|accessibility|wcag)\b/i.test(e)?"a11y":/\b(seo|meta|headings?)\b/i.test(e)?"seo":/\b(security|headers?|owasp|vulnerabilit)\b/i.test(e)?"security":"full";D.value="",se("local","Extension Audit \xB7 0 tok"),x("user",e),rt("AUDIT","Profiling Performance, A11y, SEO & Security\u2026");let l=await F({action:"aiAuditPage",url:o,tabId:Z(),forceNew:/\bnew\s+tab\b/i.test(e)});if(He(),!l?.ok||!l.audit){x("assistant",`\u26A0\uFE0F Could not audit page: ${l?.error||"Unavailable on this tab"}`);return}j(l.tabId,l.url);let f=Se();Js(f,{tabId:l.tabId,url:l.url,title:l.title,audit:l.audit,focusKind:n},u=>be(l.tabId,u),()=>{f.scrollTop=f.scrollHeight}),Oe={name:`Audit (${l.title||l.url})`,text:JSON.stringify({url:l.url,perf:l.audit.perf,a11yCount:l.audit.a11y?.issues?.length||0,a11yTop:(l.audit.a11y?.issues||[]).slice(0,8),seo:l.audit.seo,requestsCount:l.audit.requests?.length||0},null,2).slice(0,6e3)};return}let qe=e.match(/(https?:\/\/[^\s]+|(?:open|run|visit|go\s+to|load|check)\s+(?:https?:\/\/)?(?:(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:\/[^\s]*)?|([a-z0-9.-]+\.[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?)))/i),Dn=!t&&/^(?:check|find|look)\s+(?:for\s+)?(?:the\s+)?(?:button|link|element)?\s*(.+?)(?:\s+(?:on|in)\s+(?:this|the)\s+(?:page|tab))?$/i.test(e);if(!t&&(!!(qe&&/^(?:open|run|visit|go\s+to|load|fetch|search|find)\b/i.test(e))||/\b(?:search|find|scan|extract|check)\b.*\b(?:this\s+page|current\s+page|current\s+tab|the\s+page)\b/i.test(e)||Dn)){let o=null;if(qe){let _=qe[0].match(/https?:\/\/[^\s]+/i)?.[0]||qe[2]&&qe[0].replace(/^(?:open|run|visit|go\s+to|load|check)\s+/i,"").split(/\s+/)[0]||qe[3]||"";o=i?.normalizeUrlInput?i.normalizeUrlInput(_):/^https?:\/\//i.test(_)?_:_?`https://${_}`:null}let n=e.match(/\b(?:search(?:\s+for)?|find|look\s+for|check(?:\s+for)?|extract|about)\s+(.+?)(?:\s+(?:on|from|in)\s+(?:this|the)\s+(?:page|tab|site))?$/i),l=n?n[1].replace(/^(?:the\s+)?(?:button|link|element)\s+/i,"").replace(/^["']|["']$/g,"").trim():"";D.value="",x("user",e);let f=await new Promise(_=>{try{chrome.runtime.sendMessage({action:"aiRunPageAndSearch",url:o,query:l,tabId:Z(),forceNew:/\bnew\s+tab\b/i.test(e)},ee=>_(ee))}catch(ee){_({ok:!1,error:ee?.message||String(ee)})}});if(!f?.ok||!f.result){x("assistant",`\u26A0\uFE0F Could not run page search: ${f?.error||"Unknown error"}`);return}f.tabId&&j(f.tabId,f.result.url||"");let u=f.result,A=[`\u{1F310} **Page**: [${u.title||u.url}](${u.url})`,l?`\u{1F50E} **Query**: \`${l}\``:"",u.matches?.length?`**Matching snippets (${u.matches.length}):**
-${u.matches.slice(0,8).map(_=>`- ${_}`).join(`
-`)}`:"_No direct text matches found._",u.matchingLinks?.length?`**Matching links (${u.matchingLinks.length}):**
-${u.matchingLinks.slice(0,6).map(_=>`- [${_.text||_.href}](${_.href})`).join(`
-`)}`:""].filter(Boolean).join(`
-
-`);if(x("assistant",A),l){let _=await new Promise(fe=>{try{chrome.runtime.sendMessage({action:"aiFindElement",tabId:f.tabId||window.TDM?.state?.tabId||null,query:l},Re=>fe(Re))}catch{fe(null)}}),ee=_?.ok&&Array.isArray(_.result?.matches)?_.result.matches:[];if(ee.length){qo(ee,_.tabId,l);return}}if(!!!r.keys?.[r.activeProvider||"gemini"]&&(r.activeProvider||"gemini")!=="ollama")return;e=`User asked: "${e}"
-
-Distilled data from ${u.url} (${u.title}):
+Distilled data from ${pg.url} (${pg.title}):
 Matches:
-${(u.matches||[]).slice(0,8).join(`
-`)}
+${(pg.matches || []).slice(0, 8).join("\n")}
 
 Excerpt:
-${(u.visibleText||"").slice(0,1200)}
+${(pg.visibleText || "").slice(0, 1200)}
 
-Answer concisely.`}if(e.startsWith("/image ")||e.startsWith("image: ")){let o=e.replace(/^\/(image|img)\s+/i,"").replace(/^image:\s*/i,"").trim();Cn(o);return}let Be=r.activeProvider||"gemini",Gt=r.keys[Be]||"",go=r.models[Be]||Wt[Be]?.[0]?.id||(Be==="groq"?"qwen/qwen3.8-27b":Be==="copilot"?"gpt-4o":"gemini-2.5-flash"),Fo=(o=>/^\/gold\b/i.test(o)||/\b(gold|silver|platinum|bullion|xau|xag)\b/i.test(o)?"gold":/^\/weather\b/i.test(o)||/\b(weather|temperature|forecast|climate)\b/i.test(o)?"openmeteo":/^\/aqi\b/i.test(o)||/^\/airquality\b/i.test(o)||/\b(air\s*quality|aqi|pm2\.5|pm10|pollution)\b/i.test(o)?"airquality":/^\/earthquake\b/i.test(o)||/^\/usgs\b/i.test(o)||/\b(earthquake|tremor|seismic|usgs)\b/i.test(o)?"usgs":/^\/crypto\b/i.test(o)||/\b(crypto|bitcoin|btc|ethereum|eth|solana|sol|dogecoin|doge)\b/i.test(o)?"crypto":/^\/fx\b/i.test(o)||/\b(fx|forex|exchange rate|currency rate)\b/i.test(o)||/\b(usd|eur|inr|gbp|jpy)\s*(?:to|in)\s*(usd|eur|inr|gbp|jpy)\b/i.test(o)?"frankfurter":/^\/holidays?\b/i.test(o)||/\b(public\s*holidays?|bank\s*holidays?)\b/i.test(o)?"holidays":/^\/country\b/i.test(o)||/\b(country\s*info|population\s*of|capital\s*of)\b/i.test(o)?"restcountries":/^\/fda\b/i.test(o)||/^\/drug\b/i.test(o)||/\b(fda|drug\s*recall|adverse\s*reaction)\b/i.test(o)?"openfda":/^\/trials?\b/i.test(o)||/^\/clinicaltrials\b/i.test(o)||/\b(clinical\s*trials?|study\s*on)\b/i.test(o)?"clinicaltrials":/^\/research\b/i.test(o)||/^\/openalex\b/i.test(o)||/\b(openalex|research\s*papers?|doi)\b/i.test(o)?"openalex":/^\/npm\b/i.test(o)||/\b(npm|node\s*package)\s+([a-zA-Z0-9_\-@/]+)/i.test(o)?"npm":/^\/pypi\b/i.test(o)||/\b(pypi|pip\s*package|python\s*package)\s+([a-zA-Z0-9_\-]+)/i.test(o)?"pypi":/^\/hn\b/i.test(o)||/^\/hackernews\b/i.test(o)||/\b(hacker\s*news|tech trends)\b/i.test(o)?"hackernews":/^\/cve\b/i.test(o)||/^\/security\b/i.test(o)||/\b(cve|cisa|vulnerabilit(?:y|ies)|zero-day)\b/i.test(o)?"cisa":/^\/wiki\b/i.test(o)||/according to wikipedia\b/i.test(o)?"wikipedia":/^\/worldbank\b/i.test(o)||/^\/economy\b/i.test(o)||/\bworld bank\b/i.test(o)?"worldbank":/^\/stock\b/i.test(o)?"alphavantage":/^\/(?:news|sports?)\b/i.test(o)||/\b(?:news|headlines?|breaking|sports?|sprots?|spors|cricket|football|soccer|nba|ipl|tennis|f1)\b/i.test(o)||/\btoday'?s?\b|\blatest\b/i.test(o)&&/\bnew\s+related\s+to\b/i.test(o)?"news":null)(a);if(Be==="custom"&&!String(r.endpoints?.custom||"").trim()){Ie("\u{1F517} Please set Custom AI Endpoint URL in Settings (\u2699\uFE0F)."),Io();return}if(!Gt&&Be!=="ollama"&&Be!=="custom"){if(Fo&&typeof chrome<"u"&&chrome.runtime?.sendMessage){D.value="",x("user",a),rt("DATA",`Fetching live ${Fo} feed (Zero-Key)\u2026`);let o=us(),n=await new Promise(l=>{chrome.runtime.sendMessage({action:"executeDataTool",tool:Fo,query:e,clientContext:o},f=>l(f?.ok?f.result:null))});if(He(),n?.text){x("assistant",n.text,"text",null,null,{queries:[a],sources:[{title:`\u26A1 Live Tool: ${n.tool}`,uri:n.source,snippet:n.text.slice(0,260)}]},`\u26A1 Tool: ${n.tool}`);return}}Ie(`\u{1F511} Please set API key for ${Be.toUpperCase()} in Settings (\u2699\uFE0F).`),Io();return}let Ls=zt(),Ms=!ue&&r.includeMemory!==!1,bo=[];if(st?.isEnabled("activeTab")&&window.TDM?.state?.tabUrl&&bo.push(`Active Tab: ${window.TDM.state.tabUrl}`),st?.isEnabled("selectedReq")&&window.TDM?.state?.selectedId){let o=(window.TDM.state.all||[]).find(n=>n.id===window.TDM.state.selectedId);o&&bo.push(`Selected API: ${o.method} ${o.url} (${o.statusCode??"pending"})`)}if(st?.isEnabled("pageErrors")&&Array.isArray(window.TDM?.state?.all)){let o=window.TDM.state.all.filter(n=>n.type==="error"||n.statusCode>=400).slice(0,3);o.length&&bo.push(`Recent Errors: ${o.map(n=>`${n.statusCode||"ERR"} ${n.url||n.message||""}`).join(" | ")}`)}bo.length&&!ue&&(e=`[Context]
-${bo.join(`
-`)}
+Answer concisely.`;
+      }
+      if (rawMsg.startsWith("/image ") || rawMsg.startsWith("image: ")) {
+        const imgPrompt = rawMsg.replace(/^\/(image|img)\s+/i, "").replace(/^image:\s*/i, "").trim();
+        generateAiImage(imgPrompt);
+        return;
+      }
+      const prov = config.activeProvider || "gemini";
+      const apiKey = config.keys[prov] || "";
+      const model = config.models[prov] || PROVIDER_MODELS[prov]?.[0]?.id || (prov === "groq" ? "qwen/qwen3.8-27b" : prov === "copilot" ? "gpt-4o" : "gemini-2.5-flash");
+      const detectZeroKeyTool = (txt) => {
+        if (/^\/gold\b/i.test(txt) || /\b(gold|silver|platinum|bullion|xau|xag)\b/i.test(txt)) return "gold";
+        if (/^\/weather\b/i.test(txt) || /\b(weather|temperature|forecast|climate)\b/i.test(txt)) return "openmeteo";
+        if (/^\/aqi\b/i.test(txt) || /^\/airquality\b/i.test(txt) || /\b(air\s*quality|aqi|pm2\.5|pm10|pollution)\b/i.test(txt)) return "airquality";
+        if (/^\/earthquake\b/i.test(txt) || /^\/usgs\b/i.test(txt) || /\b(earthquake|tremor|seismic|usgs)\b/i.test(txt)) return "usgs";
+        if (/^\/crypto\b/i.test(txt) || /\b(crypto|bitcoin|btc|ethereum|eth|solana|sol|dogecoin|doge)\b/i.test(txt)) return "crypto";
+        if (/^\/fx\b/i.test(txt) || /\b(fx|forex|exchange rate|currency rate)\b/i.test(txt) || /\b(usd|eur|inr|gbp|jpy)\s*(?:to|in)\s*(usd|eur|inr|gbp|jpy)\b/i.test(txt)) return "frankfurter";
+        if (/^\/holidays?\b/i.test(txt) || /\b(public\s*holidays?|bank\s*holidays?)\b/i.test(txt)) return "holidays";
+        if (/^\/country\b/i.test(txt) || /\b(country\s*info|population\s*of|capital\s*of)\b/i.test(txt)) return "restcountries";
+        if (/^\/fda\b/i.test(txt) || /^\/drug\b/i.test(txt) || /\b(fda|drug\s*recall|adverse\s*reaction)\b/i.test(txt)) return "openfda";
+        if (/^\/trials?\b/i.test(txt) || /^\/clinicaltrials\b/i.test(txt) || /\b(clinical\s*trials?|study\s*on)\b/i.test(txt)) return "clinicaltrials";
+        if (/^\/research\b/i.test(txt) || /^\/openalex\b/i.test(txt) || /\b(openalex|research\s*papers?|doi)\b/i.test(txt)) return "openalex";
+        if (/^\/npm\b/i.test(txt) || /\b(npm|node\s*package)\s+([a-zA-Z0-9_\-@/]+)/i.test(txt)) return "npm";
+        if (/^\/pypi\b/i.test(txt) || /\b(pypi|pip\s*package|python\s*package)\s+([a-zA-Z0-9_\-]+)/i.test(txt)) return "pypi";
+        if (/^\/hn\b/i.test(txt) || /^\/hackernews\b/i.test(txt) || /\b(hacker\s*news|tech trends)\b/i.test(txt)) return "hackernews";
+        if (/^\/cve\b/i.test(txt) || /^\/security\b/i.test(txt) || /\b(cve|cisa|vulnerabilit(?:y|ies)|zero-day)\b/i.test(txt)) return "cisa";
+        if (/^\/wiki\b/i.test(txt) || /according to wikipedia\b/i.test(txt)) return "wikipedia";
+        if (/^\/worldbank\b/i.test(txt) || /^\/economy\b/i.test(txt) || /\bworld bank\b/i.test(txt)) return "worldbank";
+        if (/^\/stock\b/i.test(txt)) return "alphavantage";
+        if (/^\/(?:news|sports?)\b/i.test(txt) || /\b(?:news|headlines?|breaking|sports?|sprots?|spors|cricket|football|soccer|nba|ipl|tennis|f1)\b/i.test(txt) || /\btoday'?s?\b|\blatest\b/i.test(txt) && /\bnew\s+related\s+to\b/i.test(txt)) return "news";
+        return null;
+      };
+      const zeroKeyPre = detectZeroKeyTool(userRawMsg);
+      if (prov === "custom" && !String(config.endpoints?.custom || "").trim()) {
+        showErr("\u{1F517} Please set Custom AI Endpoint URL in Settings (\u2699\uFE0F).");
+        openLockModal();
+        return;
+      }
+      if (!apiKey && prov !== "ollama" && prov !== "custom") {
+        if (zeroKeyPre && typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+          userInput.value = "";
+          addMsg("user", userRawMsg);
+          showProcessHud("DATA", `Fetching live ${zeroKeyPre} feed (Zero-Key)\u2026`);
+          const ctx = getBrowserContext();
+          const zRes = await new Promise((resolve) => {
+            chrome.runtime.sendMessage({ action: "executeDataTool", tool: zeroKeyPre, query: rawMsg, clientContext: ctx }, (r) => resolve(r?.ok ? r.result : null));
+          });
+          clearProcessHud();
+          if (zRes?.text) {
+            addMsg("assistant", zRes.text, "text", null, null, { queries: [userRawMsg], sources: [{ title: `\u26A1 Live Tool: ${zRes.tool}`, uri: zRes.source, snippet: zRes.text.slice(0, 260) }] }, `\u26A1 Tool: ${zRes.tool}`);
+            return;
+          }
+        }
+        showErr(`\u{1F511} Please set API key for ${prov.toUpperCase()} in Settings (\u2699\uFE0F).`);
+        openLockModal();
+        return;
+      }
+      const sess = getActiveSession();
+      const includeMemory = !operatorMode && config.includeMemory !== false;
+      const ctxParts = [];
+      if (contextChipsCtrl?.isEnabled("activeTab") && window.TDM?.state?.tabUrl) {
+        ctxParts.push(`Active Tab: ${window.TDM.state.tabUrl}`);
+      }
+      if (contextChipsCtrl?.isEnabled("selectedReq") && window.TDM?.state?.selectedId) {
+        const selReq = (window.TDM.state.all || []).find((r) => r.id === window.TDM.state.selectedId);
+        if (selReq) ctxParts.push(`Selected API: ${selReq.method} ${selReq.url} (${selReq.statusCode ?? "pending"})`);
+      }
+      if (contextChipsCtrl?.isEnabled("pageErrors") && Array.isArray(window.TDM?.state?.all)) {
+        const errs = window.TDM.state.all.filter((r) => r.type === "error" || r.statusCode >= 400).slice(0, 3);
+        if (errs.length) ctxParts.push(`Recent Errors: ${errs.map((e) => `${e.statusCode || "ERR"} ${e.url || e.message || ""}`).join(" | ")}`);
+      }
+      if (ctxParts.length && !operatorMode) {
+        rawMsg = `[Context]
+${ctxParts.join("\n")}
 
-${e}`);let jo=[],Is="";if(ue){let o=Z(),n=[];if(i?.loadTabContext){let u=await i.loadTabContext(o);if(u?.url||u?.lastDigest){let A=(u.trail||[]).map(w=>w.via).join(" -> ");n.push(`Tab: ${u.url} (${u.title})${A?`
-Trail: ${A}`:""}${u.lastDigest?`
-Excerpt: ${u.lastDigest.slice(0,500)}`:""}`)}}if(/\b(table|analytics|chart|metric|summary|report|rows?|records?|audit)\b/i.test(a)){let u=await F({action:"aiExtractTables",tabId:o});if(u?.ok&&Array.isArray(u.tables)&&u.tables.length){let A=u.tables.map((w,_)=>`Table ${_+1}:
-${w.rows.slice(0,60).map(ee=>ee.join(" | ")).join(`
-`)}`).join(`
+${rawMsg}`;
+      }
+      let operatorLiveActionMap = [];
+      let operatorControlContext = "";
+      if (operatorMode) {
+        const opTid = getOperatorTabId();
+        const ctxBlocks = [];
+        if (aiOp?.loadTabContext) {
+          const tabCtx = await aiOp.loadTabContext(opTid);
+          if (tabCtx?.url || tabCtx?.lastDigest) {
+            const trailStr = (tabCtx.trail || []).map((t) => t.via).join(" -> ");
+            ctxBlocks.push(`Tab: ${tabCtx.url} (${tabCtx.title})${trailStr ? `
+Trail: ${trailStr}` : ""}${tabCtx.lastDigest ? `
+Excerpt: ${tabCtx.lastDigest.slice(0, 500)}` : ""}`);
+          }
+        }
+        if (/\b(table|analytics|chart|metric|summary|report|rows?|records?|audit)\b/i.test(userRawMsg)) {
+          const tRes = await sendBg({ action: "aiExtractTables", tabId: opTid });
+          if (tRes?.ok && Array.isArray(tRes.tables) && tRes.tables.length) {
+            const csv = tRes.tables.map((tb, idx) => `Table ${idx + 1}:
+${tb.rows.slice(0, 60).map((r) => r.join(" | ")).join("\n")}`).join("\n\n");
+            lastExtractedSnippet = { name: `Tables (${tRes.tables.length})`, text: csv.slice(0, 6e3) };
+          }
+        }
+        if (lastExtractedSnippet?.text) {
+          ctxBlocks.push(`[EXTRACTED PAGE DATA - ${lastExtractedSnippet.name}]:
+${lastExtractedSnippet.text.slice(0, 4200)}`);
+        }
+        const [mapRes, inpRes] = await Promise.all([
+          sendBg({ action: "aiGetActionMap", tabId: opTid }),
+          sendBg({ action: "operatorQueryElements", tabId: opTid, kind: "inputs" })
+        ]);
+        if (mapRes?.ok && mapRes.result?.items?.length) {
+          operatorLiveActionMap = mapRes.result.items;
+          const mapLines = operatorLiveActionMap.slice(0, 35).map((it) => `[${it.idx}] ${it.tag.toUpperCase()} "${it.text}" (${it.selector})`);
+          ctxBlocks.push(`[CLICKABLE ELEMENTS]:
+${mapLines.join("\n")}`);
+        }
+        if (inpRes?.ok && inpRes.data?.items?.length) {
+          const visibleInps = inpRes.data.items.filter((it) => it.visible !== false);
+          if (visibleInps.length) {
+            const inpLines = visibleInps.slice(0, 15).map((it) => `- <${it.tag}${it.type ? ` type="${it.type}"` : ""}> label="${it.label || it.name || it.selector}" selector="${it.selector}" value="${it.value || ""}"`);
+            ctxBlocks.push(`[VISIBLE INPUT FIELDS]:
+${inpLines.join("\n")}`);
+          }
+        }
+        if (ctxBlocks.length) {
+          rawMsg = `${ctxBlocks.join("\n\n")}
 
-`);Oe={name:`Tables (${u.tables.length})`,text:A.slice(0,6e3)}}}Oe?.text&&n.push(`[EXTRACTED PAGE DATA - ${Oe.name}]:
-${Oe.text.slice(0,4200)}`);let[l,f]=await Promise.all([F({action:"aiGetActionMap",tabId:o}),F({action:"operatorQueryElements",tabId:o,kind:"inputs"})]);if(l?.ok&&l.result?.items?.length){jo=l.result.items;let u=jo.slice(0,35).map(A=>`[${A.idx}] ${A.tag.toUpperCase()} "${A.text}" (${A.selector})`);n.push(`[CLICKABLE ELEMENTS]:
-${u.join(`
-`)}`)}if(f?.ok&&f.data?.items?.length){let u=f.data.items.filter(A=>A.visible!==!1);if(u.length){let A=u.slice(0,15).map(w=>`- <${w.tag}${w.type?` type="${w.type}"`:""}> label="${w.label||w.name||w.selector}" selector="${w.selector}" value="${w.value||""}"`);n.push(`[VISIBLE INPUT FIELDS]:
-${A.join(`
-`)}`)}}n.length&&(e=`${n.join(`
-
-`)}
-
-Task: ${a}`),Is=`
+Task: ${userRawMsg}`;
+        }
+        operatorControlContext = `
 
 [OPERATOR CONTROL CONTRACT]: You are operating directly inside TDM Browser Operator Mode with live DOM access. ONLY output JSON action lines when the user EXPLICITLY instructs a browser action (fill, set, change, type, click, press, select, open). If the user sends an unclear fragment, random word, or question without an action verb, DO NOT guess form fills or click random fields \u2014 reply briefly in plain English asking what they want. NEVER emit <think>, <tool_call>, <function=...>, or web_search XML tags. When an action IS explicitly requested, output compact JSON action lines (each JSON object on its own line) using ONLY visible fields/elements listed above:
 {"fill": "<field label or selector>", "value": "<value>"}
 {"click": <1-based CLICKABLE ELEMENTS index>}
 {"clickText": "<button or link label>"}
 {"clickSelector": "<selector>"}
-(For <input type="date">, always format value as YYYY-MM-DD). When asked for analytics/charts/insights, compute them directly from the [EXTRACTED PAGE DATA] provided above.`}let Rn=Ms?Ls.messages.filter(o=>o.role!=="system").map(o=>o.content).join(" "):"",Pn=(r.systemPrompt||"")+" "+Rn+" "+e,Ds=Math.ceil(Pn.length/4);if(Ds>5e3&&!t){qt=e,ht(),cs&&(cs.textContent=`Your prompt + context contains approximately ~${Ds.toLocaleString()} input tokens (> 5,000 safety threshold). Sending this will consume high AI quota. Would you like to proceed or cancel?`),Lo&&(Lo.style.display="flex"),mt.classList.add("open");return}let ct=us(),Ht=Fo,Vt=!!Ht||/^\/search\s+/i.test(a)||/\b(search web|search google|check mdn|latest doc|docs for|find online)\b/i.test(a)||!ue&&(r.webSearch===!0||/https?:\/\//i.test(a)||/\b(today|tonight|yesterday|tomorrow|current\s*price|live\s*price|market\s*price|latest\s*price|news\s*today|today's)\b/i.test(a)),Ta="",Aa=null;if(r.autoRag!==!1&&$&&$.length>0){let o=O(e,2);o.length>0&&(Aa=`\u{1F4C1} Vault: ${[...new Set(o.map(l=>l.docName))].join(", ")}`,Ta=`[RELEVANT VAULT KNOWLEDGE]:
-`+o.map(l=>`From Document "${l.docName}":
-"${l.text}"`).join(`
-
-`)+`
-
-`)}qt=null,D.value="",ba(),J=!0,Nt(Ht?`\u26A1 Querying Live Data Tool: ${Ht.toUpperCase()}...`:Vt?"\u{1F310} STARAGENT querying live web sources...":Aa?"\u{1F4C1} STARAGENT analyzing Vault & synthesizing...":"\u26A1 STARAGENT synthesizing response...");let Ea="",Jt="",La=null,Ma=null;if(Ht)try{let o=await new Promise(n=>{typeof chrome<"u"&&chrome.runtime?.sendMessage?chrome.runtime.sendMessage({action:"executeDataTool",tool:Ht,query:e,clientContext:ct},l=>n(l?.ok?l.result:null)):n(null)});o&&o.text&&(Ma=`\u26A1 Tool: ${o.tool}`,Jt=o.text,La={title:`\u26A1 Live Tool: ${o.tool}`,uri:o.source,snippet:o.text.slice(0,300)},Ea=`[VERIFIED REAL-TIME DATA SOURCE - ${o.tool} (${o.source})]:
-${o.text}
+(For <input type="date">, always format value as YYYY-MM-DD). When asked for analytics/charts/insights, compute them directly from the [EXTRACTED PAGE DATA] provided above.`;
+      }
+      const pastContext = includeMemory ? sess.messages.filter((m) => m.role !== "system").map((m) => m.content).join(" ") : "";
+      const fullPromptText = (config.systemPrompt || "") + " " + pastContext + " " + rawMsg;
+      const estimatedTokens = Math.ceil(fullPromptText.length / 4);
+      if (estimatedTokens > 5e3 && !bypassTokenWarn) {
+        pendingWarnMsg = rawMsg;
+        hideAllOverlayCards();
+        if (tokenWarnText) {
+          tokenWarnText.textContent = `Your prompt + context contains approximately ~${estimatedTokens.toLocaleString()} input tokens (> 5,000 safety threshold). Sending this will consume high AI quota. Would you like to proceed or cancel?`;
+        }
+        if (tokenWarnForm) tokenWarnForm.style.display = "flex";
+        overlay.classList.add("open");
+        return;
+      }
+      const clientContext = getBrowserContext();
+      const detectedTool = zeroKeyPre;
+      const isExplicitWeb = Boolean(detectedTool) || /^\/search\s+/i.test(userRawMsg) || /\b(search web|search google|check mdn|latest doc|docs for|find online)\b/i.test(userRawMsg) || !operatorMode && (config.webSearch === true || /https?:\/\//i.test(userRawMsg) || /\b(today|tonight|yesterday|tomorrow|current\s*price|live\s*price|market\s*price|latest\s*price|news\s*today|today's)\b/i.test(userRawMsg));
+      let ragContext = "";
+      let ragBadge = null;
+      if (config.autoRag !== false && docs && docs.length > 0) {
+        const relevantChunks = searchDocumentChunks(rawMsg, 2);
+        if (relevantChunks.length > 0) {
+          const uniqueNames = [...new Set(relevantChunks.map((c) => c.docName))];
+          ragBadge = `\u{1F4C1} Vault: ${uniqueNames.join(", ")}`;
+          ragContext = "[RELEVANT VAULT KNOWLEDGE]:\n" + relevantChunks.map((c) => `From Document "${c.docName}":
+"${c.text}"`).join("\n\n") + "\n\n";
+        }
+      }
+      pendingWarnMsg = null;
+      userInput.value = "";
+      clearTemplate();
+      isWaiting = true;
+      if (detectedTool) {
+        showTyping(`\u26A1 Querying Live Data Tool: ${detectedTool.toUpperCase()}...`);
+      } else if (isExplicitWeb) {
+        showTyping("\u{1F310} STARAGENT querying live web sources...");
+      } else if (ragBadge) {
+        showTyping("\u{1F4C1} STARAGENT analyzing Vault & synthesizing...");
+      } else {
+        showTyping("\u26A1 STARAGENT synthesizing response...");
+      }
+      let toolFactContext = "";
+      let liveToolRawText = "";
+      let liveToolSource = null;
+      let liveToolBadge = null;
+      if (detectedTool) {
+        try {
+          const toolResponse = await new Promise((resolve) => {
+            if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+              chrome.runtime.sendMessage({
+                action: "executeDataTool",
+                tool: detectedTool,
+                query: rawMsg,
+                clientContext
+              }, (r) => resolve(r?.ok ? r.result : null));
+            } else {
+              resolve(null);
+            }
+          });
+          if (toolResponse && toolResponse.text) {
+            liveToolBadge = `\u26A1 Tool: ${toolResponse.tool}`;
+            liveToolRawText = toolResponse.text;
+            liveToolSource = {
+              title: `\u26A1 Live Tool: ${toolResponse.tool}`,
+              uri: toolResponse.source,
+              snippet: toolResponse.text.slice(0, 300)
+            };
+            toolFactContext = `[VERIFIED REAL-TIME DATA SOURCE - ${toolResponse.tool} (${toolResponse.source})]:
+${toolResponse.text}
 Use these exact, verified numbers and facts to answer the user query accurately without assumptions.
 
-`,Nt(`\u26A1 STARAGENT synthesizing verified ${o.tool} data...`))}catch{}x("user",a,"text",null,null,null,Ma||Aa);let On=Ms?Ls.messages.filter(o=>o.role!=="system").map(o=>({role:o.role,content:o.content})):[{role:"user",content:e}],zn=`[SYSTEM NOTICE: CURRENT REAL-TIME TEMPORAL & GEOGRAPHIC CONTEXT]
-Today's Date: ${ct.date}
-Current Time: ${ct.time} (${ct.timezone})
-Current Year: ${ct.year}
-Browser Location: ${ct.city} (Lat: ${ct.latitude}, Lon: ${ct.longitude})
+`;
+            showTyping(`\u26A1 STARAGENT synthesizing verified ${toolResponse.tool} data...`);
+          }
+        } catch (_) {
+        }
+      }
+      addMsg("user", userRawMsg, "text", null, null, null, liveToolBadge || ragBadge);
+      const historyTurns = includeMemory ? sess.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })) : [{ role: "user", content: rawMsg }];
+      const temporalNotice = `[SYSTEM NOTICE: CURRENT REAL-TIME TEMPORAL & GEOGRAPHIC CONTEXT]
+Today's Date: ${clientContext.date}
+Current Time: ${clientContext.time} (${clientContext.timezone})
+Current Year: ${clientContext.year}
+Browser Location: ${clientContext.city} (Lat: ${clientContext.latitude}, Lon: ${clientContext.longitude})
 You are STARAGENT with live real-time internet search and zero-key API tools enabled. Never claim to lack internet access or current knowledge.
 
-`,Nn=r.systemPrompt||P.systemPrompt,Ia=zn+Nn+Is;Ea&&(Ia+=`
+`;
+      const baseSystemPrompt = config.systemPrompt || DEFAULT_CONFIG.systemPrompt;
+      let combinedSystemPrompt = temporalNotice + baseSystemPrompt + operatorControlContext;
+      if (toolFactContext) combinedSystemPrompt += "\n\n" + toolFactContext;
+      if (ragContext) combinedSystemPrompt += "\n\n" + ragContext;
+      const maybeExecuteOperatorReplyActions = async (replyText) => {
+        if (!operatorMode || !aiOp?.parseAiActionPlan || !replyText) return;
+        const plan = aiOp.parseAiActionPlan(replyText, operatorLiveActionMap);
+        if (!plan.length) return;
+        const opTid = getOperatorTabId();
+        const logs = [];
+        for (const act of plan) {
+          if (act.type === "fill") {
+            const r = await sendBg({ action: "aiFillField", tabId: opTid, fieldQuery: act.fieldQuery, value: act.value, submit: false });
+            if (r?.ok) {
+              const warn = r.filled?.verified === false ? ` *(\u26A0\uFE0F DOM readback: \`${r.filled?.actualValue || "empty"}\`)*` : "";
+              logs.push(`\u2705 Filled **${act.fieldQuery}** \u2192 \`${r.filled?.value || act.value}\`${warn}`);
+            } else {
+              logs.push(`\u26A0\uFE0F Fill **${act.fieldQuery}**: ${r?.error || "failed"}`);
+            }
+          } else if (act.type === "click" && act.item) {
+            if (act.item.isDestructive) appendConfirmClickCard([act.item], opTid, act.item.text);
+            else {
+              await executeConfirmedClick({ ...act.item, tabId: opTid, query: act.item.text });
+            }
+          } else if (act.type === "clickText" && act.query) {
+            const fRes = await sendBg({ action: "aiFindElement", tabId: opTid, query: act.query });
+            const matches = fRes?.ok && Array.isArray(fRes.result?.matches) ? fRes.result.matches : [];
+            if (matches.length === 1 && !matches[0].isDestructive) {
+              await executeConfirmedClick({ ...matches[0], tabId: opTid, query: act.query });
+            } else if (matches.length) {
+              appendConfirmClickCard(matches, opTid, act.query);
+            } else {
+              logs.push(`\u26A0\uFE0F No clickable element matched **${act.query}**`);
+            }
+          } else if (act.type === "clickSelector") {
+            const r = await sendBg({ action: "operatorElementAction", tabId: opTid, op: "click", selector: act.selector });
+            logs.push(r?.ok ? `\u2705 Clicked \`${act.selector}\`` : `\u26A0\uFE0F Click \`${act.selector}\`: ${r?.error || "failed"}`);
+            const streamEl = activeMessagesEl();
+            if (r?.ok && r.revealedJson != null) {
+              lastExtractedSnippet = { name: `Revealed JSON (${act.selector})`, text: JSON.stringify(r.revealedJson, null, 2).slice(0, 6e3) };
+              appendOperatorJsonResultCard(
+                streamEl,
+                { title: `Expanded JSON (${act.selector})`, path: "$", matches: [r.revealedJson], sourceUrl: act.selector },
+                () => {
+                  streamEl.scrollTop = streamEl.scrollHeight;
+                }
+              );
+            } else if (r?.ok && r.revealedText) {
+              lastExtractedSnippet = { name: `Revealed (${act.selector})`, text: r.revealedText };
+              appendOperatorRevealedCard(streamEl, act.selector, r.revealedText, () => {
+                streamEl.scrollTop = streamEl.scrollHeight;
+              });
+            }
+          }
+        }
+        if (logs.length) addMsg("assistant", logs.join("\n"));
+      };
+      const formatOperatorDisplayReply = (txt) => {
+        if (!operatorMode || !aiOp?.parseAiActionPlan) return txt;
+        const cleaned = String(txt || "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, "").replace(/```(?:json)?[\s\S]*?```/gi, "").replace(/\{\s*"(?:fill|click|clickText|clickSelector|steps|action|type)"\s*:[^}]+\}\s*/g, "").trim();
+        const plan = aiOp.parseAiActionPlan(txt, operatorLiveActionMap);
+        if (!plan.length) {
+          return cleaned || "\u26A0\uFE0F Could not determine an action from that input. Try `extract tables`, `fill <field> with <value>`, or `click <button>`.";
+        }
+        return cleaned || "\u2699\uFE0F Executing requested browser actions\u2026";
+      };
+      const messages = [
+        { role: "system", content: combinedSystemPrompt },
+        ...historyTurns
+      ];
+      const injectToolSource = (groundingObj) => {
+        if (!liveToolSource) return groundingObj;
+        const g = groundingObj || { queries: [], sources: [] };
+        if (!g.sources) g.sources = [];
+        g.sources.unshift(liveToolSource);
+        return g;
+      };
+      const tdmSettings = await storageGet("tdm_settings") || {};
+      let outgoing = messages;
+      if (tdmSettings.aiRedactPII !== false && window.TDMLib && typeof window.TDMLib.redactPII === "function") {
+        let redactions = 0;
+        outgoing = messages.map((m) => {
+          if (m.role === "system" || typeof m.content !== "string") return m;
+          const red = window.TDMLib.redactPII(m.content);
+          if (red !== m.content) redactions += (red.match(/\[REDACTED /g) || []).length;
+          return red === m.content ? m : { ...m, content: red };
+        });
+        if (redactions) showToast(`\u{1F512} ${redactions} sensitive value${redactions > 1 ? "s" : ""} redacted before sending`);
+      }
+      const canStream = tdmSettings.aiStreaming !== false && !isExplicitWeb && !detectedTool && typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.connect === "function";
+      const endpointUrl = config.endpoints?.[prov] || "";
+      const nonStreaming = () => {
+        chrome.runtime.sendMessage({
+          action: "aiCompletion",
+          provider: prov,
+          apiKey,
+          model,
+          endpointUrl,
+          messages: outgoing,
+          webSearch: isExplicitWeb,
+          clientContext
+        }, async (res) => {
+          const lastErr = chrome.runtime.lastError;
+          if (lastErr || !res?.ok) {
+            try {
+              const fallbackRes = await directAiCompletion(prov, apiKey, model, outgoing, isExplicitWeb);
+              isWaiting = false;
+              removeTyping();
+              const fbText = (fallbackRes.reply || "").trim() || liveToolRawText;
+              if (!fbText) {
+                showErr("Error: Provider returned an empty response. Try switching model or rechecking Settings (\u2699\uFE0F).");
+                return;
+              }
+              addMsg("assistant", formatOperatorDisplayReply(fbText), "text", null, null, injectToolSource(fallbackRes.grounding));
+              updateUsageStats(1, 150);
+              await maybeExecuteOperatorReplyActions(fbText);
+            } catch (directErr) {
+              isWaiting = false;
+              removeTyping();
+              if (liveToolRawText) {
+                addMsg("assistant", liveToolRawText, "text", null, null, injectToolSource(null), liveToolBadge);
+                return;
+              }
+              const msgText = directErr?.message || res?.error || (lastErr && lastErr.message !== "The message port closed before a response was received." ? lastErr.message : null) || "API key invalid or request failed. Please check AI Settings (\u2699\uFE0F).";
+              showErr("Error: " + msgText);
+            }
+            return;
+          }
+          isWaiting = false;
+          removeTyping();
+          const replyText = (res.result?.reply || "").trim() || liveToolRawText;
+          if (!replyText) {
+            showErr("Error: Provider returned an empty response. Try again or switch model in Settings (\u2699\uFE0F).");
+            return;
+          }
+          addMsg("assistant", formatOperatorDisplayReply(replyText), "text", null, null, injectToolSource(res.result?.grounding));
+          updateUsageStats(1, res.result?.usage?.total_tokens || 150);
+          await maybeExecuteOperatorReplyActions(replyText);
+        });
+      };
+      const streaming = () => {
+        let acc = "";
+        let finished = false;
+        let port;
+        try {
+          port = chrome.runtime.connect({ name: "tdm-ai-stream" });
+        } catch (_) {
+          return nonStreaming();
+        }
+        const bubble = () => shadow.getElementById("gcbTyping")?.querySelector(".gcb-bubble");
+        const paint = () => {
+          const b = bubble();
+          if (!b) return;
+          b.innerHTML = renderMarkdown(acc) + '<span class="gcb-dots"><span>.</span><span>.</span><span>.</span></span>';
+          const streamTarget = activeMessagesEl();
+          if (streamTarget) streamTarget.scrollTop = streamTarget.scrollHeight;
+        };
+        let raf = null;
+        port.onMessage.addListener((m) => {
+          if (!m || finished) return;
+          if (m.type === "delta") {
+            acc += m.text || "";
+            if (!raf) raf = requestAnimationFrame(() => {
+              raf = null;
+              paint();
+            });
+          } else if (m.type === "done") {
+            finished = true;
+            try {
+              port.disconnect();
+            } catch (_) {
+            }
+            isWaiting = false;
+            removeTyping();
+            const finalReply = acc.trim() || liveToolRawText;
+            if (!finalReply) {
+              showErr("Error: Provider returned an empty streamed response. Falling back or try again.");
+              return;
+            }
+            addMsg("assistant", formatOperatorDisplayReply(finalReply), "text", null, null, injectToolSource(null));
+            updateUsageStats(1, m.usage?.total_tokens || Math.ceil((acc.length + rawMsg.length) / 4));
+            maybeExecuteOperatorReplyActions(finalReply);
+          } else if (m.type === "error") {
+            finished = true;
+            try {
+              port.disconnect();
+            } catch (_) {
+            }
+            if (acc.trim()) {
+              isWaiting = false;
+              removeTyping();
+              const partReply = acc.trim();
+              addMsg("assistant", formatOperatorDisplayReply(partReply), "text", null, null, injectToolSource(null));
+              showErr("Stream interrupted: " + m.error);
+              maybeExecuteOperatorReplyActions(partReply);
+            } else {
+              nonStreaming();
+            }
+          }
+        });
+        port.onDisconnect.addListener(() => {
+          if (finished) return;
+          finished = true;
+          if (acc.trim()) {
+            const partReply = acc.trim();
+            isWaiting = false;
+            removeTyping();
+            addMsg("assistant", formatOperatorDisplayReply(partReply), "text", null, null, injectToolSource(null));
+            maybeExecuteOperatorReplyActions(partReply);
+          } else nonStreaming();
+        });
+        port.postMessage({ action: "start", provider: prov, apiKey, model, endpointUrl, messages: outgoing, temperature: 0.7 });
+      };
+      try {
+        if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+          if (canStream) streaming();
+          else nonStreaming();
+        } else {
+          const fallbackRes = await directAiCompletion(prov, apiKey, model, messages, isExplicitWeb);
+          isWaiting = false;
+          removeTyping();
+          addMsg("assistant", formatOperatorDisplayReply(fallbackRes.reply), "text", null, null, injectToolSource(fallbackRes.grounding));
+          updateUsageStats(1, 150);
+          await maybeExecuteOperatorReplyActions(fallbackRes.reply);
+        }
+      } catch (err) {
+        try {
+          const fallbackRes = await directAiCompletion(prov, apiKey, model, messages, isExplicitWeb);
+          isWaiting = false;
+          removeTyping();
+          addMsg("assistant", formatOperatorDisplayReply(fallbackRes.reply), "text", null, null, injectToolSource(fallbackRes.grounding));
+          updateUsageStats(1, 150);
+          await maybeExecuteOperatorReplyActions(fallbackRes.reply);
+        } catch (directErr) {
+          isWaiting = false;
+          removeTyping();
+          showErr("Error: " + (directErr?.message || err?.message || "Failed to contact AI API"));
+        }
+      }
+    }
+    function exportChatMarkdown() {
+      const sess = getActiveSession();
+      if (!sess || !sess.messages || sess.messages.length === 0) {
+        showToast("No messages to export");
+        return;
+      }
+      let md = `# STARAGENT - ${sess.title || "Chat Session"}
 
-`+Ea),Ta&&(Ia+=`
-
-`+Ta);let kt=async o=>{if(!ue||!i?.parseAiActionPlan||!o)return;let n=i.parseAiActionPlan(o,jo);if(!n.length)return;let l=Z(),f=[];for(let u of n)if(u.type==="fill"){let A=await F({action:"aiFillField",tabId:l,fieldQuery:u.fieldQuery,value:u.value,submit:!1});if(A?.ok){let w=A.filled?.verified===!1?` *(\u26A0\uFE0F DOM readback: \`${A.filled?.actualValue||"empty"}\`)*`:"";f.push(`\u2705 Filled **${u.fieldQuery}** \u2192 \`${A.filled?.value||u.value}\`${w}`)}else f.push(`\u26A0\uFE0F Fill **${u.fieldQuery}**: ${A?.error||"failed"}`)}else if(u.type==="click"&&u.item)u.item.isDestructive?qo([u.item],l,u.item.text):await Ut({...u.item,tabId:l,query:u.item.text});else if(u.type==="clickText"&&u.query){let A=await F({action:"aiFindElement",tabId:l,query:u.query}),w=A?.ok&&Array.isArray(A.result?.matches)?A.result.matches:[];w.length===1&&!w[0].isDestructive?await Ut({...w[0],tabId:l,query:u.query}):w.length?qo(w,l,u.query):f.push(`\u26A0\uFE0F No clickable element matched **${u.query}**`)}else if(u.type==="clickSelector"){let A=await F({action:"operatorElementAction",tabId:l,op:"click",selector:u.selector});f.push(A?.ok?`\u2705 Clicked \`${u.selector}\``:`\u26A0\uFE0F Click \`${u.selector}\`: ${A?.error||"failed"}`);let w=Se();A?.ok&&A.revealedJson!=null?(Oe={name:`Revealed JSON (${u.selector})`,text:JSON.stringify(A.revealedJson,null,2).slice(0,6e3)},Tt(w,{title:`Expanded JSON (${u.selector})`,path:"$",matches:[A.revealedJson],sourceUrl:u.selector},()=>{w.scrollTop=w.scrollHeight})):A?.ok&&A.revealedText&&(Oe={name:`Revealed (${u.selector})`,text:A.revealedText},Qo(w,u.selector,A.revealedText,()=>{w.scrollTop=w.scrollHeight}))}f.length&&x("assistant",f.join(`
-`))},Ct=o=>{if(!ue||!i?.parseAiActionPlan)return o;let n=String(o||"").replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<tool_call>[\s\S]*?<\/tool_call>/gi,"").replace(/```(?:json)?[\s\S]*?```/gi,"").replace(/\{\s*"(?:fill|click|clickText|clickSelector|steps|action|type)"\s*:[^}]+\}\s*/g,"").trim();return i.parseAiActionPlan(o,jo).length?n||"\u2699\uFE0F Executing requested browser actions\u2026":n||"\u26A0\uFE0F Could not determine an action from that input. Try `extract tables`, `fill <field> with <value>`, or `click <button>`."},Go=[{role:"system",content:Ia},...On],gt=o=>{if(!La)return o;let n=o||{queries:[],sources:[]};return n.sources||(n.sources=[]),n.sources.unshift(La),n},Rs=await C("tdm_settings")||{},Ho=Go;if(Rs.aiRedactPII!==!1&&window.TDMLib&&typeof window.TDMLib.redactPII=="function"){let o=0;Ho=Go.map(n=>{if(n.role==="system"||typeof n.content!="string")return n;let l=window.TDMLib.redactPII(n.content);return l!==n.content&&(o+=(l.match(/\[REDACTED /g)||[]).length),l===n.content?n:{...n,content:l}}),o&&X(`\u{1F512} ${o} sensitive value${o>1?"s":""} redacted before sending`)}let qn=Rs.aiStreaming!==!1&&!Vt&&!Ht&&typeof chrome<"u"&&chrome.runtime&&typeof chrome.runtime.connect=="function",Ps=r.endpoints?.[Be]||"",Vo=()=>{chrome.runtime.sendMessage({action:"aiCompletion",provider:Be,apiKey:Gt,model:go,endpointUrl:Ps,messages:Ho,webSearch:Vt,clientContext:ct},async o=>{let n=chrome.runtime.lastError;if(n||!o?.ok){try{let f=await so(Be,Gt,go,Ho,Vt);J=!1,Je();let u=(f.reply||"").trim()||Jt;if(!u){Ie("Error: Provider returned an empty response. Try switching model or rechecking Settings (\u2699\uFE0F).");return}x("assistant",Ct(u),"text",null,null,gt(f.grounding)),Ot(1,150),await kt(u)}catch(f){if(J=!1,Je(),Jt){x("assistant",Jt,"text",null,null,gt(null),Ma);return}let u=f?.message||o?.error||(n&&n.message!=="The message port closed before a response was received."?n.message:null)||"API key invalid or request failed. Please check AI Settings (\u2699\uFE0F).";Ie("Error: "+u)}return}J=!1,Je();let l=(o.result?.reply||"").trim()||Jt;if(!l){Ie("Error: Provider returned an empty response. Try again or switch model in Settings (\u2699\uFE0F).");return}x("assistant",Ct(l),"text",null,null,gt(o.result?.grounding)),Ot(1,o.result?.usage?.total_tokens||150),await kt(l)})},Bn=()=>{let o="",n=!1,l;try{l=chrome.runtime.connect({name:"tdm-ai-stream"})}catch{return Vo()}let f=()=>me.getElementById("gcbTyping")?.querySelector(".gcb-bubble"),u=()=>{let w=f();if(!w)return;w.innerHTML=at(o)+'<span class="gcb-dots"><span>.</span><span>.</span><span>.</span></span>';let _=Se();_&&(_.scrollTop=_.scrollHeight)},A=null;l.onMessage.addListener(w=>{if(!(!w||n)){if(w.type==="delta")o+=w.text||"",A||(A=requestAnimationFrame(()=>{A=null,u()}));else if(w.type==="done"){n=!0;try{l.disconnect()}catch{}J=!1,Je();let _=o.trim()||Jt;if(!_){Ie("Error: Provider returned an empty streamed response. Falling back or try again.");return}x("assistant",Ct(_),"text",null,null,gt(null)),Ot(1,w.usage?.total_tokens||Math.ceil((o.length+e.length)/4)),kt(_)}else if(w.type==="error"){n=!0;try{l.disconnect()}catch{}if(o.trim()){J=!1,Je();let _=o.trim();x("assistant",Ct(_),"text",null,null,gt(null)),Ie("Stream interrupted: "+w.error),kt(_)}else Vo()}}}),l.onDisconnect.addListener(()=>{if(!n)if(n=!0,o.trim()){let w=o.trim();J=!1,Je(),x("assistant",Ct(w),"text",null,null,gt(null)),kt(w)}else Vo()}),l.postMessage({action:"start",provider:Be,apiKey:Gt,model:go,endpointUrl:Ps,messages:Ho,temperature:.7})};try{if(typeof chrome<"u"&&chrome.runtime&&chrome.runtime.sendMessage)qn?Bn():Vo();else{let o=await so(Be,Gt,go,Go,Vt);J=!1,Je(),x("assistant",Ct(o.reply),"text",null,null,gt(o.grounding)),Ot(1,150),await kt(o.reply)}}catch(o){try{let n=await so(Be,Gt,go,Go,Vt);J=!1,Je(),x("assistant",Ct(n.reply),"text",null,null,gt(n.grounding)),Ot(1,150),await kt(n.reply)}catch(n){J=!1,Je(),Ie("Error: "+(n?.message||o?.message||"Failed to contact AI API"))}}}function An(){let t=zt();if(!t||!t.messages||t.messages.length===0){X("No messages to export");return}let e=`# STARAGENT - ${t.title||"Chat Session"}
-
-`;e+=`*Exported on: ${new Date().toLocaleString()}*  
-`,e+=`*Provider: ${t.provider||r.activeProvider} (${t.model||""})*
+`;
+      md += `*Exported on: ${(/* @__PURE__ */ new Date()).toLocaleString()}*  
+`;
+      md += `*Provider: ${sess.provider || config.activeProvider} (${sess.model || ""})*
 
 ---
 
-`;for(let h of t.messages){if(h.role==="system")continue;let p=h.role==="user"?"### \u{1F464} User":"### \u26A1 STARAGENT";e+=`${p}
+`;
+      for (const m of sess.messages) {
+        if (m.role === "system") continue;
+        const speaker = m.role === "user" ? "### \u{1F464} User" : "### \u26A1 STARAGENT";
+        md += `${speaker}
 
-${h.content}
+${m.content}
 
-`}let a=new Blob([e],{type:"text/markdown;charset=utf-8"}),i=URL.createObjectURL(a),d=document.createElement("a");d.href=i,d.download=`STARAGENT_Chat_${(t.title||"Session").replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,24)}_${Date.now()}.md`,d.click(),URL.revokeObjectURL(i),X("\u{1F4BE} Chat exported to Markdown!")}At&&At.addEventListener("click",()=>R.classList.toggle("open")),yo&&yo.addEventListener("click",()=>{if(T){window.__multiAiWidgetInjectedV3=!1,window.__tdmInjectedChatbot=!1,Me.remove();return}R.classList.remove("open")}),xo&&xo.addEventListener("click",t=>{t.stopPropagation(),R.classList.toggle("minimized")});let fa=me.querySelector(".gcb-header");if(fa){fa.addEventListener("click",c=>{R.classList.contains("minimized")&&!c.target.closest(".gcb-icon-btn")&&!c.target.closest(".gcb-theme-btn")&&R.classList.remove("minimized")});let t=!1,e=0,a=0,i=0,d=0;fa.addEventListener("mousedown",c=>{if(c.target.closest(".gcb-icon-btn")||c.target.closest("button")||c.target.closest("input")||c.target.closest("select"))return;t=!0,e=c.clientX,a=c.clientY;let b=R.getBoundingClientRect();i=b.left,d=b.top,R.style.bottom="auto",R.style.right="auto",R.style.left=i+"px",R.style.top=d+"px",R.style.transition="none"});let h=c=>{if(!t)return;let b=c.clientX-e,v=c.clientY-a;R.style.left=i+b+"px",R.style.top=d+v+"px"},p=()=>{t&&(t=!1,R.style.transition="")};me.addEventListener("mousemove",h),document.addEventListener("mousemove",h),me.addEventListener("mouseup",p),document.addEventListener("mouseup",p)}function ws(){let t=r.includeMemory!==!1;to&&(to.textContent=t?"\u{1F9E0} ON":"\u{1F9E0} OFF",to.style.color=t?"var(--gcb-primary)":"#64748b")}to&&to.addEventListener("click",()=>{r.includeMemory=r.includeMemory===!1,ae(),ws(),X(`\u{1F9E0} Context memory: ${r.includeMemory?"ENABLED":"OFF"}`)}),Ua&&Ua.addEventListener("click",()=>{ys("image")}),ls&&ls.addEventListener("click",()=>{qt&&D&&(D.value=qt),qt=null,Xe()}),ds&&ds.addEventListener("click",()=>{Xe(),Ve(!0)}),ho&&ho.addEventListener("click",()=>{Ve()});let no=g("gcbMicBtn"),Bo=g("gcbInputModeHint"),io=g("gcbVoicePauseRange"),ks=g("gcbVoicePauseVal"),En=D?.placeholder||"",Ln=Bo?.innerHTML||"",yt=null,et=!1,vt=!1,We=null,ro=null,ha=0,xa=0,_t=0;function Uo(t=!1){let e=typeof window<"u"?window.TDM_AI_OP:null;if(e?.resolveVoicePauseMs)return e.resolveVoicePauseMs(r.voicePauseSec??.7,t);let a=Number(r.voicePauseSec??.7),i=Number.isFinite(a)?Math.min(2,Math.max(.1,Math.round(a*10)/10)):.7,d=Math.round(i*1e3);return{seconds:i,delayMs:t?Math.min(2e3,Math.max(200,Math.round(d*1.35))):d}}function Cs(){let{seconds:t}=Uo(!1);io&&(io.value=t.toFixed(1)),ks&&(ks.textContent=`${t.toFixed(1)}s`)}io?.addEventListener("input",()=>{let t=Math.min(2,Math.max(.1,Math.round(Number(io.value)*10)/10));r.voicePauseSec=t,Cs(),et&&_o(!0)}),io?.addEventListener("change",()=>{let{seconds:t}=Uo(!1);r.voicePauseSec=t,ae(),X(`\u{1F399}\uFE0F Voice pause set to ${t.toFixed(1)}s`)});function _o(t){let{seconds:e}=Uo(!1);no&&(no.classList.toggle("listening",t),no.innerHTML=t?'<span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>':"\u{1F399}\uFE0F",no.title=t?"LIVE listening (Auto-Fetch ON) \u2014 Click or say 'stop listening'":"Voice Input (Click for continuous live listening)"),D&&(D.classList.toggle("voice-live",t),D.placeholder=t?`\u{1F399}\uFE0F LIVE listening \u2014 speak anytime, pause ${e.toFixed(1)}s to auto-fetch...`:En),Bo&&(t?Bo.textContent=`\u{1F534} LIVE Voice (${e.toFixed(1)}s pause) \xB7 Say 'stop listening'`:Bo.innerHTML=Ln)}function Mn(){We&&(clearTimeout(We),We=null),ro&&(clearTimeout(ro),ro=null)}function Ft(t=!1){if(vt=!0,et=!1,Mn(),_o(!1),yt){try{yt.onend=null,yt.stop()}catch{}yt=null}t||X("\u{1F399}\uFE0F Live voice listening stopped")}async function Ss(){if(We&&(clearTimeout(We),We=null),!et||!D)return;let t=typeof window<"u"?window.TDM_AI_OP:null,e=(D.value||"").trim();if(!e)return;let a=t?.normalizeVoiceCommand?t.normalizeVoiceCommand(e):e;if(/^(?:stop\s+listening|stop\s+voice|turn\s+off\s+mic|mic\s+off)$/i.test(a)){D.value="",Ft();return}if(J){We=setTimeout(Ss,450);return}let i=/^(?:tables?|buttons?|links?|images?|contacts?|dropdowns?|checkboxes?|textboxes?|errors?|traffic|screenshot|storage|refresh|back|forward|audit|crawl|\/qa|\/upload|\/clear)$/i;if(!/\s/.test(a)&&!i.test(a)){D.value="",X(`\u{1F399}\uFE0F Ignored stray word "${a}" \u2014 speak a full command or press Enter manually`);return}ha=xa,D.value=a,D.dispatchEvent(new Event("input",{bubbles:!0})),await Ve()}function ya(){if(!et||vt)return;let t=window.SpeechRecognition||window.webkitSpeechRecognition;if(!t)return;let e=typeof window<"u"?window.TDM_AI_OP:null;try{let a=new t;yt=a,ha=0,xa=0,a.continuous=!0,a.interimResults=!0,a.maxAlternatives=3,a.lang=navigator.language||"en-US",a.onresult=i=>{if(!et||vt||typeof speechSynthesis<"u"&&speechSynthesis.speaking)return;_t=0,xa=i.results.length;let d=[],h="",p=!1;for(let v=ha;v<i.results.length;v++){let B=i.results[v];if(B.isFinal){p=!0;let q=[];for(let S=0;S<B.length;S++)q.push(B[S]);let z=e?.pickBestVoiceTranscript?e.pickBestVoiceTranscript(q):B[0]?.transcript||"";z.trim()&&d.push(z.trim())}else h+=B[0]?.transcript||""}let c=[d.join(" "),h.trim()].filter(Boolean).join(" ").trim(),b=e?.normalizeVoiceCommand?e.normalizeVoiceCommand(c):c;if(D&&b&&(D.value=b,D.dispatchEvent(new Event("input",{bubbles:!0}))),We&&(clearTimeout(We),We=null),b){let v=!p||!!h.trim(),{delayMs:B}=Uo(v);We=setTimeout(Ss,B)}},a.onerror=i=>{let d=i?.error||"error";if(d==="not-allowed"||d==="service-not-allowed"){Ft(!0),Ie("\u{1F399}\uFE0F Microphone access denied. Allow microphone in Chrome settings.");return}if(d==="audio-capture"){Ft(!0),Ie("\u{1F399}\uFE0F No active microphone device found.");return}d!=="no-speech"&&d!=="aborted"&&(_t++,_t>=4&&(Ft(!0),Ie(`\u{1F399}\uFE0F Voice stopped after repeated errors: ${d}`)))},a.onend=()=>{yt=null,et&&!vt?ro=setTimeout(()=>{et&&!vt&&ya()},220):_o(!1)},a.start()}catch(a){yt=null,_t++,_t>=3?(Ft(!0),Ie(`\u{1F399}\uFE0F Could not start voice input: ${a?.message||a}`)):et&&!vt&&(ro=setTimeout(ya,400))}}no?.addEventListener("click",async()=>{if(et){Ft();return}if(!(window.SpeechRecognition||window.webkitSpeechRecognition)){Ie("\u{1F399}\uFE0F Speech Recognition is not supported in this browser.");return}try{navigator.mediaDevices?.getUserMedia&&(await navigator.mediaDevices.getUserMedia({audio:!0})).getTracks().forEach(a=>a.stop())}catch(e){Ie(`\u{1F399}\uFE0F Microphone permission blocked or unavailable (${e?.name||"Allow mic access in Chrome settings"}).`);return}vt=!1,et=!0,_t=0,_o(!0),X("\u{1F399}\uFE0F Live Voice ON \u2014 speak commands freely (auto-fetches on pause)"),ya()});let De=g("gcbQuickOps"),va=g("gcbOpsPrev"),wa=g("gcbOpsNext"),co=g("gcbOpsToggleDrawer"),ka=g("gcbOpsDrawer"),In=g("gcbOpsDrawerClose"),Ca=g("gcbOpsSearch"),$s=g("gcbOpsCats"),jt=g("gcbOpsGrid"),Sa="all";function lo(){if(!De)return;let t=Math.max(0,De.scrollWidth-De.clientWidth);va&&(va.disabled=De.scrollLeft<=2),wa&&(wa.disabled=De.scrollLeft>=t-2)}function $a(){if(!jt||!De)return;let t=(Ca?.value||"").trim().toLowerCase();jt.innerHTML="";let e=Array.from(De.querySelectorAll(".gcb-op-pill"));for(let a of e){let i=a.dataset.cat||"nav";if(Sa!=="all"&&i!==Sa)continue;let d=`${a.textContent||""} ${a.title||""} ${a.dataset.opRun||""}`.toLowerCase();if(t&&!d.includes(t))continue;let h=a.cloneNode(!0);jt.appendChild(h)}if(!jt.children.length){let a=document.createElement("div");a.style.cssText="grid-column:1/-1;font-size:0.74rem;color:#94a3b8;text-align:center;padding:8px;",a.textContent="No matching tools found.",jt.appendChild(a)}}function po(t){!ka||!co||(ka.classList.toggle("open",!!t),co.classList.toggle("open",!!t),co.setAttribute("aria-expanded",t?"true":"false"),co.textContent=t?"\u25A6 All \u25B4":"\u25A6 All \u25BE",t&&($a(),setTimeout(()=>Ca?.focus(),40)))}function Ts(t){let a=(t.target instanceof Element?t.target:t.target?.parentElement)?.closest(".gcb-op-pill");!a||!D||(po(!1),a.dataset.opRun?(D.value=a.dataset.opRun,Ve()):a.dataset.opFill&&(D.value=a.dataset.opFill,D.focus(),wo()))}De&&(De.addEventListener("click",Ts),De.addEventListener("scroll",lo,{passive:!0}),De.addEventListener("wheel",t=>{Math.abs(t.deltaY)>Math.abs(t.deltaX)&&(t.preventDefault(),De.scrollLeft+=t.deltaY)},{passive:!1}),typeof ResizeObserver<"u"&&new ResizeObserver(lo).observe(De),setTimeout(lo,120)),jt?.addEventListener("click",Ts),va?.addEventListener("click",()=>{De?.scrollBy({left:-Math.max(160,(De?.clientWidth||300)*.65),behavior:"smooth"})}),wa?.addEventListener("click",()=>{De?.scrollBy({left:Math.max(160,(De?.clientWidth||300)*.65),behavior:"smooth"})}),co?.addEventListener("click",()=>po(!ka?.classList.contains("open"))),In?.addEventListener("click",()=>po(!1)),Ca?.addEventListener("input",$a),$s?.addEventListener("click",t=>{let a=(t.target instanceof Element?t.target:t.target?.parentElement)?.closest("[data-ops-cat]");a&&(Sa=a.dataset.opsCat||"all",$s.querySelectorAll("[data-ops-cat]").forEach(i=>i.classList.toggle("active",i===a)),$a())}),D&&(D.addEventListener("keypress",t=>{t.key==="Enter"&&Ve()}),D.addEventListener("keydown",t=>{if(t.key==="Escape")R?.classList.add("minimized");else if(t.key==="ArrowUp"&&!D.value&&(!Ye||!Ye.classList.contains("open"))){let e=Array.from(Se()?.querySelectorAll(".gcb-msg.user")||[]),a=e[e.length-1];a&&(D.value=a.textContent.trim())}}),D.addEventListener("input",()=>{let t=D.value.length,e=Math.ceil(t/4);Ba&&(Ba.textContent=`${t} chars \u2022 ~${e} tokens`)})),Ga&&Ga.addEventListener("click",ln),Wa&&Wa.addEventListener("click",Xe),Ka&&Ka.addEventListener("click",pn),Ha&&So&&(Ha.addEventListener("click",()=>So.click()),So.addEventListener("change",async t=>{let e=t.target.files?.[0];if(!e)return;let a=await e.text(),i="doc_"+Date.now(),d=N(a,i,e.name);$.push({id:i,name:e.name,size:e.size,timestamp:Date.now(),chunks:d}),await Y(),So.value="",Pt(),X(`\u2713 Added "${e.name}" (${d.length} chunks) to Vault!`)})),Va&&oa&&Va.addEventListener("click",async()=>{let t=oa.value.trim();if(!t)return;let e="Daily Note "+new Date().toLocaleDateString()+" "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),a="doc_"+Date.now(),i=N(t,a,e);$.push({id:a,name:e,size:t.length,timestamp:Date.now(),chunks:i}),await Y(),oa.value="",Pt(),X(`\u2713 Added note (${i.length} chunks) to Vault!`)}),It&&It.addEventListener("click",()=>{r.webSearch=!r.webSearch,ae(),ms(),X(`\u{1F310} Agentic Web Search: ${r.webSearch?"ENABLED":"OFF"}`)}),Zt&&Zt.addEventListener("click",()=>{r.autoRag=r.autoRag===!1,ae(),da(),X(`\u{1F4C1} Auto-RAG retrieval: ${r.autoRag?"ENABLED":"OFF"}`)}),za&&za.addEventListener("click",Io),ts&&ts.addEventListener("click",gn),os&&os.addEventListener("click",Xe),Na&&Na.addEventListener("click",un),as&&as.addEventListener("click",()=>{Ro(),xt(),Xe()}),ss&&ss.addEventListener("click",mn),ns&&ns.addEventListener("click",yn),is&&is.addEventListener("click",Xe),rs&&rs.addEventListener("click",Xe),Za&&Za.addEventListener("click",fn),es&&es.addEventListener("click",Xe),To?.addEventListener("click",async t=>{let e=t.target instanceof Element?t.target:null;if(!e)return;if(e.closest("#gcbTestConnectBtn")){let h=e.closest("#gcbTestConnectBtn"),p=g("gcbTestConnectResult"),c=Dt.value,b="",v="",B=Rt.value;c==="gemini"?b=aa.value.trim():c==="groq"?b=sa.value.trim():c==="openai"?b=na.value.trim():c==="copilot"?(b=(g("gcbCopilotKey")?.value||"").trim(),v=(g("gcbCopilotEndpoint")?.value||"").trim()||St):c==="ollama"?v=(g("gcbOllamaEndpoint")?.value||"").trim()||"http://localhost:11434":c==="custom"&&(v=(g("gcbCustomEndpointUrl")?.value||"").trim(),B=(g("gcbCustomEndpointModel")?.value||"").trim()||"gpt-4o-mini",b=(g("gcbCustomEndpointKey")?.value||"").trim()),c!=="custom"&&B==="custom"&&(B=(g("gcbCustomModelInput")?.value||"").trim()),B=B||Wt[c]?.[0]?.id||"gpt-4o-mini";let q=(k,U)=>{p&&(p.style.display="block",p.style.color=k===null?"#94a3b8":k?"#34d399":"#f87171",p.style.borderColor=k===null?"rgba(148,163,184,0.3)":k?"rgba(16,185,129,0.45)":"rgba(239,68,68,0.45)",p.textContent=U)};if(c==="custom"&&!v){q(!1,"\u274C Enter Custom AI Endpoint URL first.");return}if(c!=="ollama"&&c!=="custom"&&!b){q(!1,`\u274C Enter ${c.toUpperCase()} API key first.`);return}let z=h.textContent;h.disabled=!0,h.textContent="\u23F3 Testing\u2026",q(null,`\u23F3 Testing ${c.toUpperCase()} (${B})\u2026`);let S=Date.now();try{let k=await F({action:"aiCompletion",provider:c,apiKey:b,model:B,endpointUrl:v,messages:[{role:"user",content:"Reply with OK"}],temperature:0,webSearch:!1}),U=Date.now()-S;if(k?.ok){let V=String(k.reply||"OK").trim().replace(/\s+/g," ").slice(0,60);q(!0,`\u2705 Connected (${U}ms) \xB7 ${c.toUpperCase()} \xB7 ${B} \xB7 "${V}"`)}else{let V=v?` [${v}]`:` [${c.toUpperCase()}]`;q(!1,`\u274C Failed (${U}ms)${V}: ${k?.error||"No response"}`)}}catch(k){q(!1,`\u274C Error: ${k?.message||String(k)}`)}finally{h.disabled=!1,h.textContent=z}return}let a=e.closest("[data-clear-key]");if(a){let h=a.getAttribute("data-clear-key"),p={gemini:"gcbGeminiKey",groq:"gcbGroqKey",openai:"gcbOpenAIKey",copilot:"gcbCopilotKey",custom:"gcbCustomEndpointKey"},c={gemini:"gcbGeminiStatus",groq:"gcbGroqStatus",openai:"gcbOpenAIStatus",copilot:"gcbCopilotStatus",custom:"gcbCustomStatus"},b=g(p[h]);b&&(b.value=""),r.keys&&h in r.keys&&(r.keys[h]="");let v=g(c[h]);v&&(v.textContent="Key deleted"),await ae(),X(`\u{1F5D1}\uFE0F Deleted saved ${h.toUpperCase()} key`);return}if(e.closest("#gcbSaveCustomProfileBtn")){let h=(g("gcbCustomEndpointName")?.value||"").trim(),p=(g("gcbCustomEndpointUrl")?.value||"").trim(),c=(g("gcbCustomEndpointModel")?.value||"").trim(),b=(g("gcbCustomEndpointKey")?.value||"").trim();if(!p){X("\u26A0\uFE0F Enter Custom AI Endpoint URL first");return}if(!c){X("\u26A0\uFE0F Enter Model Name / ID first");return}Array.isArray(r.customEndpoints)||(r.customEndpoints=[]);let v=`ce_${Date.now()}`;r.customEndpoints.unshift({id:v,name:h||c,url:p,model:c,key:b}),r.endpoints||(r.endpoints={}),r.endpoints.custom=p,r.models.custom=c,r.keys.custom=b,await ae(),oo(),X("\u{1F4BE} Saved Custom AI Endpoint profile");return}let i=e.closest("[data-use-custom]");if(i){let h=i.getAttribute("data-use-custom"),p=(r.customEndpoints||[]).find(c=>c.id===h);p&&(g("gcbCustomEndpointName")&&(g("gcbCustomEndpointName").value=p.name||""),g("gcbCustomEndpointUrl")&&(g("gcbCustomEndpointUrl").value=p.url||""),g("gcbCustomEndpointModel")&&(g("gcbCustomEndpointModel").value=p.model||""),g("gcbCustomEndpointKey")&&(g("gcbCustomEndpointKey").value=p.key||""),r.endpoints||(r.endpoints={}),r.endpoints.custom=p.url||"",r.models.custom=p.model||"gpt-4o-mini",r.keys.custom=p.key||"",r.activeProvider="custom",Dt.value="custom",await ae(),Do(),oo(),X(`\u2713 Activated ${p.name||p.model}`));return}let d=e.closest("[data-del-custom]");if(d){let h=d.getAttribute("data-del-custom");r.customEndpoints=(r.customEndpoints||[]).filter(p=>p.id!==h),await ae(),oo(),X("\u{1F5D1}\uFE0F Deleted Custom Endpoint profile")}}),Oa&&Oa.addEventListener("click",An),me.querySelectorAll(".gcb-mem-filter-btn").forEach(t=>{t.addEventListener("click",()=>Po(t.dataset.mode))}),me.querySelectorAll(".gcb-usage-range-btn").forEach(t=>{t.addEventListener("click",()=>hs(t.dataset.range))});function As(){if(ue&&ge){ge.innerHTML="",ao("assistant","\u{1F916} **Automation Operator Mode** *(Cleared \xB7 Per-tab isolated \xB7 0 tokens for local actions)*","op_welcome"),X("Operator chat cleared");return}let t=zt();t.messages=[],re(),xt(),X("Active conversation cleared")}Pa&&Pa.addEventListener("click",As),Qa&&Qa.addEventListener("click",()=>ft.classList.remove("open")),ft&&ft.addEventListener("click",t=>{t.target===ft&&ft.classList.remove("open")});async function wt(t,e){if(!t)return!1;try{if(navigator.clipboard?.writeText)return await navigator.clipboard.writeText(t),e&&X(e),!0}catch{}try{let a=document.createElement("textarea");a.value=t,a.style.cssText="position:fixed;left:-9999px;top:-9999px;opacity:0",document.body.appendChild(a),a.select();let i=document.execCommand("copy");return a.remove(),i&&e&&X(e),i}catch{return X("\u26A0\uFE0F Could not access clipboard on this page"),!1}}let Es=t=>{let e=t.target instanceof Element?t.target:t.target?.parentElement;if(!e)return;let a=e.closest(".gcb-msg-act-btn.del");if(a){let k=a.closest(".gcb-msg")?.getAttribute("data-msg-id");k&&vn(k);return}let i=e.closest('[data-act="copy-msg"]');if(i){let S=i.closest(".gcb-msg-content-wrap")?.querySelector(".gcb-bubble"),k=S?.innerText||S?.textContent||"";k.trim()&&wt(k,"\u2713 Copied message to clipboard!");return}let d=e.closest('[data-act="speak-msg"]');if(d){let S=d.closest(".gcb-msg-content-wrap")?.querySelector(".gcb-bubble"),k=S?.innerText||S?.textContent||"";k.trim()&&rn(k);return}let h=e.closest(".gcb-code-copy");if(h){let S=h.parentElement?.nextElementSibling?.innerText||h.parentElement?.nextElementSibling?.textContent||"";S&&wt(S,"\u2713 Code copied to clipboard!").then(k=>{k&&(h.textContent="\u2713 Copied!",setTimeout(()=>{h.textContent="\u{1F4CB} Copy"},1500))});return}let p=e.closest('[data-act="copy-csv"]');if(p){let k=p.closest(".gcb-table-card")?.querySelector("table");if(k){let V=Array.from(k.querySelectorAll("tr")).map(oe=>Array.from(oe.querySelectorAll("th, td")).map(te=>`"${(te.innerText||te.textContent||"").replace(/"/g,'""')}"`).join(",")).join(`
-`);wt(V,"\u2713 Table copied as CSV!")}return}let c=e.closest('[data-act="copy-md"]');if(c){let S=c.closest(".gcb-table-card"),k=decodeURIComponent(S?.dataset?.tableRaw||"");k&&wt(k,"\u2713 Table copied as Markdown!");return}let b=e.closest(".gcb-diagram-tab");if(b){let S=b.closest(".gcb-diagram-card"),k=b.dataset.tab;if(k==="visual")S.querySelector(".gcb-diagram-visual").style.display="flex",S.querySelector(".gcb-diagram-source").style.display="none",S.querySelectorAll(".gcb-diagram-tab").forEach(U=>U.classList.toggle("active",U===b));else if(k==="source")S.querySelector(".gcb-diagram-visual").style.display="none",S.querySelector(".gcb-diagram-source").style.display="block",S.querySelectorAll(".gcb-diagram-tab").forEach(U=>U.classList.toggle("active",U===b));else if(b.dataset.act==="copy-diagram"){let U=S.querySelector(".gcb-diagram-source code")?.innerText||S.querySelector(".gcb-diagram-source code")?.textContent||"";U&&wt(U,"\u2713 Diagram code copied!")}return}let v=e.closest(".gcb-rendered-img")||e.closest('[data-act="zoom-img"]')?.closest(".gcb-image-card")?.querySelector(".gcb-rendered-img");if(v&&ft&&Ya){Ya.src=v.src,ft.classList.add("open");return}let B=e.closest('[data-act="download-img"]');if(B){let k=B.closest(".gcb-image-card")?.querySelector(".gcb-rendered-img");if(k?.src){let U=k.src,V=`AI_Generated_Image_${Date.now()}.png`;if(/^(data:|blob:)/i.test(U)){let oe=document.createElement("a");oe.href=U,oe.download=V,oe.click(),X("\u{1F4BE} Image download started")}else X("\u23F3 Downloading image\u2026"),fetch(U).then(oe=>{if(!oe.ok)throw new Error(`HTTP ${oe.status}`);return oe.blob()}).then(oe=>{let te=URL.createObjectURL(oe),ne=document.createElement("a");ne.href=te,ne.download=V,ne.click(),setTimeout(()=>URL.revokeObjectURL(te),5e3),X("\u{1F4BE} Image downloaded")}).catch(()=>{window.open(U,"_blank","noopener"),X("\u{1F517} Opened image in new tab")})}return}let q=e.closest('[data-act="download-svg"], [data-act="download-svg-raw"]');if(q){let k=q.closest(".gcb-svg-card, .gcb-image-card")?.querySelector("svg");if(k){let U=new XMLSerializer().serializeToString(k),V=new Blob([U],{type:"image/svg+xml;charset=utf-8"}),oe=URL.createObjectURL(V),te=document.createElement("a");te.href=oe,te.download=`AI_Vector_Graphic_${Date.now()}.svg`,te.click(),URL.revokeObjectURL(oe),X("\u{1F4BE} SVG download started")}return}let z=e.closest('[data-act="copy-svg"]');if(z){let k=z.closest(".gcb-svg-card")?.querySelector("svg");if(k){let U=new XMLSerializer().serializeToString(k);wt(U,"\u2713 SVG code copied!")}return}};le?.addEventListener("click",Es),ge?.addEventListener("click",Es),chrome.runtime.onMessage.addListener(t=>{t.action==="openAiContext"&&t.prompt&&(R.classList.add("open"),R.classList.remove("minimized"),D.value=t.prompt,Ve())}),$e().then(()=>{if(gs(r.theme||"cyber-cyan"),Do(),ws(),ms(),da(),Cs(),xt(),At&&(At.style.display="none"),R&&R.classList.add("open"),Zo&&(Zo.style.display=je?"none":"flex",Zo.onclick=async()=>{let e=R?.getBoundingClientRect();await F({action:"openChatPopout",tabId:Z(),width:e?Math.round(e.width):500,height:e?Math.round(e.height):760}),R?.classList.add("minimized")}),je&&R)R.classList.add("standalone"),R.classList.remove("minimized","docked"),Et&&(Et.style.display="none"),xo&&(xo.style.display="none"),yo&&(yo.style.display="none"),nt&&(nt.textContent="\u21A9",nt.title="Undock to Extension Page",nt.setAttribute("aria-label","Undock to Extension Page"));else if(T&&R)R.classList.add("open","docked"),R.classList.remove("minimized"),Et?.classList.add("active"),window.__tdmInjectedTabId&&(Ke=window.__tdmInjectedTabId),nt&&(nt.textContent="\u21A9",nt.title="Undock back to Extension Page",nt.setAttribute("aria-label","Undock back to Extension Page")),window.addEventListener("tdm:open-chatbot",()=>{R.classList.add("open"),R.classList.remove("minimized")});else try{localStorage.getItem("__tdm_agent_docked")==="1"&&R&&(R.classList.add("docked"),Et?.classList.add("active"))}catch{}let t=je||T?"open":"minimized";if(!je&&!T)try{t=localStorage.getItem("__tdm_agent_panel")||"minimized"}catch{}R&&t==="minimized"&&R.classList.add("minimized"),R&&t==="closed"&&R.classList.remove("open");try{let e=new URLSearchParams(window.location.search),a=Number(e.get("tabId"));Number.isFinite(a)&&a>0&&(Ke=a);let i=e.get("prompt");i&&D&&(R&&(R.classList.add("open"),R.classList.remove("minimized")),D.value=i,Ve())}catch{}if(R&&!T&&!je){let e=()=>{try{localStorage.setItem("__tdm_agent_panel",R.classList.contains("open")?R.classList.contains("minimized")?"minimized":"open":"closed")}catch{}};new MutationObserver(e).observe(R,{attributes:!0,attributeFilter:["class"]})}})})();})();
+`;
+      }
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `STARAGENT_Chat_${(sess.title || "Session").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24)}_${Date.now()}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("\u{1F4BE} Chat exported to Markdown!");
+    }
+    if (toggleBtn) toggleBtn.addEventListener("click", () => panel.classList.toggle("open"));
+    if (closeBtn) closeBtn.addEventListener("click", () => {
+      if (isBrowserPage) {
+        window.__multiAiWidgetInjectedV3 = false;
+        window.__tdmInjectedChatbot = false;
+        host.remove();
+        return;
+      }
+      panel.classList.remove("open");
+    });
+    if (minimizeBtn) {
+      minimizeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        panel.classList.toggle("minimized");
+      });
+    }
+    const gcbHeader = shadow.querySelector(".gcb-header");
+    if (gcbHeader) {
+      gcbHeader.addEventListener("click", (e) => {
+        if (panel.classList.contains("minimized") && !e.target.closest(".gcb-icon-btn") && !e.target.closest(".gcb-theme-btn")) {
+          panel.classList.remove("minimized");
+        }
+      });
+      let isDragging = false;
+      let startX = 0, startY = 0;
+      let initialLeft = 0, initialTop = 0;
+      gcbHeader.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".gcb-icon-btn") || e.target.closest("button") || e.target.closest("input") || e.target.closest("select")) return;
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        const rect = panel.getBoundingClientRect();
+        initialLeft = rect.left;
+        initialTop = rect.top;
+        panel.style.bottom = "auto";
+        panel.style.right = "auto";
+        panel.style.left = initialLeft + "px";
+        panel.style.top = initialTop + "px";
+        panel.style.transition = "none";
+      });
+      const onMove = (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        panel.style.left = initialLeft + dx + "px";
+        panel.style.top = initialTop + dy + "px";
+      };
+      const onUp = () => {
+        if (isDragging) {
+          isDragging = false;
+          panel.style.transition = "";
+        }
+      };
+      shadow.addEventListener("mousemove", onMove);
+      document.addEventListener("mousemove", onMove);
+      shadow.addEventListener("mouseup", onUp);
+      document.addEventListener("mouseup", onUp);
+    }
+    function updateMemoryToggleUI() {
+      const active = config.includeMemory !== false;
+      if (memoryToggleBtn) {
+        memoryToggleBtn.textContent = active ? "\u{1F9E0} ON" : "\u{1F9E0} OFF";
+        memoryToggleBtn.style.color = active ? "var(--gcb-primary)" : "#64748b";
+      }
+    }
+    if (memoryToggleBtn) {
+      memoryToggleBtn.addEventListener("click", () => {
+        config.includeMemory = config.includeMemory === false ? true : false;
+        saveConfig();
+        updateMemoryToggleUI();
+        showToast(`\u{1F9E0} Context memory: ${config.includeMemory ? "ENABLED" : "OFF"}`);
+      });
+    }
+    if (imgBtn) {
+      imgBtn.addEventListener("click", () => {
+        setTemplate("image");
+      });
+    }
+    if (tokenWarnCancel) {
+      tokenWarnCancel.addEventListener("click", () => {
+        if (pendingWarnMsg && userInput) userInput.value = pendingWarnMsg;
+        pendingWarnMsg = null;
+        closeOverlay();
+      });
+    }
+    if (tokenWarnSend) {
+      tokenWarnSend.addEventListener("click", () => {
+        closeOverlay();
+        sendMessage(true);
+      });
+    }
+    if (sendBtn) sendBtn.addEventListener("click", () => {
+      sendMessage();
+    });
+    const micBtn = $("gcbMicBtn");
+    const inputModeHint = $("gcbInputModeHint");
+    const voicePauseRange = $("gcbVoicePauseRange");
+    const voicePauseValEl = $("gcbVoicePauseVal");
+    const defaultInputPlaceholder = userInput?.placeholder || "";
+    const defaultModeHint = inputModeHint?.innerHTML || "";
+    let voiceRec = null;
+    let isVoiceListening = false;
+    let userStoppedVoice = false;
+    let voiceAutoSendTimer = null;
+    let voiceRestartTimer = null;
+    let voiceConsumedIdx = 0;
+    let voiceLatestTotal = 0;
+    let voiceConsecErrs = 0;
+    function getVoicePauseConfig(isInterim = false) {
+      const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+      if (aiOp?.resolveVoicePauseMs) {
+        return aiOp.resolveVoicePauseMs(config.voicePauseSec ?? 0.7, isInterim);
+      }
+      const raw = Number(config.voicePauseSec ?? 0.7);
+      const seconds = Number.isFinite(raw) ? Math.min(2, Math.max(0.1, Math.round(raw * 10) / 10)) : 0.7;
+      const baseMs = Math.round(seconds * 1e3);
+      return { seconds, delayMs: isInterim ? Math.min(2e3, Math.max(200, Math.round(baseMs * 1.35))) : baseMs };
+    }
+    function updateVoicePauseUI() {
+      const { seconds } = getVoicePauseConfig(false);
+      if (voicePauseRange) voicePauseRange.value = seconds.toFixed(1);
+      if (voicePauseValEl) voicePauseValEl.textContent = `${seconds.toFixed(1)}s`;
+    }
+    voicePauseRange?.addEventListener("input", () => {
+      const next = Math.min(2, Math.max(0.1, Math.round(Number(voicePauseRange.value) * 10) / 10));
+      config.voicePauseSec = next;
+      updateVoicePauseUI();
+      if (isVoiceListening) updateVoiceHintUI(true);
+    });
+    voicePauseRange?.addEventListener("change", () => {
+      const { seconds } = getVoicePauseConfig(false);
+      config.voicePauseSec = seconds;
+      saveConfig();
+      showToast(`\u{1F399}\uFE0F Voice pause set to ${seconds.toFixed(1)}s`);
+    });
+    function updateVoiceHintUI(active) {
+      const { seconds } = getVoicePauseConfig(false);
+      if (micBtn) {
+        micBtn.classList.toggle("listening", active);
+        micBtn.innerHTML = active ? `<span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>` : "\u{1F399}\uFE0F";
+        micBtn.title = active ? "LIVE listening (Auto-Fetch ON) \u2014 Click or say 'stop listening'" : "Voice Input (Click for continuous live listening)";
+      }
+      if (userInput) {
+        userInput.classList.toggle("voice-live", active);
+        userInput.placeholder = active ? `\u{1F399}\uFE0F LIVE listening \u2014 speak anytime, pause ${seconds.toFixed(1)}s to auto-fetch...` : defaultInputPlaceholder;
+      }
+      if (inputModeHint) {
+        if (active) inputModeHint.textContent = `\u{1F534} LIVE Voice (${seconds.toFixed(1)}s pause) \xB7 Say 'stop listening'`;
+        else inputModeHint.innerHTML = defaultModeHint;
+      }
+    }
+    function clearVoiceTimers() {
+      if (voiceAutoSendTimer) {
+        clearTimeout(voiceAutoSendTimer);
+        voiceAutoSendTimer = null;
+      }
+      if (voiceRestartTimer) {
+        clearTimeout(voiceRestartTimer);
+        voiceRestartTimer = null;
+      }
+    }
+    function stopVoiceInput(silent = false) {
+      userStoppedVoice = true;
+      isVoiceListening = false;
+      clearVoiceTimers();
+      updateVoiceHintUI(false);
+      if (voiceRec) {
+        try {
+          voiceRec.onend = null;
+          voiceRec.stop();
+        } catch (_) {
+        }
+        voiceRec = null;
+      }
+      if (!silent) showToast("\u{1F399}\uFE0F Live voice listening stopped");
+    }
+    async function flushVoiceAndFetch() {
+      if (voiceAutoSendTimer) {
+        clearTimeout(voiceAutoSendTimer);
+        voiceAutoSendTimer = null;
+      }
+      if (!isVoiceListening || !userInput) return;
+      const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+      const raw = (userInput.value || "").trim();
+      if (!raw) return;
+      const phrase = aiOp?.normalizeVoiceCommand ? aiOp.normalizeVoiceCommand(raw) : raw;
+      if (/^(?:stop\s+listening|stop\s+voice|turn\s+off\s+mic|mic\s+off)$/i.test(phrase)) {
+        userInput.value = "";
+        stopVoiceInput();
+        return;
+      }
+      if (isWaiting) {
+        voiceAutoSendTimer = setTimeout(flushVoiceAndFetch, 450);
+        return;
+      }
+      const singleWordKnown = /^(?:tables?|buttons?|links?|images?|contacts?|dropdowns?|checkboxes?|textboxes?|errors?|traffic|screenshot|storage|refresh|back|forward|audit|crawl|\/qa|\/upload|\/clear)$/i;
+      if (!/\s/.test(phrase) && !singleWordKnown.test(phrase)) {
+        userInput.value = "";
+        showToast(`\u{1F399}\uFE0F Ignored stray word "${phrase}" \u2014 speak a full command or press Enter manually`);
+        return;
+      }
+      voiceConsumedIdx = voiceLatestTotal;
+      userInput.value = phrase;
+      userInput.dispatchEvent(new Event("input", { bubbles: true }));
+      await sendMessage();
+    }
+    function startContinuousVoiceSession() {
+      if (!isVoiceListening || userStoppedVoice) return;
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return;
+      const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+      try {
+        const rec = new SpeechRec();
+        voiceRec = rec;
+        voiceConsumedIdx = 0;
+        voiceLatestTotal = 0;
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 3;
+        rec.lang = navigator.language || "en-US";
+        rec.onresult = (ev) => {
+          if (!isVoiceListening || userStoppedVoice) return;
+          if (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking) return;
+          voiceConsecErrs = 0;
+          voiceLatestTotal = ev.results.length;
+          const finalParts = [];
+          let interimText = "";
+          let sawFinal = false;
+          for (let i = voiceConsumedIdx; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            if (res.isFinal) {
+              sawFinal = true;
+              const alts = [];
+              for (let j = 0; j < res.length; j++) alts.push(res[j]);
+              const picked = aiOp?.pickBestVoiceTranscript ? aiOp.pickBestVoiceTranscript(alts) : res[0]?.transcript || "";
+              if (picked.trim()) finalParts.push(picked.trim());
+            } else {
+              interimText += res[0]?.transcript || "";
+            }
+          }
+          const combined = [finalParts.join(" "), interimText.trim()].filter(Boolean).join(" ").trim();
+          const cleaned = aiOp?.normalizeVoiceCommand ? aiOp.normalizeVoiceCommand(combined) : combined;
+          if (userInput && cleaned) {
+            userInput.value = cleaned;
+            userInput.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          if (voiceAutoSendTimer) {
+            clearTimeout(voiceAutoSendTimer);
+            voiceAutoSendTimer = null;
+          }
+          if (cleaned) {
+            const isInterimOnly = !sawFinal || Boolean(interimText.trim());
+            const { delayMs } = getVoicePauseConfig(isInterimOnly);
+            voiceAutoSendTimer = setTimeout(flushVoiceAndFetch, delayMs);
+          }
+        };
+        rec.onerror = (ev) => {
+          const code = ev?.error || "error";
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            stopVoiceInput(true);
+            showErr("\u{1F399}\uFE0F Microphone access denied. Allow microphone in Chrome settings.");
+            return;
+          }
+          if (code === "audio-capture") {
+            stopVoiceInput(true);
+            showErr("\u{1F399}\uFE0F No active microphone device found.");
+            return;
+          }
+          if (code !== "no-speech" && code !== "aborted") {
+            voiceConsecErrs++;
+            if (voiceConsecErrs >= 4) {
+              stopVoiceInput(true);
+              showErr(`\u{1F399}\uFE0F Voice stopped after repeated errors: ${code}`);
+            }
+          }
+        };
+        rec.onend = () => {
+          voiceRec = null;
+          if (isVoiceListening && !userStoppedVoice) {
+            voiceRestartTimer = setTimeout(() => {
+              if (isVoiceListening && !userStoppedVoice) startContinuousVoiceSession();
+            }, 220);
+          } else {
+            updateVoiceHintUI(false);
+          }
+        };
+        rec.start();
+      } catch (err) {
+        voiceRec = null;
+        voiceConsecErrs++;
+        if (voiceConsecErrs >= 3) {
+          stopVoiceInput(true);
+          showErr(`\u{1F399}\uFE0F Could not start voice input: ${err?.message || err}`);
+        } else if (isVoiceListening && !userStoppedVoice) {
+          voiceRestartTimer = setTimeout(startContinuousVoiceSession, 400);
+        }
+      }
+    }
+    micBtn?.addEventListener("click", async () => {
+      if (isVoiceListening) {
+        stopVoiceInput();
+        return;
+      }
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showErr("\u{1F399}\uFE0F Speech Recognition is not supported in this browser.");
+        return;
+      }
+      try {
+        if (navigator.mediaDevices?.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach((t) => t.stop());
+        }
+      } catch (micErr) {
+        showErr(`\u{1F399}\uFE0F Microphone permission blocked or unavailable (${micErr?.name || "Allow mic access in Chrome settings"}).`);
+        return;
+      }
+      userStoppedVoice = false;
+      isVoiceListening = true;
+      voiceConsecErrs = 0;
+      updateVoiceHintUI(true);
+      showToast("\u{1F399}\uFE0F Live Voice ON \u2014 speak commands freely (auto-fetches on pause)");
+      startContinuousVoiceSession();
+    });
+    const quickOpsEl = $("gcbQuickOps");
+    const opsPrevBtn = $("gcbOpsPrev");
+    const opsNextBtn = $("gcbOpsNext");
+    const opsToggleBtn = $("gcbOpsToggleDrawer");
+    const opsDrawer = $("gcbOpsDrawer");
+    const opsDrawerClose = $("gcbOpsDrawerClose");
+    const opsSearchInp = $("gcbOpsSearch");
+    const opsCatsEl = $("gcbOpsCats");
+    const opsGridEl = $("gcbOpsGrid");
+    let opsDrawerCat = "all";
+    function updateOpsNavState() {
+      if (!quickOpsEl) return;
+      const maxScroll = Math.max(0, quickOpsEl.scrollWidth - quickOpsEl.clientWidth);
+      if (opsPrevBtn) opsPrevBtn.disabled = quickOpsEl.scrollLeft <= 2;
+      if (opsNextBtn) opsNextBtn.disabled = quickOpsEl.scrollLeft >= maxScroll - 2;
+    }
+    function renderOpsDrawerGrid() {
+      if (!opsGridEl || !quickOpsEl) return;
+      const q = (opsSearchInp?.value || "").trim().toLowerCase();
+      opsGridEl.innerHTML = "";
+      const sourcePills = Array.from(quickOpsEl.querySelectorAll(".gcb-op-pill"));
+      for (const p of sourcePills) {
+        const cat = p.dataset.cat || "nav";
+        if (opsDrawerCat !== "all" && cat !== opsDrawerCat) continue;
+        const hay = `${p.textContent || ""} ${p.title || ""} ${p.dataset.opRun || ""}`.toLowerCase();
+        if (q && !hay.includes(q)) continue;
+        const clone = p.cloneNode(true);
+        opsGridEl.appendChild(clone);
+      }
+      if (!opsGridEl.children.length) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "grid-column:1/-1;font-size:0.74rem;color:#94a3b8;text-align:center;padding:8px;";
+        empty.textContent = "No matching tools found.";
+        opsGridEl.appendChild(empty);
+      }
+    }
+    function setOpsDrawerOpen(open) {
+      if (!opsDrawer || !opsToggleBtn) return;
+      opsDrawer.classList.toggle("open", !!open);
+      opsToggleBtn.classList.toggle("open", !!open);
+      opsToggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      opsToggleBtn.textContent = open ? "\u25A6 All \u25B4" : "\u25A6 All \u25BE";
+      if (open) {
+        renderOpsDrawerGrid();
+        setTimeout(() => opsSearchInp?.focus(), 40);
+      }
+    }
+    function handleOpPillClick(e) {
+      const tgt = e.target instanceof Element ? e.target : e.target?.parentElement;
+      const pill = tgt?.closest(".gcb-op-pill");
+      if (!pill || !userInput) return;
+      setOpsDrawerOpen(false);
+      if (pill.dataset.opRun) {
+        userInput.value = pill.dataset.opRun;
+        sendMessage();
+      } else if (pill.dataset.opFill) {
+        userInput.value = pill.dataset.opFill;
+        userInput.focus();
+        updateSlashMenu();
+      }
+    }
+    if (quickOpsEl) {
+      quickOpsEl.addEventListener("click", handleOpPillClick);
+      quickOpsEl.addEventListener("scroll", updateOpsNavState, { passive: true });
+      quickOpsEl.addEventListener("wheel", (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          quickOpsEl.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(updateOpsNavState).observe(quickOpsEl);
+      }
+      setTimeout(updateOpsNavState, 120);
+    }
+    opsGridEl?.addEventListener("click", handleOpPillClick);
+    opsPrevBtn?.addEventListener("click", () => {
+      quickOpsEl?.scrollBy({ left: -Math.max(160, (quickOpsEl?.clientWidth || 300) * 0.65), behavior: "smooth" });
+    });
+    opsNextBtn?.addEventListener("click", () => {
+      quickOpsEl?.scrollBy({ left: Math.max(160, (quickOpsEl?.clientWidth || 300) * 0.65), behavior: "smooth" });
+    });
+    opsToggleBtn?.addEventListener("click", () => setOpsDrawerOpen(!opsDrawer?.classList.contains("open")));
+    opsDrawerClose?.addEventListener("click", () => setOpsDrawerOpen(false));
+    opsSearchInp?.addEventListener("input", renderOpsDrawerGrid);
+    opsCatsEl?.addEventListener("click", (e) => {
+      const tgt = e.target instanceof Element ? e.target : e.target?.parentElement;
+      const btn = tgt?.closest("[data-ops-cat]");
+      if (!btn) return;
+      opsDrawerCat = btn.dataset.opsCat || "all";
+      opsCatsEl.querySelectorAll("[data-ops-cat]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderOpsDrawerGrid();
+    });
+    if (userInput) {
+      userInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") sendMessage();
+      });
+      userInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          panel?.classList.add("minimized");
+        } else if (e.key === "ArrowUp" && !userInput.value && (!slashMenu || !slashMenu.classList.contains("open"))) {
+          const msgs = Array.from(activeMessagesEl()?.querySelectorAll(".gcb-msg.user") || []);
+          const last = msgs[msgs.length - 1];
+          if (last) {
+            userInput.value = last.textContent.trim();
+          }
+        }
+      });
+      userInput.addEventListener("input", () => {
+        const len = userInput.value.length;
+        const tok = Math.ceil(len / 4);
+        if (inputTokenCount) {
+          inputTokenCount.textContent = `${len} chars \u2022 ~${tok} tokens`;
+        }
+      });
+    }
+    if (docsBtn) docsBtn.addEventListener("click", openDocsModal);
+    if (docsCancel) docsCancel.addEventListener("click", closeOverlay);
+    if (clearDocsBtn) clearDocsBtn.addEventListener("click", clearAllDocs);
+    if (docUploadBtn && docFileInput) {
+      docUploadBtn.addEventListener("click", () => docFileInput.click());
+      docFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const text = await file.text();
+        const docId = "doc_" + Date.now();
+        const chunks = chunkText(text, docId, file.name);
+        docs.push({
+          id: docId,
+          name: file.name,
+          size: file.size,
+          timestamp: Date.now(),
+          chunks
+        });
+        await saveDocs();
+        docFileInput.value = "";
+        renderDocsList();
+        showToast(`\u2713 Added "${file.name}" (${chunks.length} chunks) to Vault!`);
+      });
+    }
+    if (docAddNoteBtn && docPasteText) {
+      docAddNoteBtn.addEventListener("click", async () => {
+        const raw = docPasteText.value.trim();
+        if (!raw) return;
+        const docName = "Daily Note " + (/* @__PURE__ */ new Date()).toLocaleDateString() + " " + (/* @__PURE__ */ new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const docId = "doc_" + Date.now();
+        const chunks = chunkText(raw, docId, docName);
+        docs.push({
+          id: docId,
+          name: docName,
+          size: raw.length,
+          timestamp: Date.now(),
+          chunks
+        });
+        await saveDocs();
+        docPasteText.value = "";
+        renderDocsList();
+        showToast(`\u2713 Added note (${chunks.length} chunks) to Vault!`);
+      });
+    }
+    if (webToggleBtn) {
+      webToggleBtn.addEventListener("click", () => {
+        config.webSearch = !config.webSearch;
+        saveConfig();
+        updateWebToggleUI();
+        showToast(`\u{1F310} Agentic Web Search: ${config.webSearch ? "ENABLED" : "OFF"}`);
+      });
+    }
+    if (docRagToggle) {
+      docRagToggle.addEventListener("click", () => {
+        config.autoRag = config.autoRag === false ? true : false;
+        saveConfig();
+        updateDocRagToggleUI();
+        showToast(`\u{1F4C1} Auto-RAG retrieval: ${config.autoRag ? "ENABLED" : "OFF"}`);
+      });
+    }
+    if (settingsBtn) settingsBtn.addEventListener("click", openLockModal);
+    if (lockSubmit) lockSubmit.addEventListener("click", verifyLockPasscode);
+    if (lockCancel) lockCancel.addEventListener("click", closeOverlay);
+    if (sessionsBtn) sessionsBtn.addEventListener("click", openSessionsModal);
+    if (newSessionBtn) newSessionBtn.addEventListener("click", () => {
+      createNewSession();
+      renderCurrentSessionMessages();
+      closeOverlay();
+    });
+    if (showUsageBtn) showUsageBtn.addEventListener("click", openUsageModal);
+    if (clearAllSessionsBtn) clearAllSessionsBtn.addEventListener("click", clearAllSessions);
+    if (sessionsCancel) sessionsCancel.addEventListener("click", closeOverlay);
+    if (usageCancel) usageCancel.addEventListener("click", closeOverlay);
+    if (settingsSave) settingsSave.addEventListener("click", saveSettings);
+    if (settingsCancel) settingsCancel.addEventListener("click", closeOverlay);
+    settingsForm?.addEventListener("click", async (e) => {
+      const tgt = e.target instanceof Element ? e.target : null;
+      if (!tgt) return;
+      if (tgt.closest("#gcbTestConnectBtn")) {
+        const btn = (
+          /** @type {HTMLButtonElement} */
+          tgt.closest("#gcbTestConnectBtn")
+        );
+        const resEl = $("gcbTestConnectResult");
+        const prov = providerSelect.value;
+        let key = "";
+        let endpointUrl = "";
+        let model = modelSelect.value;
+        if (prov === "gemini") key = geminiKeyInput.value.trim();
+        else if (prov === "groq") key = groqKeyInput.value.trim();
+        else if (prov === "openai") key = openaiKeyInput.value.trim();
+        else if (prov === "copilot") {
+          key = ($("gcbCopilotKey")?.value || "").trim();
+          endpointUrl = ($("gcbCopilotEndpoint")?.value || "").trim() || DEFAULT_COPILOT_ENDPOINT;
+        } else if (prov === "ollama") {
+          endpointUrl = ($("gcbOllamaEndpoint")?.value || "").trim() || "http://localhost:11434";
+        } else if (prov === "custom") {
+          endpointUrl = ($("gcbCustomEndpointUrl")?.value || "").trim();
+          model = ($("gcbCustomEndpointModel")?.value || "").trim() || "gpt-4o-mini";
+          key = ($("gcbCustomEndpointKey")?.value || "").trim();
+        }
+        if (prov !== "custom" && model === "custom") {
+          model = ($("gcbCustomModelInput")?.value || "").trim();
+        }
+        model = model || PROVIDER_MODELS[prov]?.[0]?.id || "gpt-4o-mini";
+        const showConn = (ok, text) => {
+          if (!resEl) return;
+          resEl.style.display = "block";
+          resEl.style.color = ok === null ? "#94a3b8" : ok ? "#34d399" : "#f87171";
+          resEl.style.borderColor = ok === null ? "rgba(148,163,184,0.3)" : ok ? "rgba(16,185,129,0.45)" : "rgba(239,68,68,0.45)";
+          resEl.textContent = text;
+        };
+        if (prov === "custom" && !endpointUrl) {
+          showConn(false, "\u274C Enter Custom AI Endpoint URL first.");
+          return;
+        }
+        if (prov !== "ollama" && prov !== "custom" && !key) {
+          showConn(false, `\u274C Enter ${prov.toUpperCase()} API key first.`);
+          return;
+        }
+        const prevLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "\u23F3 Testing\u2026";
+        showConn(null, `\u23F3 Testing ${prov.toUpperCase()} (${model})\u2026`);
+        const t0 = Date.now();
+        try {
+          const res = await sendBg({
+            action: "aiCompletion",
+            provider: prov,
+            apiKey: key,
+            model,
+            endpointUrl,
+            messages: [{ role: "user", content: "Reply with OK" }],
+            temperature: 0,
+            webSearch: false
+          });
+          const ms = Date.now() - t0;
+          if (res?.ok) {
+            const snippet = String(res.reply || "OK").trim().replace(/\s+/g, " ").slice(0, 60);
+            showConn(true, `\u2705 Connected (${ms}ms) \xB7 ${prov.toUpperCase()} \xB7 ${model} \xB7 "${snippet}"`);
+          } else {
+            const targetNote = endpointUrl ? ` [${endpointUrl}]` : ` [${prov.toUpperCase()}]`;
+            showConn(false, `\u274C Failed (${ms}ms)${targetNote}: ${res?.error || "No response"}`);
+          }
+        } catch (err) {
+          showConn(false, `\u274C Error: ${err?.message || String(err)}`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = prevLabel;
+        }
+        return;
+      }
+      const clearBtn2 = tgt.closest("[data-clear-key]");
+      if (clearBtn2) {
+        const p = clearBtn2.getAttribute("data-clear-key");
+        const inputMap = { gemini: "gcbGeminiKey", groq: "gcbGroqKey", openai: "gcbOpenAIKey", copilot: "gcbCopilotKey", custom: "gcbCustomEndpointKey" };
+        const statusMap = { gemini: "gcbGeminiStatus", groq: "gcbGroqStatus", openai: "gcbOpenAIStatus", copilot: "gcbCopilotStatus", custom: "gcbCustomStatus" };
+        const inp = $(inputMap[p]);
+        if (inp) inp.value = "";
+        if (config.keys && p in config.keys) config.keys[p] = "";
+        const st = $(statusMap[p]);
+        if (st) st.textContent = "Key deleted";
+        await saveConfig();
+        showToast(`\u{1F5D1}\uFE0F Deleted saved ${p.toUpperCase()} key`);
+        return;
+      }
+      if (tgt.closest("#gcbSaveCustomProfileBtn")) {
+        const name = ($("gcbCustomEndpointName")?.value || "").trim();
+        const url = ($("gcbCustomEndpointUrl")?.value || "").trim();
+        const model = ($("gcbCustomEndpointModel")?.value || "").trim();
+        const key = ($("gcbCustomEndpointKey")?.value || "").trim();
+        if (!url) {
+          showToast("\u26A0\uFE0F Enter Custom AI Endpoint URL first");
+          return;
+        }
+        if (!model) {
+          showToast("\u26A0\uFE0F Enter Model Name / ID first");
+          return;
+        }
+        if (!Array.isArray(config.customEndpoints)) config.customEndpoints = [];
+        const id = `ce_${Date.now()}`;
+        config.customEndpoints.unshift({ id, name: name || model, url, model, key });
+        if (!config.endpoints) config.endpoints = {};
+        config.endpoints.custom = url;
+        config.models.custom = model;
+        config.keys.custom = key;
+        await saveConfig();
+        renderCustomProfilesList();
+        showToast("\u{1F4BE} Saved Custom AI Endpoint profile");
+        return;
+      }
+      const useBtn = tgt.closest("[data-use-custom]");
+      if (useBtn) {
+        const id = useBtn.getAttribute("data-use-custom");
+        const prof = (config.customEndpoints || []).find((x) => x.id === id);
+        if (prof) {
+          if ($("gcbCustomEndpointName")) $("gcbCustomEndpointName").value = prof.name || "";
+          if ($("gcbCustomEndpointUrl")) $("gcbCustomEndpointUrl").value = prof.url || "";
+          if ($("gcbCustomEndpointModel")) $("gcbCustomEndpointModel").value = prof.model || "";
+          if ($("gcbCustomEndpointKey")) $("gcbCustomEndpointKey").value = prof.key || "";
+          if (!config.endpoints) config.endpoints = {};
+          config.endpoints.custom = prof.url || "";
+          config.models.custom = prof.model || "gpt-4o-mini";
+          config.keys.custom = prof.key || "";
+          config.activeProvider = "custom";
+          providerSelect.value = "custom";
+          await saveConfig();
+          updateModelBadge();
+          renderCustomProfilesList();
+          showToast(`\u2713 Activated ${prof.name || prof.model}`);
+        }
+        return;
+      }
+      const delBtn = tgt.closest("[data-del-custom]");
+      if (delBtn) {
+        const id = delBtn.getAttribute("data-del-custom");
+        config.customEndpoints = (config.customEndpoints || []).filter((x) => x.id !== id);
+        await saveConfig();
+        renderCustomProfilesList();
+        showToast("\u{1F5D1}\uFE0F Deleted Custom Endpoint profile");
+      }
+    });
+    if (exportBtn) exportBtn.addEventListener("click", exportChatMarkdown);
+    shadow.querySelectorAll(".gcb-mem-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => renderSessionsList(btn.dataset.mode));
+    });
+    shadow.querySelectorAll(".gcb-usage-range-btn").forEach((btn) => {
+      btn.addEventListener("click", () => updateUsageModalStats(btn.dataset.range));
+    });
+    function clearActiveChat() {
+      if (operatorMode && operatorMessagesEl) {
+        operatorMessagesEl.innerHTML = "";
+        addMsgToDOM("assistant", "\u{1F916} **Automation Operator Mode** *(Cleared \xB7 Per-tab isolated \xB7 0 tokens for local actions)*", "op_welcome");
+        showToast("Operator chat cleared");
+        return;
+      }
+      const sess = getActiveSession();
+      sess.messages = [];
+      saveSessions();
+      renderCurrentSessionMessages();
+      showToast("Active conversation cleared");
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener("click", clearActiveChat);
+    }
+    if (lightboxClose) lightboxClose.addEventListener("click", () => lightbox.classList.remove("open"));
+    if (lightbox) lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) lightbox.classList.remove("open");
+    });
+    async function copyTextSafe(text, toastMsg) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          if (toastMsg) showToast(toastMsg);
+          return true;
+        }
+      } catch (_) {
+      }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        if (ok && toastMsg) showToast(toastMsg);
+        return ok;
+      } catch (_) {
+        showToast("\u26A0\uFE0F Could not access clipboard on this page");
+        return false;
+      }
+    }
+    const handleMessageStreamClick = (e) => {
+      const tgt = e.target instanceof Element ? e.target : e.target?.parentElement;
+      if (!tgt) return;
+      const delBtn = tgt.closest(".gcb-msg-act-btn.del");
+      if (delBtn) {
+        const row = delBtn.closest(".gcb-msg");
+        const msgId = row?.getAttribute("data-msg-id");
+        if (msgId) deleteIndividualMessage(msgId);
+        return;
+      }
+      const copyMsgBtn = tgt.closest('[data-act="copy-msg"]');
+      if (copyMsgBtn) {
+        const bubble = copyMsgBtn.closest(".gcb-msg-content-wrap")?.querySelector(".gcb-bubble");
+        const text = bubble?.innerText || bubble?.textContent || "";
+        if (text.trim()) copyTextSafe(text, "\u2713 Copied message to clipboard!");
+        return;
+      }
+      const speakBtn = tgt.closest('[data-act="speak-msg"]');
+      if (speakBtn) {
+        const bubble = speakBtn.closest(".gcb-msg-content-wrap")?.querySelector(".gcb-bubble");
+        const text = bubble?.innerText || bubble?.textContent || "";
+        if (text.trim()) speakText(text);
+        return;
+      }
+      const codeCopyBtn = tgt.closest(".gcb-code-copy");
+      if (codeCopyBtn) {
+        const codeText = codeCopyBtn.parentElement?.nextElementSibling?.innerText || codeCopyBtn.parentElement?.nextElementSibling?.textContent || "";
+        if (codeText) {
+          copyTextSafe(codeText, "\u2713 Code copied to clipboard!").then((ok) => {
+            if (ok) {
+              codeCopyBtn.textContent = "\u2713 Copied!";
+              setTimeout(() => {
+                codeCopyBtn.textContent = "\u{1F4CB} Copy";
+              }, 1500);
+            }
+          });
+        }
+        return;
+      }
+      const copyCsvBtn = tgt.closest('[data-act="copy-csv"]');
+      if (copyCsvBtn) {
+        const card = copyCsvBtn.closest(".gcb-table-card");
+        const table = card?.querySelector("table");
+        if (table) {
+          const rows = Array.from(table.querySelectorAll("tr"));
+          const csv = rows.map((r) => Array.from(r.querySelectorAll("th, td")).map((c) => `"${(c.innerText || c.textContent || "").replace(/"/g, '""')}"`).join(",")).join("\n");
+          copyTextSafe(csv, "\u2713 Table copied as CSV!");
+        }
+        return;
+      }
+      const copyMdBtn = tgt.closest('[data-act="copy-md"]');
+      if (copyMdBtn) {
+        const card = copyMdBtn.closest(".gcb-table-card");
+        const rawMd = decodeURIComponent(card?.dataset?.tableRaw || "");
+        if (rawMd) copyTextSafe(rawMd, "\u2713 Table copied as Markdown!");
+        return;
+      }
+      const diagTab = tgt.closest(".gcb-diagram-tab");
+      if (diagTab) {
+        const card = diagTab.closest(".gcb-diagram-card");
+        const tab = diagTab.dataset.tab;
+        if (tab === "visual") {
+          card.querySelector(".gcb-diagram-visual").style.display = "flex";
+          card.querySelector(".gcb-diagram-source").style.display = "none";
+          card.querySelectorAll(".gcb-diagram-tab").forEach((t) => t.classList.toggle("active", t === diagTab));
+        } else if (tab === "source") {
+          card.querySelector(".gcb-diagram-visual").style.display = "none";
+          card.querySelector(".gcb-diagram-source").style.display = "block";
+          card.querySelectorAll(".gcb-diagram-tab").forEach((t) => t.classList.toggle("active", t === diagTab));
+        } else if (diagTab.dataset.act === "copy-diagram") {
+          const code = card.querySelector(".gcb-diagram-source code")?.innerText || card.querySelector(".gcb-diagram-source code")?.textContent || "";
+          if (code) copyTextSafe(code, "\u2713 Diagram code copied!");
+        }
+        return;
+      }
+      const imgEl = tgt.closest(".gcb-rendered-img") || tgt.closest('[data-act="zoom-img"]')?.closest(".gcb-image-card")?.querySelector(".gcb-rendered-img");
+      if (imgEl && lightbox && lightboxImg) {
+        lightboxImg.src = imgEl.src;
+        lightbox.classList.add("open");
+        return;
+      }
+      const dlImgBtn = tgt.closest('[data-act="download-img"]');
+      if (dlImgBtn) {
+        const card = dlImgBtn.closest(".gcb-image-card");
+        const img = card?.querySelector(".gcb-rendered-img");
+        if (img?.src) {
+          const src = img.src;
+          const fname = `AI_Generated_Image_${Date.now()}.png`;
+          if (/^(data:|blob:)/i.test(src)) {
+            const a = document.createElement("a");
+            a.href = src;
+            a.download = fname;
+            a.click();
+            showToast("\u{1F4BE} Image download started");
+          } else {
+            showToast("\u23F3 Downloading image\u2026");
+            fetch(src).then((r) => {
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.blob();
+            }).then((blob) => {
+              const objUrl = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = objUrl;
+              a.download = fname;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(objUrl), 5e3);
+              showToast("\u{1F4BE} Image downloaded");
+            }).catch(() => {
+              window.open(src, "_blank", "noopener");
+              showToast("\u{1F517} Opened image in new tab");
+            });
+          }
+        }
+        return;
+      }
+      const dlSvgBtn = tgt.closest('[data-act="download-svg"], [data-act="download-svg-raw"]');
+      if (dlSvgBtn) {
+        const card = dlSvgBtn.closest(".gcb-svg-card, .gcb-image-card");
+        const svg = card?.querySelector("svg");
+        if (svg) {
+          const svgData = new XMLSerializer().serializeToString(svg);
+          const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `AI_Vector_Graphic_${Date.now()}.svg`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast("\u{1F4BE} SVG download started");
+        }
+        return;
+      }
+      const copySvgBtn = tgt.closest('[data-act="copy-svg"]');
+      if (copySvgBtn) {
+        const card = copySvgBtn.closest(".gcb-svg-card");
+        const svg = card?.querySelector("svg");
+        if (svg) {
+          const svgData = new XMLSerializer().serializeToString(svg);
+          copyTextSafe(svgData, "\u2713 SVG code copied!");
+        }
+        return;
+      }
+    };
+    messagesEl?.addEventListener("click", handleMessageStreamClick);
+    operatorMessagesEl?.addEventListener("click", handleMessageStreamClick);
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg.action === "openAiContext" && msg.prompt) {
+        panel.classList.add("open");
+        panel.classList.remove("minimized");
+        userInput.value = msg.prompt;
+        sendMessage();
+      }
+    });
+    loadAllState().then(() => {
+      applyTheme(config.theme || "cyber-cyan");
+      updateModelBadge();
+      updateMemoryToggleUI();
+      updateWebToggleUI();
+      updateDocRagToggleUI();
+      updateVoicePauseUI();
+      renderCurrentSessionMessages();
+      if (toggleBtn) toggleBtn.style.display = "none";
+      if (panel) panel.classList.add("open");
+      if (popoutBtn) {
+        popoutBtn.style.display = isStandaloneChat ? "none" : "flex";
+        popoutBtn.onclick = async () => {
+          const rect = panel?.getBoundingClientRect();
+          await sendBg({
+            action: "openChatPopout",
+            tabId: getOperatorTabId(),
+            width: rect ? Math.round(rect.width) : 500,
+            height: rect ? Math.round(rect.height) : 760
+          });
+          panel?.classList.add("minimized");
+        };
+      }
+      if (isStandaloneChat && panel) {
+        panel.classList.add("standalone");
+        panel.classList.remove("minimized", "docked");
+        if (sideDockBtn) sideDockBtn.style.display = "none";
+        if (minimizeBtn) minimizeBtn.style.display = "none";
+        if (closeBtn) closeBtn.style.display = "none";
+        if (dockBtn) {
+          dockBtn.textContent = "\u21A9";
+          dockBtn.title = "Undock to Extension Page";
+          dockBtn.setAttribute("aria-label", "Undock to Extension Page");
+        }
+      } else if (isBrowserPage && panel) {
+        panel.classList.add("open", "docked");
+        panel.classList.remove("minimized");
+        sideDockBtn?.classList.add("active");
+        if (window.__tdmInjectedTabId) operatorTabId = window.__tdmInjectedTabId;
+        if (dockBtn) {
+          dockBtn.textContent = "\u21A9";
+          dockBtn.title = "Undock back to Extension Page";
+          dockBtn.setAttribute("aria-label", "Undock back to Extension Page");
+        }
+        window.addEventListener("tdm:open-chatbot", () => {
+          panel.classList.add("open");
+          panel.classList.remove("minimized");
+        });
+      } else {
+        try {
+          if (localStorage.getItem("__tdm_agent_docked") === "1" && panel) {
+            panel.classList.add("docked");
+            sideDockBtn?.classList.add("active");
+          }
+        } catch (_) {
+        }
+      }
+      let panelState = isStandaloneChat || isBrowserPage ? "open" : "minimized";
+      if (!isStandaloneChat && !isBrowserPage) {
+        try {
+          panelState = localStorage.getItem("__tdm_agent_panel") || "minimized";
+        } catch (_) {
+        }
+      }
+      if (panel && panelState === "minimized") panel.classList.add("minimized");
+      if (panel && panelState === "closed") panel.classList.remove("open");
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = Number(urlParams.get("tabId"));
+        if (Number.isFinite(tabParam) && tabParam > 0) operatorTabId = tabParam;
+        const promptParam = urlParams.get("prompt");
+        if (promptParam && userInput) {
+          if (panel) {
+            panel.classList.add("open");
+            panel.classList.remove("minimized");
+          }
+          userInput.value = promptParam;
+          sendMessage();
+        }
+      } catch (_) {
+      }
+      if (panel && !isBrowserPage && !isStandaloneChat) {
+        const persist = () => {
+          try {
+            localStorage.setItem("__tdm_agent_panel", !panel.classList.contains("open") ? "closed" : panel.classList.contains("minimized") ? "minimized" : "open");
+          } catch (_) {
+          }
+        };
+        new MutationObserver(persist).observe(panel, { attributes: true, attributeFilter: ["class"] });
+      }
+    });
+  })();
+})();

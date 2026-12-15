@@ -1,23 +1,1498 @@
-(()=>{function Xe(l,o=500){if(l==null)return null;let R=typeof l=="string"?l:(()=>{try{return JSON.stringify(l)}catch{return String(l)}})();return R.length>o?R.slice(0,o)+"\u2026[truncated]":R}function O(l,o){let R=document.createElement("a");R.href=URL.createObjectURL(l),R.download=o,R.click(),URL.revokeObjectURL(R.href)}function jt(l,o){if(!l.length)return o("Nothing to export.");let R=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),count:l.length,requests:l},null,2)],{type:"application/json"});O(R,`tdm-inspector-${Date.now()}.json`)}function Pt(l,o,R){let q=l.filter(S=>S.type==="fetch"||S.type==="xhr");if(!q.length)return R("No fetch/XHR requests to export.");let s=q.map(S=>{let H=o(S.url),ee=Object.entries(S.requestHeaders||{}).map(([W,F])=>({name:W,value:String(F)})),M=Object.entries(S.responseHeaders||{}).map(([W,F])=>({name:W,value:String(F)})),w=S.requestBody!=null?typeof S.requestBody=="string"?S.requestBody:JSON.stringify(S.requestBody):"",D=S.responseBody!=null?typeof S.responseBody=="string"?S.responseBody:JSON.stringify(S.responseBody):"",v=S.requestHeaders?.["content-type"]||"application/octet-stream",le=S.responseHeaders?.["content-type"]||"application/octet-stream",te=S.responseTime!=null?Math.round(S.responseTime):-1;return{startedDateTime:new Date(S.timestamp||Date.now()).toISOString(),time:te,request:{method:S.method,url:S.url,httpVersion:"HTTP/1.1",headers:ee,queryString:H?[...H.searchParams.entries()].map(([W,F])=>({name:W,value:F})):[],...w?{postData:{mimeType:v,text:w}}:{},headersSize:-1,bodySize:w?w.length:-1},response:{status:S.statusCode||0,statusText:S.statusText||"",httpVersion:"HTTP/1.1",headers:M,content:{size:D.length,mimeType:le,text:D},redirectURL:"",headersSize:-1,bodySize:D.length},cache:{},timings:{send:0,wait:te,receive:0}}}),T={log:{version:"1.2",creator:{name:"TDM_WEB_DEV_EXT",version:"2.0"},entries:s}};O(new Blob([JSON.stringify(T,null,2)],{type:"application/json"}),`network-${Date.now()}.har`),R(`Exported ${s.length} request${s.length!==1?"s":""} as HAR`)}function Dt(l,o,R){let q=l.filter(S=>S.type==="fetch"||S.type==="xhr");if(!q.length)return R("No fetch/XHR requests to export.");let s=q.map(S=>{let H=o(S.url),ee={raw:S.url,protocol:H?.protocol?.replace(":","")||"https",host:H?H.hostname.split("."):[S.url],path:H?H.pathname.replace(/^\//,"").split("/"):[],query:H?[...H.searchParams.entries()].map(([D,v])=>({key:D,value:v})):[]},M=Object.entries(S.requestHeaders||{}).filter(([D])=>!/^(content-length|host|connection)$/i.test(D)).map(([D,v])=>({key:D,value:String(v)})),w=S.requestBody!=null&&!["GET","HEAD"].includes(S.method)?{mode:"raw",raw:typeof S.requestBody=="string"?S.requestBody:JSON.stringify(S.requestBody,null,2),options:{raw:{language:"json"}}}:{mode:"none"};return{name:(H?H.pathname||"/":S.url).slice(0,80),request:{method:S.method,header:M,url:ee,body:w}}}),T={info:{name:`TDM_WEB_DEV_EXT \u2014 ${new Date().toLocaleDateString()}`,schema:"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},item:s};O(new Blob([JSON.stringify(T,null,2)],{type:"application/json"}),`postman-collection-${Date.now()}.json`),R(`Exported ${s.length} request${s.length!==1?"s":""} as Postman collection`)}function Ps(l){let o=String(l?.responseHeaders?.["content-type"]||"").toLowerCase();return o?o.includes("json")?"json":o.includes("html")?"html":o.includes("xml")?"xml":o.includes("image/")?"image":o.includes("javascript")?"js":o.includes("text/")?"text":"other":""}function Ut(l,o){let R=null;if(o.regexSearch&&o.q)try{R=new RegExp(o.q,"i")}catch{}let q=o.regexSearch?"":o.q.toLowerCase();return l.filter(s=>{if(o.chip==="2xx"){if(!s.statusCode||s.statusCode<200||s.statusCode>=300)return!1}else if(o.chip==="err"){if(!(s.statusCode&&s.statusCode>=400||s.error||s.type==="error"))return!1}else if(o.chip==="slow"){if(!s.responseTime||s.responseTime<=500)return!1}else if(o.chip==="mocked"){if(!s.mocked)return!1}else if(o.chip==="ws"){if(s.type!=="websocket"&&s.type!=="sse")return!1}else if(o.chip==="pinned"&&!o.pinnedIds.has(String(s.id)))return!1;if(o.extras.size){if(o.extras.has("thirdparty")){let T="";try{T=new URL(s.url).origin}catch{}if(!T||!o.pageOrigin||T===o.pageOrigin)return!1}if(o.extras.has("auth")){let T=s.requestHeaders||{};if(!Object.keys(T).some(S=>S.toLowerCase()==="authorization"||S.toLowerCase()==="cookie"))return!1}if(o.extras.has("redirect")&&!s.redirected||o.extras.has("noted")&&!o.annotations[String(s.id)])return!1}if(o.ctype&&Ps(s)!==o.ctype||o.size&&o.bodySizeFn(s)<o.size)return!1;if(o.q){let T=[s.url,s.method,s.statusCode||"",s.target||"",s.event||"",s.error||"",o.annotations[String(s.id)]||"",s.initiator?.file||""].join(" ");if(R){if(!R.test(T))return!1}else if(!T.toLowerCase().includes(q))return!1}if(o.method&&s.method!==o.method||o.type&&s.type!==o.type)return!1;if(o.status){let T=o.statusClassFn(s);if(o.status==="pending"){if(T!=="pending")return!1}else if(T!=="s"+o.status)return!1}return!0})}function re(l,o={},R=[]){let q=document.createElement(l);for(let[s,T]of Object.entries(o||{}))if(!(T==null||T===!1))if(s==="className"||s==="class")q.className=String(T);else if(s==="textContent"||s==="text")q.textContent=String(T);else if(s==="dataset"&&typeof T=="object")for(let[S,H]of Object.entries(T))H!=null&&(q.dataset[S]=String(H));else s.startsWith("on")&&typeof T=="function"?q.addEventListener(s.slice(2).toLowerCase(),T):T===!0?q.setAttribute(s,""):q.setAttribute(s,String(T));for(let s of R||[])s!=null&&q.appendChild(typeof s=="string"?document.createTextNode(s):s);return q}function Qe(l){if(l)for(;l.firstChild;)l.removeChild(l.firstChild)}(function(){let l=e=>document.getElementById(e),o={list:l("requestsList"),count:l("countBadge"),search:l("searchBox"),method:l("methodFilter"),status:l("statusFilter"),type:l("typeFilter"),export:null,clear:l("clearBtn"),postman:null,pause:l("pauseBtn"),har:null,mocks:l("mocksBtn"),diff:l("diffBtn"),pausedChip:l("pausedChip"),mocksChip:l("mocksChip"),autoScroll:l("autoScrollBtn"),ai:l("aiBtn"),detailEmpty:l("detailEmpty"),detailView:l("detailView"),detailMethod:l("detailMethod"),detailUrl:l("detailUrl"),detailActions:l("detailActions"),tabs:l("tabs"),tabPanels:l("tabPanels"),editModal:l("editModal"),modalTitle:l("modalTitle"),modalClose:l("modalClose"),modalCancel:l("modalCancel"),modalSend:l("modalSend"),replayResult:l("replayResult"),editMethod:l("editMethod"),editUrl:l("editUrl"),editHeaders:l("editHeaders"),editBody:l("editBody"),editInTab:l("editInTab"),mocksModal:l("mocksModal"),mocksClose:l("mocksClose"),mocksCancel:l("mocksCancel"),mockSave:l("mockSave"),mocksList:l("mocksList"),mockPattern:l("mockPattern"),mockMethod:l("mockMethod"),mockMatchType:l("mockMatchType"),mockStatus:l("mockStatus"),mockStatusText:l("mockStatusText"),mockDelay:l("mockDelay"),mockHeaders:l("mockHeaders"),mockBody:l("mockBody"),diffModal:l("diffModal"),diffClose:l("diffClose"),diffCloseBtn:l("diffCloseBtn"),diffReqA:l("diffReqA"),diffReqB:l("diffReqB"),diffPaneA:l("diffPaneA"),diffPaneB:l("diffPaneB"),headerRulesBtn:l("headerRulesBtn"),headerRulesModal:l("headerRulesModal"),headerRulesClose:l("headerRulesClose"),headerRulesCancel:l("headerRulesCancel"),headerRuleSave:l("headerRuleSave"),headerRulesList:l("headerRulesList"),headerRuleAction:l("headerRuleAction"),headerRuleMethod:l("headerRuleMethod"),headerRuleMatchType:l("headerRuleMatchType"),headerRulePattern:l("headerRulePattern"),headerRuleName:l("headerRuleName"),headerRuleValue:l("headerRuleValue"),auditBtn:l("auditBtn"),auditModal:l("auditModal"),auditClose:l("auditClose"),auditCloseBtn:l("auditCloseBtn"),startAuditBtn:l("startAuditBtn"),auditContent:l("auditContent"),layoutBtn:l("layoutBtn"),importHarBtn:l("importHarBtn"),harFileInput:l("harFileInput"),openapiBtn:null,filterChips:l("filterChips"),filterStats:l("filterStats"),toast:l("toast")},R=parseInt(new URLSearchParams(location.search).get("tabId")||"0",10)||null,q=new URLSearchParams(location.search).get("reqId")||null,s={all:[],selectedId:null,tab:"request",tabId:R,paused:!1,blockedUrls:[],mocks:[],autoScroll:!1,listHash:"",tabUrl:null,activeFilterChip:"all",isVerticalLayout:localStorage.getItem("__api_layout_vert")==="true",snippetLang:"curl",responseSubView:"pretty",storageSubTab:"cookies",customJwtToken:"",pinnedIds:new Set,regexSearch:!1,groupByDomain:!1,annotations:{},envVars:{active:"Default",envs:{Default:{}}},sessions:[],alertRules:[],alertFiredIds:new Set,alertHistory:[],seq:0,settings:{},masking:!1,multiSelected:new Set,chipFilters:new Set,jsonPathQuery:"",panelFind:"",_vlist:[],_vwin:[0,0],openapiSpec:null},T=48,S=120,H={};function ee(e,t){(H[e]=H[e]||[]).push(t)}function M(e,t){(H[e]||[]).forEach(n=>{try{n(t)}catch(a){console.error("[TDM]",e,a)}})}let w=window.TDMLib||null,D=null;function v(e,t=1800){o.toast.textContent=e,o.toast.classList.remove("hidden"),clearTimeout(D),D=setTimeout(()=>o.toast.classList.add("hidden"),t)}document.addEventListener("DOMContentLoaded",async()=>{Ft();try{if(window.chrome?.devtools?.panels?.themeName){let r=window.chrome.devtools.panels.themeName;document.documentElement.setAttribute("data-theme",r==="dark"?"dark":"light")}}catch{}s.isVerticalLayout&&document.querySelector(".content")?.classList.add("vertical"),o.layoutBtn&&o.layoutBtn.addEventListener("click",()=>{s.isVerticalLayout=!s.isVerticalLayout,localStorage.setItem("__api_layout_vert",String(s.isVerticalLayout)),document.querySelector(".content")?.classList.toggle("vertical",s.isVerticalLayout),v(s.isVerticalLayout?"Layout: Stacked (Top/Bottom)":"Layout: Side-by-Side")}),o.importHarBtn&&o.harFileInput&&(o.importHarBtn.addEventListener("click",()=>o.harFileInput.click()),o.harFileInput.addEventListener("change",$s));let e=l("exportDropdownBtn"),t=l("exportDropdownMenu");e&&t&&(e.addEventListener("click",r=>{r.stopPropagation(),t.classList.toggle("hidden")}),document.addEventListener("click",()=>t.classList.add("hidden")),l("exportJsonItem")?.addEventListener("click",()=>{nt(),t.classList.add("hidden")}),l("exportHarItem")?.addEventListener("click",()=>{Ce(),t.classList.add("hidden")}),l("exportPostmanItem")?.addEventListener("click",()=>{Ee(),t.classList.add("hidden")}),l("exportOpenapiItem")?.addEventListener("click",()=>{Bt(),t.classList.add("hidden")}),t.addEventListener("click",r=>{let u=r.target.closest("[data-export]");if(!u)return;t.classList.add("hidden");let p=u.dataset.export;if(!s.all.length)return v("Nothing to export.");let y=Date.now();p==="csv"?O(new Blob([w.toCsv(s.all)],{type:"text/csv"}),`tdm-requests-${y}.csv`):p==="md"?O(new Blob([w.toMarkdown(s.all,"Network capture \u2014 "+(s.tabUrl||""))],{type:"text/markdown"}),`tdm-report-${y}.md`):p==="insomnia"?O(new Blob([JSON.stringify(w.toInsomnia(s.all),null,2)],{type:"application/json"}),`insomnia-${y}.json`):p==="curl"?O(new Blob([s.all.filter(m=>m.type==="fetch"||m.type==="xhr").map(oe).join(`
+(() => {
+  // src/popup/helpers.js
+  function limitAiValue(v, max = 500) {
+    if (v == null) return null;
+    const s = typeof v === "string" ? v : (() => {
+      try {
+        return JSON.stringify(v);
+      } catch (_) {
+        return String(v);
+      }
+    })();
+    return s.length > max ? s.slice(0, max) + "\u2026[truncated]" : s;
+  }
 
-`)],{type:"text/plain"}),`tdm-curl-${y}.sh`):p==="debug"&&O(new Blob([w.debugReport(s.all,s.tabUrl)],{type:"text/markdown"}),`tdm-debug-report-${y}.md`),v("Export ready")})),l("groupByDomainBtn")?.addEventListener("click",()=>{s.groupByDomain=!s.groupByDomain,l("groupByDomainBtn").classList.toggle("active",s.groupByDomain),s.listHash="",C()}),l("envVarsBtn")?.addEventListener("click",Rt),l("sessionsBtn")?.addEventListener("click",Mt),l("alertRulesBtn")?.addEventListener("click",qt),l("alertBannerClose")?.addEventListener("click",()=>l("alertBanner")?.classList.add("hidden")),Ts(),o.filterChips&&o.filterChips.addEventListener("click",r=>{let u=r.target.closest(".chip");if(u){if(u.dataset.toggle){let p=u.dataset.toggle;s.chipFilters.has(p)?s.chipFilters.delete(p):s.chipFilters.add(p),u.classList.toggle("active",s.chipFilters.has(p)),s.listHash="",C();return}s.activeFilterChip=u.dataset.filter||"all",o.filterChips.querySelectorAll(".chip[data-filter]").forEach(p=>p.classList.toggle("active",p===u)),s.listHash="",C()}});let n=null;o.search.addEventListener("input",()=>{clearTimeout(n),n=setTimeout(C,150)}),o.method.addEventListener("change",C),o.status.addEventListener("change",C),o.type.addEventListener("change",C),o.clear.addEventListener("click",xe),o.pause.addEventListener("click",Le),o.autoScroll.addEventListener("click",Jt),o.mocks.addEventListener("click",()=>Re()),o.headerRulesBtn.addEventListener("click",()=>xt()),o.auditBtn.addEventListener("click",()=>Ct()),o.diff.addEventListener("click",()=>Ue()),document.querySelectorAll('input[name="diffMode"]').forEach(r=>r.addEventListener("change",ie)),l("diffSwapBtn")?.addEventListener("click",()=>{let r=o.diffReqA.value;o.diffReqA.value=o.diffReqB.value,o.diffReqB.value=r,ie()}),o.ai.addEventListener("click",()=>{let r=document.getElementById("groq-chat-widget-host");if(r&&r.shadowRoot){let u=r.shadowRoot.getElementById("gcbPanel");if(u){let p=u.classList.contains("open")&&!u.classList.contains("minimized");u.classList.add("open"),u.classList.toggle("minimized",p)}}else Yt()}),o.diffClose.addEventListener("click",Lt),o.diffCloseBtn.addEventListener("click",Lt),o.diffReqA.addEventListener("change",ie),o.diffReqB.addEventListener("change",ie),o.headerRulesClose.addEventListener("click",Tt),o.headerRulesCancel.addEventListener("click",Tt),o.headerRuleSave.addEventListener("click",ws),o.auditClose.addEventListener("click",Et),o.auditCloseBtn.addEventListener("click",Et),o.startAuditBtn.addEventListener("click",Ls),o.tabs.addEventListener("click",r=>{let u=r.target.closest(".tab");!u||u.hidden||(s.tab=u.dataset.tab,o.tabs.querySelectorAll(".tab").forEach(p=>p.classList.toggle("active",p===u)),I())}),o.tabPanels.addEventListener("click",r=>{let u=r.target.closest(".subview-btn");if(u){s.responseSubView=u.dataset.subview||"pretty",I();return}let p=r.target.closest(".snippet-btn");if(p){s.snippetLang=p.dataset.lang||"curl",I();return}let y=r.target.closest(".storage-tab-btn");if(y){s.storageSubTab=y.dataset.subtab||"cookies",I();return}let m=r.target.closest(".storage-delete-btn");if(m){let B=m.dataset.type,N=m.dataset.key;if(B==="cookie"){let ze=m.dataset.domain,We=m.dataset.path||"/",Ke=(m.dataset.secure==="true"?"https://":"http://")+ze+We;chrome.cookies.remove({url:Ke,name:N},()=>{v(`Deleted cookie ${N}`),z()})}else chrome.runtime.sendMessage({action:"removeTabStorage",tabId:s.tabId,storageType:B,key:N},()=>{v(`Deleted ${B}Storage key: ${N}`),z()});return}if(r.target.closest("#addLocalStorageBtn")){let B=prompt("Enter LocalStorage key:");if(B){let N=prompt(`Enter value for "${B}":`)||"";chrome.runtime.sendMessage({action:"setTabStorage",tabId:s.tabId,storageType:"local",key:B,value:N},()=>{v(`Saved LocalStorage "${B}"`),z()})}return}if(r.target.closest("#addSessionStorageBtn")){let B=prompt("Enter SessionStorage key:");if(B){let N=prompt(`Enter value for "${B}":`)||"";chrome.runtime.sendMessage({action:"setTabStorage",tabId:s.tabId,storageType:"session",key:B,value:N},()=>{v(`Saved SessionStorage "${B}"`),z()})}return}if(r.target.closest("#clearLocalStorageBtn")){confirm("Clear all LocalStorage for this page?")&&chrome.runtime.sendMessage({action:"clearTabStorage",tabId:s.tabId,storageType:"local"},()=>{v("Cleared LocalStorage"),z()});return}if(r.target.closest("#clearSessionStorageBtn")){confirm("Clear all SessionStorage for this page?")&&chrome.runtime.sendMessage({action:"clearTabStorage",tabId:s.tabId,storageType:"session"},()=>{v("Cleared SessionStorage"),z()});return}if(r.target.closest(".download-raw-btn")){let B=s.all.find(N=>String(N.id)===String(s.selectedId));if(B){let N=typeof B.responseBody=="object"?JSON.stringify(B.responseBody,null,2):String(B.responseBody||"");O(new Blob([N],{type:"text/plain"}),`response-${B.id}.txt`),v("Downloaded raw response body")}return}if(r.target.closest("#jwtDecodeCustomBtn")){let B=document.getElementById("jwtCustomInput");B&&B.value.trim()&&(s.customJwtToken=B.value.trim(),I());return}let U=r.target.closest(".json-toggle");if(U){let B=U.parentElement;B&&(B.classList.toggle("json-collapsed"),B.classList.toggle("json-expanded"));return}let J=r.target.closest(".json-key[data-path]");if(J){let B=J.dataset.path;B&&navigator.clipboard.writeText(B).then(()=>{v("Copied JSON path: "+B)}).catch(()=>{})}}),o.modalClose.addEventListener("click",_e),o.modalCancel.addEventListener("click",_e),o.editModal.addEventListener("click",r=>{r.target===o.editModal&&_e()}),o.modalSend.addEventListener("click",es),o.mocksClose.addEventListener("click",Me),o.mocksCancel.addEventListener("click",Me),o.mocksModal.addEventListener("click",r=>{r.target===o.mocksModal&&Me()}),o.mockSave.addEventListener("click",zt),o.list.addEventListener("error",r=>{r.target&&r.target.classList?.contains("favicon")&&(r.target.style.display="none")},!0),o.list.addEventListener("scroll",()=>{if(s.groupByDomain||s._vlist.length<=S)return;let[r,u]=ot(s._vlist.length);(r!==s._vwin[0]||u!==s._vwin[1])&&lt(s._vlist)},{passive:!0}),l("ctypeFilter")?.addEventListener("change",C),l("sizeFilter")?.addEventListener("change",C),l("bulkClearBtn")?.addEventListener("click",()=>{s.multiSelected.clear(),s.listHash="",C()}),l("bulkDeleteBtn")?.addEventListener("click",Ze),l("bulkCompareBtn")?.addEventListener("click",()=>{let r=[...s.multiSelected];if(r.length!==2)return v("Select exactly 2 requests to compare");Ue(r[0],r[1])}),l("bulkExportBtn")?.addEventListener("click",r=>{r.stopPropagation(),l("bulkExportMenu")?.classList.toggle("hidden")}),document.addEventListener("click",()=>l("bulkExportMenu")?.classList.add("hidden")),l("bulkExportMenu")?.addEventListener("click",r=>{let u=r.target.closest("[data-fmt]");u&&(Ye(u.dataset.fmt),l("bulkExportMenu").classList.add("hidden"))}),l("bulkCollectionBtn")?.addEventListener("click",()=>M("addToCollection",F())),l("bulkSelectAllBtn")?.addEventListener("click",()=>{s._vlist.forEach(r=>s.multiSelected.add(String(r.id))),s.listHash="",C()}),l("maskToggleBtn")?.addEventListener("click",()=>{s.masking=!s.masking,l("maskToggleBtn").classList.toggle("active",s.masking),X="",I()});let a=l("panelFindInput");if(a){let r=null;a.addEventListener("input",()=>{clearTimeout(r),r=setTimeout(()=>{s.panelFind=a.value,Se()},120)}),a.addEventListener("keydown",u=>{u.key==="Enter"&&(u.preventDefault(),et(u.shiftKey?-1:1)),u.key==="Escape"&&(a.value="",s.panelFind="",Se(),a.blur())})}chrome.runtime.onMessage.addListener(r=>{!r||typeof r!="object"||(r.action==="tdmUpdated"&&(!s.tabId||r.tabId===s.tabId)&&we(),r.action==="tdmPageEvent"&&M("pageEvent",r),r.action==="tdmPlayProgress"&&M("playProgress",r))}),o.list.addEventListener("click",r=>{let u=r.target.closest(".pin-btn");if(u){r.stopPropagation(),le(u.dataset.id);return}let p=r.target.closest(".sel-box");if(p){r.stopPropagation(),W(p.dataset.id,r.shiftKey);return}let y=r.target.closest(".note-btn");if(y){r.stopPropagation();let k=y.dataset.id,E=s.annotations[k]||"",g=prompt("Annotation for this request (leave blank to remove):",E);if(g===null)return;g.trim()?s.annotations[k]=g.trim():delete s.annotations[k],chrome.storage.local.set({__annotations:s.annotations}).catch(()=>{}),s.listHash="",C();return}let m=r.target.closest(".group-header");if(m){let k=m.dataset.group,E=s._collapsedGroups||(s._collapsedGroups=new Set);E.has(k)?E.delete(k):E.add(k),s.listHash="",C();return}let b=r.target.closest(".request-item");if(b){if(r.ctrlKey||r.metaKey||r.shiftKey){W(b.dataset.id,r.shiftKey);return}s.selectedId=b.dataset.id,C(),I()}}),await se(),setInterval(we,2500),document.addEventListener("keydown",r=>{let u=r.target.tagName,p=u==="INPUT"||u==="TEXTAREA"||u==="SELECT"||r.target.isContentEditable;if((r.ctrlKey||r.metaKey)&&(r.key==="k"||r.key==="K")){r.preventDefault(),M("commandPalette");return}if((r.ctrlKey||r.metaKey)&&(r.key==="f"||r.key==="F")){let y=l("panelFindInput");if(y&&!o.detailView.classList.contains("hidden")&&document.body.classList.contains("mod-network")){r.preventDefault(),y.focus(),y.select();return}if(document.body.classList.contains("mod-network")){r.preventDefault(),o.search.focus();return}return}if(r.altKey&&/^[1-9]$/.test(r.key)){M("switchModuleIndex",Number(r.key)-1),r.preventDefault();return}if(p){r.key==="Escape"&&r.target.blur();return}if(!document.body.classList.contains("mod-network")){r.key==="Escape"&&M("escape");return}switch(r.key){case"k":case"K":Le();break;case"c":case"C":xe();break;case"f":case"F":o.search.focus(),r.preventDefault();break;case"m":case"M":l("maskToggleBtn")?.click();break;case"a":case"A":(r.ctrlKey||r.metaKey)&&(r.preventDefault(),l("bulkSelectAllBtn")?.click());break;case"Delete":case"Backspace":s.multiSelected.size&&Ze();break;case"p":case"P":le(s.selectedId);break;case"r":case"R":{let y=s.all.find(m=>String(m.id)===String(s.selectedId));y&&typeof ne=="function"&&ne(y);break}case"Escape":{let y=document.querySelector(".modal-backdrop:not(.hidden)");if(y){y.classList.add("hidden");break}s.selectedId=null,C(),I();break}case"ArrowDown":te(1),r.preventDefault();break;case"ArrowUp":te(-1),r.preventDefault();break}});let i=document.getElementById("regexToggleBtn");i&&i.addEventListener("click",()=>{s.regexSearch=!s.regexSearch,i.classList.toggle("active",s.regexSearch),s.listHash="",C()});let c=document.getElementById("kbHelpBtn"),d=document.getElementById("kbHelpModal"),f=document.getElementById("kbHelpClose");c&&d&&(c.addEventListener("click",()=>d.classList.toggle("hidden")),f?.addEventListener("click",()=>d.classList.add("hidden")),d.addEventListener("click",r=>{r.target===d&&d.classList.add("hidden")}))});function le(e){if(!e)return;let t=String(e);s.pinnedIds.has(t)?s.pinnedIds.delete(t):s.pinnedIds.add(t),chrome.storage.local.set({__pinned:[...s.pinnedIds].slice(-500)}).catch(()=>{}),s.listHash="",C()}function te(e){let t=s._vlist.length?s._vlist:He();if(!t.length)return;let n=t.findIndex(c=>String(c.id)===String(s.selectedId)),a=n===-1?0:Math.max(0,Math.min(t.length-1,n+e));if(s.selectedId=String(t[a].id),!s.groupByDomain&&t.length>S){let c=a*T,d=o.list.clientHeight||400;(c<o.list.scrollTop||c+T>o.list.scrollTop+d)&&(o.list.scrollTop=Math.max(0,c-d/2))}s.listHash="",C(),I();let i=o.list.querySelector(`.request-item[data-id="${s.selectedId}"]`);i&&i.scrollIntoView({block:"nearest"})}function W(e,t){let n=String(e),a=s._vlist;if(t&&s.selectedId&&a.length){let i=a.findIndex(d=>String(d.id)===String(s.selectedId)),c=a.findIndex(d=>String(d.id)===n);if(i>=0&&c>=0){for(let d=Math.min(i,c);d<=Math.max(i,c);d++)s.multiSelected.add(String(a[d].id));s.listHash="",C();return}}s.multiSelected.has(n)?s.multiSelected.delete(n):s.multiSelected.add(n),s.selectedId=n,s.listHash="",C(),I()}function F(){let e=s.multiSelected.size?s.multiSelected:new Set(s.selectedId?[String(s.selectedId)]:[]);return s.all.filter(t=>e.has(String(t.id)))}function Ze(){let e=[...s.multiSelected];e.length&&confirm(`Delete ${e.length} selected request${e.length>1?"s":""} from this capture?`)&&chrome.runtime.sendMessage({action:"deleteAPIs",tabId:s.tabId,ids:e},()=>{let t=new Set(e);s.all=s.all.filter(n=>!t.has(String(n.id))),t.has(String(s.selectedId))&&(s.selectedId=null),s.multiSelected.clear(),s.listHash="",C(),I(),v(`Deleted ${e.length} request${e.length>1?"s":""}`)})}function Ye(e){let t=F();if(!t.length)return v("Nothing selected");let n=Date.now();e==="json"?O(new Blob([JSON.stringify({exportedAt:new Date().toISOString(),count:t.length,requests:t},null,2)],{type:"application/json"}),`tdm-selection-${n}.json`):e==="csv"?O(new Blob([w.toCsv(t)],{type:"text/csv"}),`tdm-selection-${n}.csv`):e==="md"?O(new Blob([w.toMarkdown(t,"Selected requests")],{type:"text/markdown"}),`tdm-selection-${n}.md`):e==="curl"?O(new Blob([t.filter(a=>a.type==="fetch"||a.type==="xhr").map(oe).join(`
+  // src/popup/export.js
+  function dl(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  function exportJsonData(allReqs, showToast) {
+    if (!allReqs.length) return showToast("Nothing to export.");
+    const blob = new Blob(
+      [JSON.stringify({ exportedAt: (/* @__PURE__ */ new Date()).toISOString(), count: allReqs.length, requests: allReqs }, null, 2)],
+      { type: "application/json" }
+    );
+    dl(blob, `tdm-inspector-${Date.now()}.json`);
+  }
+  function exportHarData(reqs, tryUrl, showToast) {
+    const apiReqs = reqs.filter((r) => r.type === "fetch" || r.type === "xhr");
+    if (!apiReqs.length) return showToast("No fetch/XHR requests to export.");
+    const entries = apiReqs.map((r) => {
+      const urlObj = tryUrl(r.url);
+      const reqHeaders = Object.entries(r.requestHeaders || {}).map(([k, v]) => ({ name: k, value: String(v) }));
+      const resHeaders = Object.entries(r.responseHeaders || {}).map(([k, v]) => ({ name: k, value: String(v) }));
+      const bodyText = r.requestBody != null ? typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody) : "";
+      const resBodyText = r.responseBody != null ? typeof r.responseBody === "string" ? r.responseBody : JSON.stringify(r.responseBody) : "";
+      const mimeType = r.requestHeaders?.["content-type"] || "application/octet-stream";
+      const resMimeType = r.responseHeaders?.["content-type"] || "application/octet-stream";
+      const elapsed = r.responseTime != null ? Math.round(r.responseTime) : -1;
+      return {
+        startedDateTime: new Date(r.timestamp || Date.now()).toISOString(),
+        time: elapsed,
+        request: {
+          method: r.method,
+          url: r.url,
+          httpVersion: "HTTP/1.1",
+          headers: reqHeaders,
+          queryString: urlObj ? [...urlObj.searchParams.entries()].map(([k, v]) => ({ name: k, value: v })) : [],
+          ...bodyText ? { postData: { mimeType, text: bodyText } } : {},
+          headersSize: -1,
+          bodySize: bodyText ? bodyText.length : -1
+        },
+        response: {
+          status: r.statusCode || 0,
+          statusText: r.statusText || "",
+          httpVersion: "HTTP/1.1",
+          headers: resHeaders,
+          content: { size: resBodyText.length, mimeType: resMimeType, text: resBodyText },
+          redirectURL: "",
+          headersSize: -1,
+          bodySize: resBodyText.length
+        },
+        cache: {},
+        timings: { send: 0, wait: elapsed, receive: 0 }
+      };
+    });
+    const har = { log: { version: "1.2", creator: { name: "TDM_WEB_DEV_EXT", version: "2.0" }, entries } };
+    dl(new Blob([JSON.stringify(har, null, 2)], { type: "application/json" }), `network-${Date.now()}.har`);
+    showToast(`Exported ${entries.length} request${entries.length !== 1 ? "s" : ""} as HAR`);
+  }
+  function exportPostmanData(reqs, tryUrl, showToast) {
+    const apiReqs = reqs.filter((r) => r.type === "fetch" || r.type === "xhr");
+    if (!apiReqs.length) return showToast("No fetch/XHR requests to export.");
+    const items = apiReqs.map((r) => {
+      const urlObj = tryUrl(r.url);
+      const rawUrl = {
+        raw: r.url,
+        protocol: urlObj?.protocol?.replace(":", "") || "https",
+        host: urlObj ? urlObj.hostname.split(".") : [r.url],
+        path: urlObj ? urlObj.pathname.replace(/^\//, "").split("/") : [],
+        query: urlObj ? [...urlObj.searchParams.entries()].map(([k, v]) => ({ key: k, value: v })) : []
+      };
+      const headers = Object.entries(r.requestHeaders || {}).filter(([k]) => !/^(content-length|host|connection)$/i.test(k)).map(([k, v]) => ({ key: k, value: String(v) }));
+      const body = r.requestBody != null && !["GET", "HEAD"].includes(r.method) ? {
+        mode: "raw",
+        raw: typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody, null, 2),
+        options: { raw: { language: "json" } }
+      } : { mode: "none" };
+      return {
+        name: (urlObj ? urlObj.pathname || "/" : r.url).slice(0, 80),
+        request: { method: r.method, header: headers, url: rawUrl, body }
+      };
+    });
+    const collection = {
+      info: {
+        name: `TDM_WEB_DEV_EXT \u2014 ${(/* @__PURE__ */ new Date()).toLocaleDateString()}`,
+        schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+      },
+      item: items
+    };
+    dl(new Blob([JSON.stringify(collection, null, 2)], { type: "application/json" }), `postman-collection-${Date.now()}.json`);
+    showToast(`Exported ${items.length} request${items.length !== 1 ? "s" : ""} as Postman collection`);
+  }
 
-`)],{type:"text/plain"}),`tdm-selection-${n}.sh`):e==="har"?Ce(t):e==="postman"?Ee(t):e==="insomnia"&&O(new Blob([JSON.stringify(w.toInsomnia(t),null,2)],{type:"application/json"}),`insomnia-${n}.json`),v(`Exported ${t.length} request${t.length>1?"s":""}`)}let j=[],K=-1;function Se(){o.tabPanels.querySelectorAll("mark.find-hit").forEach(c=>{c.replaceWith(document.createTextNode(c.textContent))}),o.tabPanels.querySelectorAll(".code, .kv .v, .json-string").forEach(c=>c.normalize()),j=[],K=-1;let e=(s.panelFind||"").trim(),t=l("panelFindCount");if(!e){t&&(t.textContent="");return}let n=e.toLowerCase(),a=document.createTreeWalker(o.tabPanels,NodeFilter.SHOW_TEXT),i=[];for(;a.nextNode();){let c=a.currentNode;c.nodeValue&&c.nodeValue.toLowerCase().includes(n)&&!c.parentElement.closest("button,select,input,textarea")&&i.push(c)}for(let c of i){if(j.length>2e3)break;let d=c.nodeValue,f=document.createDocumentFragment(),r=0,u;for(;(u=d.toLowerCase().indexOf(n,r))>=0;){f.appendChild(document.createTextNode(d.slice(r,u)));let p=document.createElement("mark");p.className="find-hit",p.textContent=d.slice(u,u+e.length),f.appendChild(p),j.push(p),r=u+e.length}f.appendChild(document.createTextNode(d.slice(r))),c.replaceWith(f)}t&&(t.textContent=j.length?`${j.length} match${j.length===1?"":"es"}`:"no matches"),j.length&&et(1)}function et(e){if(!j.length)return;K>=0&&j[K].classList.remove("current"),K=(K+e+j.length)%j.length;let t=j[K];t.classList.add("current"),t.closest("details")?.setAttribute("open",""),t.scrollIntoView({block:"center"});let n=l("panelFindCount");n&&(n.textContent=`${K+1} / ${j.length}`)}function _(e){return!s.masking||!w?e:w.maskSensitiveText(e)}function tt(e){return w?w.markdownToHtml(e):`<pre>${h(e||"")}</pre>`}let $e=!1;function we(){$e||($e=!0,requestAnimationFrame(()=>{$e=!1,se()}))}function Le(){let e=s.paused?"resumeCapture":"pauseCapture";chrome.runtime.sendMessage({action:e},()=>{s.paused=!s.paused,st(),v(s.paused?"Capture paused":"Capture resumed")})}function st(){s.paused?(o.pause.innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21 5,3"/></svg> Resume',o.pause.classList.add("active"),o.pausedChip.classList.remove("hidden")):(o.pause.innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause',o.pause.classList.remove("active"),o.pausedChip.classList.add("hidden"))}function Jt(){s.autoScroll=!s.autoScroll,o.autoScroll.classList.toggle("active",s.autoScroll),v(s.autoScroll?"Auto-scroll on":"Auto-scroll off")}function Ft(){let e=l("resizer"),t=l("listPane"),n=document.querySelector(".content"),a=!1,i=0,c=0;try{let d=parseFloat(localStorage.getItem("__api_split_pct")||"");d>=20&&d<=65&&(t.style.width=d+"%")}catch{}e.addEventListener("mousedown",d=>{a=!0,i=d.clientX,c=t.getBoundingClientRect().width,e.classList.add("dragging"),document.body.style.cursor="col-resize",document.body.style.userSelect="none",d.preventDefault()}),document.addEventListener("mousemove",d=>{if(!a)return;let f=n.getBoundingClientRect().width,r=c+(d.clientX-i),u=Math.min(Math.max(r/f*100,20),65);t.style.width=u+"%"}),document.addEventListener("mouseup",()=>{if(a){a=!1,e.classList.remove("dragging"),document.body.style.cursor="",document.body.style.userSelect="";try{let d=parseFloat(t.style.width);isNaN(d)||localStorage.setItem("__api_split_pct",String(d))}catch{}}})}let Be=!1;function se(){return Be?Promise.resolve():(Be=!0,new Promise(e=>{let t=!1,n=()=>{t||(t=!0,Be=!1,e())},a=setTimeout(n,4e3);chrome.runtime.sendMessage({action:"getAPIs",tabId:s.tabId,sinceSeq:s.seq||0},i=>{if(clearTimeout(a),chrome.runtime.lastError||!i)return n();!s.tabId&&i.tabId&&(s.tabId=i.tabId),i.tabUrl&&(s.tabUrl=i.tabUrl),s.paused=i.paused||!1,s.blockedUrls=i.blockedUrls||[],s.mocks=i.mocks||[],i.settings&&Vt(i.settings);let c=!1;if(!i.unchanged)if(i.delta){let d=new Map(s.all.map(f=>[String(f.id),f]));for(let f of i.changed||[])d.set(String(f.id),f);s.all=(i.ids||[]).map(f=>d.get(String(f))).filter(Boolean),c=!0}else s.all=i.requests||[],c=!0;s.seq=i.seq||0,s.selectedId&&!s.all.some(d=>String(d.id)===String(s.selectedId))&&(s.selectedId=null),q&&s.all.some(d=>String(d.id)===String(q))&&(s.selectedId=q,q=null,window.TDMWS?.switchModule?.("network")),o.count.textContent=s.all.length,st(),G(),c&&(Cs(s.all),C(),I(),M("refresh",s.all)),n()})}))}function Vt(e){let t=s.settings||{};!e||JSON.stringify(t)===JSON.stringify(e)||(s.settings=e,t.maskSensitive!==e.maskSensitive&&(s.masking=!!e.maskSensitive,l("maskToggleBtn")?.classList.toggle("active",s.masking),X=""),t.theme!==e.theme&&(e.theme==="dark"||e.theme==="light"?document.documentElement.setAttribute("data-theme",e.theme):window.chrome?.devtools?.panels?.themeName||document.documentElement.removeAttribute("data-theme")),M("settings",s.settings))}function xe(e){!e&&!confirm("Clear all captured requests?")||chrome.runtime.sendMessage({action:"clearAPIs",tabId:s.tabId},()=>{s.all=[],s.selectedId=null,s.multiSelected.clear(),s.alertFiredIds.clear(),o.count.textContent="0",s.listHash="",C(),I(),M("refresh",s.all)})}function Te(e,t){return new Promise(n=>{let a=()=>chrome.runtime.sendMessage({action:"importAPIs",tabId:s.tabId,requests:e},i=>{s.seq=0,se().then(()=>n(i))});t?chrome.runtime.sendMessage({action:"clearAPIs",tabId:s.tabId},a):a()})}function nt(){jt(s.all,v)}function Ce(e){Pt(Array.isArray(e)?e:s.all,pe,v)}function Ee(e){Dt(Array.isArray(e)?e:s.all,pe,v)}function G(){let e=s.mocks.filter(t=>t.enabled).length;e>0?(o.mocksChip.textContent=`${e} MOCK${e!==1?"S":""}`,o.mocksChip.classList.remove("hidden")):o.mocksChip.classList.add("hidden")}function Re(e){ce(),e&&(o.mockPattern.value=e),o.mocksModal.classList.remove("hidden")}function Me(){o.mocksModal.classList.add("hidden")}function ce(){if(!s.mocks.length){o.mocksList.innerHTML='<div class="mocks-empty">No mock rules yet. Add one below.</div>';return}let e={};s.all.forEach(t=>{t.mocked&&t.mockId!=null&&(e[String(t.mockId)]=(e[String(t.mockId)]||0)+1)}),o.mocksList.innerHTML=s.mocks.map(t=>{let n=t.mode&&t.mode!=="response"?`<span class="mock-mode-chip">${t.mode==="error"?"\u26D4 network error":"\u23F3 timeout"}</span>`:"",a=[t.headerMatch?`header ${h(t.headerMatch)}`:"",t.bodyContains?`body \u220B "${h(t.bodyContains)}"`:""].filter(Boolean).join(" \xB7 "),i=Array.isArray(t.sequence)&&t.sequence.length?`<span class="mock-mode-chip">\u21BB ${t.sequence.length}-step sequence</span>`:"",c=e[String(t.id)]?`<span class="mock-hits" title="Hits in this capture">${e[String(t.id)]}\xD7</span>`:"";return`
-    <div class="mock-item${t.enabled?"":" disabled"}">
-      <label class="mock-toggle-wrap" title="${t.enabled?"Disable":"Enable"}">
-        <input type="checkbox" class="mock-toggle-input" data-id="${t.id}" ${t.enabled?"checked":""} />
+  // src/popup/filters.js
+  function contentTypeClass(r) {
+    const ct = String(r?.responseHeaders?.["content-type"] || "").toLowerCase();
+    if (!ct) return "";
+    if (ct.includes("json")) return "json";
+    if (ct.includes("html")) return "html";
+    if (ct.includes("xml")) return "xml";
+    if (ct.includes("image/")) return "image";
+    if (ct.includes("javascript")) return "js";
+    if (ct.includes("text/")) return "text";
+    return "other";
+  }
+  function applyRequestFilters(all, opts) {
+    let regexObj = null;
+    if (opts.regexSearch && opts.q) {
+      try {
+        regexObj = new RegExp(opts.q, "i");
+      } catch (_) {
+      }
+    }
+    const qLower = opts.regexSearch ? "" : opts.q.toLowerCase();
+    return all.filter((r) => {
+      if (opts.chip === "2xx") {
+        if (!r.statusCode || r.statusCode < 200 || r.statusCode >= 300) return false;
+      } else if (opts.chip === "err") {
+        if (!(r.statusCode && r.statusCode >= 400 || r.error || r.type === "error")) return false;
+      } else if (opts.chip === "slow") {
+        if (!r.responseTime || r.responseTime <= 500) return false;
+      } else if (opts.chip === "mocked") {
+        if (!r.mocked) return false;
+      } else if (opts.chip === "ws") {
+        if (r.type !== "websocket" && r.type !== "sse") return false;
+      } else if (opts.chip === "pinned") {
+        if (!opts.pinnedIds.has(String(r.id))) return false;
+      }
+      if (opts.extras.size) {
+        if (opts.extras.has("thirdparty")) {
+          let o = "";
+          try {
+            o = new URL(r.url).origin;
+          } catch (_) {
+          }
+          if (!o || !opts.pageOrigin || o === opts.pageOrigin) return false;
+        }
+        if (opts.extras.has("auth")) {
+          const h = r.requestHeaders || {};
+          if (!Object.keys(h).some((k) => k.toLowerCase() === "authorization" || k.toLowerCase() === "cookie")) {
+            return false;
+          }
+        }
+        if (opts.extras.has("redirect") && !r.redirected) return false;
+        if (opts.extras.has("noted") && !opts.annotations[String(r.id)]) return false;
+      }
+      if (opts.ctype && contentTypeClass(r) !== opts.ctype) return false;
+      if (opts.size && opts.bodySizeFn(r) < opts.size) return false;
+      if (opts.q) {
+        const hay = [
+          r.url,
+          r.method,
+          r.statusCode || "",
+          r.target || "",
+          r.event || "",
+          r.error || "",
+          opts.annotations[String(r.id)] || "",
+          r.initiator?.file || ""
+        ].join(" ");
+        if (regexObj) {
+          if (!regexObj.test(hay)) return false;
+        } else if (!hay.toLowerCase().includes(qLower)) {
+          return false;
+        }
+      }
+      if (opts.method && r.method !== opts.method) return false;
+      if (opts.type && r.type !== opts.type) return false;
+      if (opts.status) {
+        const c = opts.statusClassFn(r);
+        if (opts.status === "pending") {
+          if (c !== "pending") return false;
+        } else if (c !== "s" + opts.status) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  // src/popup/dom.js
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "className" || k === "class") node.className = String(v);
+      else if (k === "textContent" || k === "text") node.textContent = String(v);
+      else if (k === "dataset" && typeof v === "object") {
+        for (const [dk, dv] of Object.entries(v)) {
+          if (dv != null) node.dataset[dk] = String(dv);
+        }
+      } else if (k.startsWith("on") && typeof v === "function") {
+        node.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (v === true) {
+        node.setAttribute(k, "");
+      } else {
+        node.setAttribute(k, String(v));
+      }
+    }
+    for (const child of children || []) {
+      if (child == null) continue;
+      node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+  function clearEl(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  // src/popup.js
+  (function() {
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      list: $("requestsList"),
+      count: $("countBadge"),
+      search: $("searchBox"),
+      method: $("methodFilter"),
+      status: $("statusFilter"),
+      type: $("typeFilter"),
+      export: null,
+      /* removed — now a dropdown */
+      clear: $("clearBtn"),
+      postman: null,
+      /* merged into export dropdown */
+      pause: $("pauseBtn"),
+      har: null,
+      /* merged into export dropdown */
+      mocks: $("mocksBtn"),
+      diff: $("diffBtn"),
+      pausedChip: $("pausedChip"),
+      mocksChip: $("mocksChip"),
+      autoScroll: $("autoScrollBtn"),
+      ai: $("aiBtn"),
+      detailEmpty: $("detailEmpty"),
+      detailView: $("detailView"),
+      detailMethod: $("detailMethod"),
+      detailUrl: $("detailUrl"),
+      detailActions: $("detailActions"),
+      tabs: $("tabs"),
+      tabPanels: $("tabPanels"),
+      editModal: $("editModal"),
+      modalTitle: $("modalTitle"),
+      modalClose: $("modalClose"),
+      modalCancel: $("modalCancel"),
+      modalSend: $("modalSend"),
+      replayResult: $("replayResult"),
+      editMethod: $("editMethod"),
+      editUrl: $("editUrl"),
+      editHeaders: $("editHeaders"),
+      editBody: $("editBody"),
+      editInTab: $("editInTab"),
+      mocksModal: $("mocksModal"),
+      mocksClose: $("mocksClose"),
+      mocksCancel: $("mocksCancel"),
+      mockSave: $("mockSave"),
+      mocksList: $("mocksList"),
+      mockPattern: $("mockPattern"),
+      mockMethod: $("mockMethod"),
+      mockMatchType: $("mockMatchType"),
+      mockStatus: $("mockStatus"),
+      mockStatusText: $("mockStatusText"),
+      mockDelay: $("mockDelay"),
+      mockHeaders: $("mockHeaders"),
+      mockBody: $("mockBody"),
+      diffModal: $("diffModal"),
+      diffClose: $("diffClose"),
+      diffCloseBtn: $("diffCloseBtn"),
+      diffReqA: $("diffReqA"),
+      diffReqB: $("diffReqB"),
+      diffPaneA: $("diffPaneA"),
+      diffPaneB: $("diffPaneB"),
+      headerRulesBtn: $("headerRulesBtn"),
+      headerRulesModal: $("headerRulesModal"),
+      headerRulesClose: $("headerRulesClose"),
+      headerRulesCancel: $("headerRulesCancel"),
+      headerRuleSave: $("headerRuleSave"),
+      headerRulesList: $("headerRulesList"),
+      headerRuleAction: $("headerRuleAction"),
+      headerRuleMethod: $("headerRuleMethod"),
+      headerRuleMatchType: $("headerRuleMatchType"),
+      headerRulePattern: $("headerRulePattern"),
+      headerRuleName: $("headerRuleName"),
+      headerRuleValue: $("headerRuleValue"),
+      auditBtn: $("auditBtn"),
+      auditModal: $("auditModal"),
+      auditClose: $("auditClose"),
+      auditCloseBtn: $("auditCloseBtn"),
+      startAuditBtn: $("startAuditBtn"),
+      auditContent: $("auditContent"),
+      layoutBtn: $("layoutBtn"),
+      importHarBtn: $("importHarBtn"),
+      harFileInput: $("harFileInput"),
+      openapiBtn: null,
+      filterChips: $("filterChips"),
+      filterStats: $("filterStats"),
+      toast: $("toast")
+    };
+    const _urlTabId = parseInt(new URLSearchParams(location.search).get("tabId") || "0", 10) || null;
+    let _pendingReqId = new URLSearchParams(location.search).get("reqId") || null;
+    const state = {
+      all: [],
+      selectedId: null,
+      tab: "request",
+      tabId: _urlTabId,
+      paused: false,
+      blockedUrls: [],
+      mocks: [],
+      autoScroll: false,
+      listHash: "",
+      tabUrl: null,
+      activeFilterChip: "all",
+      isVerticalLayout: localStorage.getItem("__api_layout_vert") === "true",
+      snippetLang: "curl",
+      responseSubView: "pretty",
+      storageSubTab: "cookies",
+      customJwtToken: "",
+      pinnedIds: /* @__PURE__ */ new Set(),
+      regexSearch: false,
+      groupByDomain: false,
+      annotations: {},
+      /* { reqId: 'note text' } — persisted to chrome.storage.local */
+      envVars: { active: "Default", envs: { Default: {} } },
+      sessions: [],
+      /* [{ name, timestamp, requests[] }] */
+      alertRules: [],
+      /* [{ id, urlContains, condition, bodyText, severity }] */
+      alertFiredIds: /* @__PURE__ */ new Set(),
+      /* request ids already alerted to avoid repeat */
+      alertHistory: [],
+      /* [{ ts, severity, msg, requestId }] — last 100 */
+      seq: 0,
+      /* last background change counter (incremental sync) */
+      settings: {},
+      /* mirror of background tdm_settings */
+      masking: false,
+      /* mask secrets/PII in the detail pane */
+      multiSelected: /* @__PURE__ */ new Set(),
+      chipFilters: /* @__PURE__ */ new Set(),
+      /* extra toggle chips: thirdparty, auth, redirect */
+      jsonPathQuery: "",
+      panelFind: "",
+      _vlist: [],
+      /* last filtered list (virtual scroller source) */
+      _vwin: [0, 0],
+      openapiSpec: null
+    };
+    const ROW_H = 48;
+    const VIRTUAL_MIN = 120;
+    const _listeners = {};
+    function on(evt, fn) {
+      (_listeners[evt] = _listeners[evt] || []).push(fn);
+    }
+    function emit(evt, data) {
+      (_listeners[evt] || []).forEach((fn) => {
+        try {
+          fn(data);
+        } catch (err2) {
+          console.error("[TDM]", evt, err2);
+        }
+      });
+    }
+    const Lib = window.TDMLib || null;
+    let _toastTimer = null;
+    function showToast(msg, duration = 1800) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove("hidden");
+      clearTimeout(_toastTimer);
+      _toastTimer = setTimeout(() => els.toast.classList.add("hidden"), duration);
+    }
+    document.addEventListener("DOMContentLoaded", async () => {
+      initResizer();
+      try {
+        if (window.chrome?.devtools?.panels?.themeName) {
+          const th = window.chrome.devtools.panels.themeName;
+          document.documentElement.setAttribute("data-theme", th === "dark" ? "dark" : "light");
+        }
+      } catch (_) {
+      }
+      if (state.isVerticalLayout) {
+        document.querySelector(".content")?.classList.add("vertical");
+      }
+      if (els.layoutBtn) {
+        els.layoutBtn.addEventListener("click", () => {
+          state.isVerticalLayout = !state.isVerticalLayout;
+          localStorage.setItem("__api_layout_vert", String(state.isVerticalLayout));
+          document.querySelector(".content")?.classList.toggle("vertical", state.isVerticalLayout);
+          showToast(state.isVerticalLayout ? "Layout: Stacked (Top/Bottom)" : "Layout: Side-by-Side");
+        });
+      }
+      if (els.importHarBtn && els.harFileInput) {
+        els.importHarBtn.addEventListener("click", () => els.harFileInput.click());
+        els.harFileInput.addEventListener("change", handleHarImport);
+      }
+      const exportDropdownBtn = $("exportDropdownBtn");
+      const exportDropdownMenu = $("exportDropdownMenu");
+      if (exportDropdownBtn && exportDropdownMenu) {
+        exportDropdownBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          exportDropdownMenu.classList.toggle("hidden");
+        });
+        document.addEventListener("click", () => exportDropdownMenu.classList.add("hidden"));
+        $("exportJsonItem")?.addEventListener("click", () => {
+          exportJson();
+          exportDropdownMenu.classList.add("hidden");
+        });
+        $("exportHarItem")?.addEventListener("click", () => {
+          exportHar();
+          exportDropdownMenu.classList.add("hidden");
+        });
+        $("exportPostmanItem")?.addEventListener("click", () => {
+          exportPostman();
+          exportDropdownMenu.classList.add("hidden");
+        });
+        $("exportOpenapiItem")?.addEventListener("click", () => {
+          exportOpenApiSpec();
+          exportDropdownMenu.classList.add("hidden");
+        });
+        exportDropdownMenu.addEventListener("click", (e) => {
+          const item = e.target.closest("[data-export]");
+          if (!item) return;
+          exportDropdownMenu.classList.add("hidden");
+          const fmt = item.dataset.export;
+          if (!state.all.length) return showToast("Nothing to export.");
+          const stamp = Date.now();
+          if (fmt === "csv") dl(new Blob([Lib.toCsv(state.all)], { type: "text/csv" }), `tdm-requests-${stamp}.csv`);
+          else if (fmt === "md") dl(new Blob([Lib.toMarkdown(state.all, "Network capture \u2014 " + (state.tabUrl || ""))], { type: "text/markdown" }), `tdm-report-${stamp}.md`);
+          else if (fmt === "insomnia") dl(new Blob([JSON.stringify(Lib.toInsomnia(state.all), null, 2)], { type: "application/json" }), `insomnia-${stamp}.json`);
+          else if (fmt === "curl") dl(new Blob([state.all.filter((r) => r.type === "fetch" || r.type === "xhr").map(buildCurl).join("\n\n")], { type: "text/plain" }), `tdm-curl-${stamp}.sh`);
+          else if (fmt === "debug") dl(new Blob([Lib.debugReport(state.all, state.tabUrl)], { type: "text/markdown" }), `tdm-debug-report-${stamp}.md`);
+          showToast("Export ready");
+        });
+      }
+      $("groupByDomainBtn")?.addEventListener("click", () => {
+        state.groupByDomain = !state.groupByDomain;
+        $("groupByDomainBtn").classList.toggle("active", state.groupByDomain);
+        state.listHash = "";
+        renderList();
+      });
+      $("envVarsBtn")?.addEventListener("click", openEnvModal);
+      $("sessionsBtn")?.addEventListener("click", openSessionsModal);
+      $("alertRulesBtn")?.addEventListener("click", openAlertRulesModal);
+      $("alertBannerClose")?.addEventListener("click", () => $("alertBanner")?.classList.add("hidden"));
+      loadPersistedData();
+      if (els.filterChips) {
+        els.filterChips.addEventListener("click", (e) => {
+          const chip = e.target.closest(".chip");
+          if (!chip) return;
+          if (chip.dataset.toggle) {
+            const key = chip.dataset.toggle;
+            if (state.chipFilters.has(key)) state.chipFilters.delete(key);
+            else state.chipFilters.add(key);
+            chip.classList.toggle("active", state.chipFilters.has(key));
+            state.listHash = "";
+            renderList();
+            return;
+          }
+          state.activeFilterChip = chip.dataset.filter || "all";
+          els.filterChips.querySelectorAll(".chip[data-filter]").forEach((c) => c.classList.toggle("active", c === chip));
+          state.listHash = "";
+          renderList();
+        });
+      }
+      let searchTimer = null;
+      els.search.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderList, 150);
+      });
+      els.method.addEventListener("change", renderList);
+      els.status.addEventListener("change", renderList);
+      els.type.addEventListener("change", renderList);
+      els.clear.addEventListener("click", clearAll);
+      els.pause.addEventListener("click", togglePause);
+      els.autoScroll.addEventListener("click", toggleAutoScroll);
+      els.mocks.addEventListener("click", () => openMocksModal());
+      els.headerRulesBtn.addEventListener("click", () => openHeaderRulesModal());
+      els.auditBtn.addEventListener("click", () => openAuditModal());
+      els.diff.addEventListener("click", () => openDiffModal());
+      document.querySelectorAll('input[name="diffMode"]').forEach((rb) => rb.addEventListener("change", renderDiff));
+      $("diffSwapBtn")?.addEventListener("click", () => {
+        const a = els.diffReqA.value;
+        els.diffReqA.value = els.diffReqB.value;
+        els.diffReqB.value = a;
+        renderDiff();
+      });
+      els.ai.addEventListener("click", () => {
+        const host = document.getElementById("groq-chat-widget-host");
+        if (host && host.shadowRoot) {
+          const p = host.shadowRoot.getElementById("gcbPanel");
+          if (p) {
+            const isOpen = p.classList.contains("open") && !p.classList.contains("minimized");
+            p.classList.add("open");
+            p.classList.toggle("minimized", isOpen);
+          }
+        } else {
+          askAiAboutPage();
+        }
+      });
+      els.diffClose.addEventListener("click", closeDiffModal);
+      els.diffCloseBtn.addEventListener("click", closeDiffModal);
+      els.diffReqA.addEventListener("change", renderDiff);
+      els.diffReqB.addEventListener("change", renderDiff);
+      els.headerRulesClose.addEventListener("click", closeHeaderRulesModal);
+      els.headerRulesCancel.addEventListener("click", closeHeaderRulesModal);
+      els.headerRuleSave.addEventListener("click", saveHeaderRule);
+      els.auditClose.addEventListener("click", closeAuditModal);
+      els.auditCloseBtn.addEventListener("click", closeAuditModal);
+      els.startAuditBtn.addEventListener("click", runAiSecurityAudit);
+      els.tabs.addEventListener("click", (e) => {
+        const t = e.target.closest(".tab");
+        if (!t || t.hidden) return;
+        state.tab = t.dataset.tab;
+        els.tabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+        renderDetail();
+      });
+      els.tabPanels.addEventListener("click", (e) => {
+        const subBtn = e.target.closest(".subview-btn");
+        if (subBtn) {
+          state.responseSubView = subBtn.dataset.subview || "pretty";
+          renderDetail();
+          return;
+        }
+        const snipBtn = e.target.closest(".snippet-btn");
+        if (snipBtn) {
+          state.snippetLang = snipBtn.dataset.lang || "curl";
+          renderDetail();
+          return;
+        }
+        const storeTab = e.target.closest(".storage-tab-btn");
+        if (storeTab) {
+          state.storageSubTab = storeTab.dataset.subtab || "cookies";
+          renderDetail();
+          return;
+        }
+        const deleteStoreBtn = e.target.closest(".storage-delete-btn");
+        if (deleteStoreBtn) {
+          const type = deleteStoreBtn.dataset.type;
+          const key = deleteStoreBtn.dataset.key;
+          if (type === "cookie") {
+            const domain = deleteStoreBtn.dataset.domain;
+            const path = deleteStoreBtn.dataset.path || "/";
+            const secure = deleteStoreBtn.dataset.secure === "true";
+            const url = (secure ? "https://" : "http://") + domain + path;
+            chrome.cookies.remove({ url, name: key }, () => {
+              showToast(`Deleted cookie ${key}`);
+              refreshStorageView();
+            });
+          } else {
+            chrome.runtime.sendMessage({ action: "removeTabStorage", tabId: state.tabId, storageType: type, key }, () => {
+              showToast(`Deleted ${type}Storage key: ${key}`);
+              refreshStorageView();
+            });
+          }
+          return;
+        }
+        const addLocalBtn = e.target.closest("#addLocalStorageBtn");
+        if (addLocalBtn) {
+          const k = prompt("Enter LocalStorage key:");
+          if (k) {
+            const v = prompt(`Enter value for "${k}":`) || "";
+            chrome.runtime.sendMessage({ action: "setTabStorage", tabId: state.tabId, storageType: "local", key: k, value: v }, () => {
+              showToast(`Saved LocalStorage "${k}"`);
+              refreshStorageView();
+            });
+          }
+          return;
+        }
+        const addSessionBtn = e.target.closest("#addSessionStorageBtn");
+        if (addSessionBtn) {
+          const k = prompt("Enter SessionStorage key:");
+          if (k) {
+            const v = prompt(`Enter value for "${k}":`) || "";
+            chrome.runtime.sendMessage({ action: "setTabStorage", tabId: state.tabId, storageType: "session", key: k, value: v }, () => {
+              showToast(`Saved SessionStorage "${k}"`);
+              refreshStorageView();
+            });
+          }
+          return;
+        }
+        const clearLocalBtn = e.target.closest("#clearLocalStorageBtn");
+        if (clearLocalBtn) {
+          if (confirm("Clear all LocalStorage for this page?")) {
+            chrome.runtime.sendMessage({ action: "clearTabStorage", tabId: state.tabId, storageType: "local" }, () => {
+              showToast("Cleared LocalStorage");
+              refreshStorageView();
+            });
+          }
+          return;
+        }
+        const clearSessionBtn = e.target.closest("#clearSessionStorageBtn");
+        if (clearSessionBtn) {
+          if (confirm("Clear all SessionStorage for this page?")) {
+            chrome.runtime.sendMessage({ action: "clearTabStorage", tabId: state.tabId, storageType: "session" }, () => {
+              showToast("Cleared SessionStorage");
+              refreshStorageView();
+            });
+          }
+          return;
+        }
+        const dlRawBtn = e.target.closest(".download-raw-btn");
+        if (dlRawBtn) {
+          const req = state.all.find((r) => String(r.id) === String(state.selectedId));
+          if (req) {
+            const raw = typeof req.responseBody === "object" ? JSON.stringify(req.responseBody, null, 2) : String(req.responseBody || "");
+            dl(new Blob([raw], { type: "text/plain" }), `response-${req.id}.txt`);
+            showToast("Downloaded raw response body");
+          }
+          return;
+        }
+        const jwtDecBtn = e.target.closest("#jwtDecodeCustomBtn");
+        if (jwtDecBtn) {
+          const input = document.getElementById("jwtCustomInput");
+          if (input && input.value.trim()) {
+            state.customJwtToken = input.value.trim();
+            renderDetail();
+          }
+          return;
+        }
+        const toggle = e.target.closest(".json-toggle");
+        if (toggle) {
+          const p = toggle.parentElement;
+          if (p) {
+            p.classList.toggle("json-collapsed");
+            p.classList.toggle("json-expanded");
+          }
+          return;
+        }
+        const keyEl = e.target.closest(".json-key[data-path]");
+        if (keyEl) {
+          const path = keyEl.dataset.path;
+          if (path) {
+            navigator.clipboard.writeText(path).then(() => {
+              showToast("Copied JSON path: " + path);
+            }).catch(() => {
+            });
+          }
+        }
+      });
+      els.modalClose.addEventListener("click", closeEditModal);
+      els.modalCancel.addEventListener("click", closeEditModal);
+      els.editModal.addEventListener("click", (e) => {
+        if (e.target === els.editModal) closeEditModal();
+      });
+      els.modalSend.addEventListener("click", sendEditedRequest);
+      els.mocksClose.addEventListener("click", closeMocksModal);
+      els.mocksCancel.addEventListener("click", closeMocksModal);
+      els.mocksModal.addEventListener("click", (e) => {
+        if (e.target === els.mocksModal) closeMocksModal();
+      });
+      els.mockSave.addEventListener("click", saveMock);
+      els.list.addEventListener("error", (e) => {
+        if (e.target && e.target.classList?.contains("favicon")) e.target.style.display = "none";
+      }, true);
+      els.list.addEventListener("scroll", () => {
+        if (state.groupByDomain || state._vlist.length <= VIRTUAL_MIN) return;
+        const [s, e] = visibleWindow(state._vlist.length);
+        if (s !== state._vwin[0] || e !== state._vwin[1]) paintList(state._vlist);
+      }, { passive: true });
+      $("ctypeFilter")?.addEventListener("change", renderList);
+      $("sizeFilter")?.addEventListener("change", renderList);
+      $("bulkClearBtn")?.addEventListener("click", () => {
+        state.multiSelected.clear();
+        state.listHash = "";
+        renderList();
+      });
+      $("bulkDeleteBtn")?.addEventListener("click", bulkDelete);
+      $("bulkCompareBtn")?.addEventListener("click", () => {
+        const ids = [...state.multiSelected];
+        if (ids.length !== 2) return showToast("Select exactly 2 requests to compare");
+        openDiffModal(ids[0], ids[1]);
+      });
+      $("bulkExportBtn")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        $("bulkExportMenu")?.classList.toggle("hidden");
+      });
+      document.addEventListener("click", () => $("bulkExportMenu")?.classList.add("hidden"));
+      $("bulkExportMenu")?.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-fmt]");
+        if (!b) return;
+        exportSelection(b.dataset.fmt);
+        $("bulkExportMenu").classList.add("hidden");
+      });
+      $("bulkCollectionBtn")?.addEventListener("click", () => emit("addToCollection", selectedRequests()));
+      $("bulkSelectAllBtn")?.addEventListener("click", () => {
+        state._vlist.forEach((r) => state.multiSelected.add(String(r.id)));
+        state.listHash = "";
+        renderList();
+      });
+      $("maskToggleBtn")?.addEventListener("click", () => {
+        state.masking = !state.masking;
+        $("maskToggleBtn").classList.toggle("active", state.masking);
+        _lastDetailKey = "";
+        renderDetail();
+      });
+      const findInput = $("panelFindInput");
+      if (findInput) {
+        let findTimer = null;
+        findInput.addEventListener("input", () => {
+          clearTimeout(findTimer);
+          findTimer = setTimeout(() => {
+            state.panelFind = findInput.value;
+            applyPanelFind();
+          }, 120);
+        });
+        findInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            nextPanelFind(e.shiftKey ? -1 : 1);
+          }
+          if (e.key === "Escape") {
+            findInput.value = "";
+            state.panelFind = "";
+            applyPanelFind();
+            findInput.blur();
+          }
+        });
+      }
+      chrome.runtime.onMessage.addListener((msg) => {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.action === "tdmUpdated" && (!state.tabId || msg.tabId === state.tabId)) scheduleRefresh();
+        if (msg.action === "tdmPageEvent") emit("pageEvent", msg);
+        if (msg.action === "tdmPlayProgress") emit("playProgress", msg);
+      });
+      els.list.addEventListener("click", (e) => {
+        const pinBtn = e.target.closest(".pin-btn");
+        if (pinBtn) {
+          e.stopPropagation();
+          togglePin(pinBtn.dataset.id);
+          return;
+        }
+        const selBox = e.target.closest(".sel-box");
+        if (selBox) {
+          e.stopPropagation();
+          toggleMultiSelect(selBox.dataset.id, e.shiftKey);
+          return;
+        }
+        const noteBtn = e.target.closest(".note-btn");
+        if (noteBtn) {
+          e.stopPropagation();
+          const id = noteBtn.dataset.id;
+          const existing = state.annotations[id] || "";
+          const note = prompt("Annotation for this request (leave blank to remove):", existing);
+          if (note === null) return;
+          if (note.trim()) state.annotations[id] = note.trim();
+          else delete state.annotations[id];
+          chrome.storage.local.set({ __annotations: state.annotations }).catch(() => {
+          });
+          state.listHash = "";
+          renderList();
+          return;
+        }
+        const groupHeader = e.target.closest(".group-header");
+        if (groupHeader) {
+          const domain = groupHeader.dataset.group;
+          const collapsed = state._collapsedGroups || (state._collapsedGroups = /* @__PURE__ */ new Set());
+          if (collapsed.has(domain)) collapsed.delete(domain);
+          else collapsed.add(domain);
+          state.listHash = "";
+          renderList();
+          return;
+        }
+        const item = e.target.closest(".request-item");
+        if (!item) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+          toggleMultiSelect(item.dataset.id, e.shiftKey);
+          return;
+        }
+        state.selectedId = item.dataset.id;
+        renderList();
+        renderDetail();
+      });
+      await refresh();
+      setInterval(scheduleRefresh, 2500);
+      document.addEventListener("keydown", (e) => {
+        const tag = e.target.tagName;
+        const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target.isContentEditable;
+        if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+          e.preventDefault();
+          emit("commandPalette");
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
+          const fi = $("panelFindInput");
+          if (fi && !els.detailView.classList.contains("hidden") && document.body.classList.contains("mod-network")) {
+            e.preventDefault();
+            fi.focus();
+            fi.select();
+            return;
+          }
+          if (document.body.classList.contains("mod-network")) {
+            e.preventDefault();
+            els.search.focus();
+            return;
+          }
+          return;
+        }
+        if (e.altKey && /^[1-9]$/.test(e.key)) {
+          emit("switchModuleIndex", Number(e.key) - 1);
+          e.preventDefault();
+          return;
+        }
+        if (inInput) {
+          if (e.key === "Escape") e.target.blur();
+          return;
+        }
+        if (!document.body.classList.contains("mod-network")) {
+          if (e.key === "Escape") emit("escape");
+          return;
+        }
+        switch (e.key) {
+          case "k":
+          case "K":
+            togglePause();
+            break;
+          case "c":
+          case "C":
+            clearAll();
+            break;
+          case "f":
+          case "F":
+            els.search.focus();
+            e.preventDefault();
+            break;
+          case "m":
+          case "M":
+            $("maskToggleBtn")?.click();
+            break;
+          case "a":
+          case "A":
+            if (e.ctrlKey || e.metaKey) {
+              e.preventDefault();
+              $("bulkSelectAllBtn")?.click();
+            }
+            break;
+          case "Delete":
+          case "Backspace":
+            if (state.multiSelected.size) bulkDelete();
+            break;
+          case "p":
+          case "P":
+            togglePin(state.selectedId);
+            break;
+          case "r":
+          case "R": {
+            const req = state.all.find((r) => String(r.id) === String(state.selectedId));
+            if (req && typeof openEditModal === "function") openEditModal(req);
+            break;
+          }
+          case "Escape": {
+            const openModal = document.querySelector(".modal-backdrop:not(.hidden)");
+            if (openModal) {
+              openModal.classList.add("hidden");
+              break;
+            }
+            state.selectedId = null;
+            renderList();
+            renderDetail();
+            break;
+          }
+          case "ArrowDown":
+            navigateList(1);
+            e.preventDefault();
+            break;
+          case "ArrowUp":
+            navigateList(-1);
+            e.preventDefault();
+            break;
+        }
+      });
+      const regexToggleBtn = document.getElementById("regexToggleBtn");
+      if (regexToggleBtn) {
+        regexToggleBtn.addEventListener("click", () => {
+          state.regexSearch = !state.regexSearch;
+          regexToggleBtn.classList.toggle("active", state.regexSearch);
+          state.listHash = "";
+          renderList();
+        });
+      }
+      const kbHelpBtn = document.getElementById("kbHelpBtn");
+      const kbHelpModal = document.getElementById("kbHelpModal");
+      const kbHelpClose = document.getElementById("kbHelpClose");
+      if (kbHelpBtn && kbHelpModal) {
+        kbHelpBtn.addEventListener("click", () => kbHelpModal.classList.toggle("hidden"));
+        kbHelpClose?.addEventListener("click", () => kbHelpModal.classList.add("hidden"));
+        kbHelpModal.addEventListener("click", (e) => {
+          if (e.target === kbHelpModal) kbHelpModal.classList.add("hidden");
+        });
+      }
+    });
+    function togglePin(id) {
+      if (!id) return;
+      const sid = String(id);
+      if (state.pinnedIds.has(sid)) state.pinnedIds.delete(sid);
+      else state.pinnedIds.add(sid);
+      chrome.storage.local.set({ __pinned: [...state.pinnedIds].slice(-500) }).catch(() => {
+      });
+      state.listHash = "";
+      renderList();
+    }
+    function navigateList(dir) {
+      const list = state._vlist.length ? state._vlist : filterRequests();
+      if (!list.length) return;
+      const idx = list.findIndex((r) => String(r.id) === String(state.selectedId));
+      const next = idx === -1 ? 0 : Math.max(0, Math.min(list.length - 1, idx + dir));
+      state.selectedId = String(list[next].id);
+      if (!state.groupByDomain && list.length > VIRTUAL_MIN) {
+        const top = next * ROW_H;
+        const viewH = els.list.clientHeight || 400;
+        if (top < els.list.scrollTop || top + ROW_H > els.list.scrollTop + viewH) els.list.scrollTop = Math.max(0, top - viewH / 2);
+      }
+      state.listHash = "";
+      renderList();
+      renderDetail();
+      const item = els.list.querySelector(`.request-item[data-id="${state.selectedId}"]`);
+      if (item) item.scrollIntoView({ block: "nearest" });
+    }
+    function toggleMultiSelect(id, range) {
+      const sid = String(id);
+      const list = state._vlist;
+      if (range && state.selectedId && list.length) {
+        const a = list.findIndex((r) => String(r.id) === String(state.selectedId));
+        const b = list.findIndex((r) => String(r.id) === sid);
+        if (a >= 0 && b >= 0) {
+          for (let i = Math.min(a, b); i <= Math.max(a, b); i++) state.multiSelected.add(String(list[i].id));
+          state.listHash = "";
+          renderList();
+          return;
+        }
+      }
+      if (state.multiSelected.has(sid)) state.multiSelected.delete(sid);
+      else state.multiSelected.add(sid);
+      state.selectedId = sid;
+      state.listHash = "";
+      renderList();
+      renderDetail();
+    }
+    function selectedRequests() {
+      const ids = state.multiSelected.size ? state.multiSelected : new Set(state.selectedId ? [String(state.selectedId)] : []);
+      return state.all.filter((r) => ids.has(String(r.id)));
+    }
+    function bulkDelete() {
+      const ids = [...state.multiSelected];
+      if (!ids.length) return;
+      if (!confirm(`Delete ${ids.length} selected request${ids.length > 1 ? "s" : ""} from this capture?`)) return;
+      chrome.runtime.sendMessage({ action: "deleteAPIs", tabId: state.tabId, ids }, () => {
+        const set = new Set(ids);
+        state.all = state.all.filter((r) => !set.has(String(r.id)));
+        if (set.has(String(state.selectedId))) state.selectedId = null;
+        state.multiSelected.clear();
+        state.listHash = "";
+        renderList();
+        renderDetail();
+        showToast(`Deleted ${ids.length} request${ids.length > 1 ? "s" : ""}`);
+      });
+    }
+    function exportSelection(fmt) {
+      const reqs = selectedRequests();
+      if (!reqs.length) return showToast("Nothing selected");
+      const stamp = Date.now();
+      if (fmt === "json") dl(new Blob([JSON.stringify({ exportedAt: (/* @__PURE__ */ new Date()).toISOString(), count: reqs.length, requests: reqs }, null, 2)], { type: "application/json" }), `tdm-selection-${stamp}.json`);
+      else if (fmt === "csv") dl(new Blob([Lib.toCsv(reqs)], { type: "text/csv" }), `tdm-selection-${stamp}.csv`);
+      else if (fmt === "md") dl(new Blob([Lib.toMarkdown(reqs, "Selected requests")], { type: "text/markdown" }), `tdm-selection-${stamp}.md`);
+      else if (fmt === "curl") dl(new Blob([reqs.filter((r) => r.type === "fetch" || r.type === "xhr").map(buildCurl).join("\n\n")], { type: "text/plain" }), `tdm-selection-${stamp}.sh`);
+      else if (fmt === "har") exportHar(reqs);
+      else if (fmt === "postman") exportPostman(reqs);
+      else if (fmt === "insomnia") dl(new Blob([JSON.stringify(Lib.toInsomnia(reqs), null, 2)], { type: "application/json" }), `insomnia-${stamp}.json`);
+      showToast(`Exported ${reqs.length} request${reqs.length > 1 ? "s" : ""}`);
+    }
+    let _findMarks = [];
+    let _findIdx = -1;
+    function applyPanelFind() {
+      els.tabPanels.querySelectorAll("mark.find-hit").forEach((m) => {
+        m.replaceWith(document.createTextNode(m.textContent));
+      });
+      els.tabPanels.querySelectorAll(".code, .kv .v, .json-string").forEach((el2) => el2.normalize());
+      _findMarks = [];
+      _findIdx = -1;
+      const q = (state.panelFind || "").trim();
+      const counter = $("panelFindCount");
+      if (!q) {
+        if (counter) counter.textContent = "";
+        return;
+      }
+      const lower = q.toLowerCase();
+      const walker = document.createTreeWalker(els.tabPanels, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        const n = walker.currentNode;
+        if (n.nodeValue && n.nodeValue.toLowerCase().includes(lower) && !n.parentElement.closest("button,select,input,textarea")) nodes.push(n);
+      }
+      for (const n of nodes) {
+        if (_findMarks.length > 2e3) break;
+        const text = n.nodeValue;
+        const frag = document.createDocumentFragment();
+        let i = 0;
+        let pos;
+        while ((pos = text.toLowerCase().indexOf(lower, i)) >= 0) {
+          frag.appendChild(document.createTextNode(text.slice(i, pos)));
+          const mark = document.createElement("mark");
+          mark.className = "find-hit";
+          mark.textContent = text.slice(pos, pos + q.length);
+          frag.appendChild(mark);
+          _findMarks.push(mark);
+          i = pos + q.length;
+        }
+        frag.appendChild(document.createTextNode(text.slice(i)));
+        n.replaceWith(frag);
+      }
+      if (counter) counter.textContent = _findMarks.length ? `${_findMarks.length} match${_findMarks.length === 1 ? "" : "es"}` : "no matches";
+      if (_findMarks.length) nextPanelFind(1);
+    }
+    function nextPanelFind(dir) {
+      if (!_findMarks.length) return;
+      if (_findIdx >= 0) _findMarks[_findIdx].classList.remove("current");
+      _findIdx = (_findIdx + dir + _findMarks.length) % _findMarks.length;
+      const m = _findMarks[_findIdx];
+      m.classList.add("current");
+      m.closest("details")?.setAttribute("open", "");
+      m.scrollIntoView({ block: "center" });
+      const counter = $("panelFindCount");
+      if (counter) counter.textContent = `${_findIdx + 1} / ${_findMarks.length}`;
+    }
+    function maybeMask(text) {
+      if (!state.masking || !Lib) return text;
+      return Lib.maskSensitiveText(text);
+    }
+    function renderMarkdown(text) {
+      return Lib ? Lib.markdownToHtml(text) : `<pre>${escHtml(text || "")}</pre>`;
+    }
+    let _rafPending = false;
+    function scheduleRefresh() {
+      if (_rafPending) return;
+      _rafPending = true;
+      requestAnimationFrame(() => {
+        _rafPending = false;
+        refresh();
+      });
+    }
+    function togglePause() {
+      const action = state.paused ? "resumeCapture" : "pauseCapture";
+      chrome.runtime.sendMessage({ action }, () => {
+        state.paused = !state.paused;
+        updatePauseUI();
+        showToast(state.paused ? "Capture paused" : "Capture resumed");
+      });
+    }
+    function updatePauseUI() {
+      if (state.paused) {
+        els.pause.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21 5,3"/></svg> Resume`;
+        els.pause.classList.add("active");
+        els.pausedChip.classList.remove("hidden");
+      } else {
+        els.pause.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause`;
+        els.pause.classList.remove("active");
+        els.pausedChip.classList.add("hidden");
+      }
+    }
+    function toggleAutoScroll() {
+      state.autoScroll = !state.autoScroll;
+      els.autoScroll.classList.toggle("active", state.autoScroll);
+      showToast(state.autoScroll ? "Auto-scroll on" : "Auto-scroll off");
+    }
+    function initResizer() {
+      const resizer = $("resizer");
+      const listPane = $("listPane");
+      const content = document.querySelector(".content");
+      let dragging = false, startX = 0, startW = 0;
+      try {
+        const saved = parseFloat(localStorage.getItem("__api_split_pct") || "");
+        if (saved >= 20 && saved <= 65) listPane.style.width = saved + "%";
+      } catch (_) {
+      }
+      resizer.addEventListener("mousedown", (e) => {
+        dragging = true;
+        startX = e.clientX;
+        startW = listPane.getBoundingClientRect().width;
+        resizer.classList.add("dragging");
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+        e.preventDefault();
+      });
+      document.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        const contentW = content.getBoundingClientRect().width;
+        const newW = startW + (e.clientX - startX);
+        const pct = Math.min(Math.max(newW / contentW * 100, 20), 65);
+        listPane.style.width = pct + "%";
+      });
+      document.addEventListener("mouseup", () => {
+        if (!dragging) return;
+        dragging = false;
+        resizer.classList.remove("dragging");
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+        try {
+          const pct = parseFloat(listPane.style.width);
+          if (!isNaN(pct)) localStorage.setItem("__api_split_pct", String(pct));
+        } catch (_) {
+        }
+      });
+    }
+    let _refreshInFlight = false;
+    function refresh() {
+      if (_refreshInFlight) return Promise.resolve();
+      _refreshInFlight = true;
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (!done) {
+            done = true;
+            _refreshInFlight = false;
+            resolve();
+          }
+        };
+        const timeout = setTimeout(finish, 4e3);
+        chrome.runtime.sendMessage({ action: "getAPIs", tabId: state.tabId, sinceSeq: state.seq || 0 }, (res) => {
+          clearTimeout(timeout);
+          if (chrome.runtime.lastError || !res) return finish();
+          if (!state.tabId && res.tabId) state.tabId = res.tabId;
+          if (res.tabUrl) state.tabUrl = res.tabUrl;
+          state.paused = res.paused || false;
+          state.blockedUrls = res.blockedUrls || [];
+          state.mocks = res.mocks || [];
+          if (res.settings) applySettings(res.settings);
+          let changed = false;
+          if (res.unchanged) {
+          } else if (res.delta) {
+            const byId = new Map(state.all.map((r) => [String(r.id), r]));
+            for (const r of res.changed || []) byId.set(String(r.id), r);
+            state.all = (res.ids || []).map((id) => byId.get(String(id))).filter(Boolean);
+            changed = true;
+          } else {
+            state.all = res.requests || [];
+            changed = true;
+          }
+          state.seq = res.seq || 0;
+          if (state.selectedId && !state.all.some((r) => String(r.id) === String(state.selectedId))) {
+            state.selectedId = null;
+          }
+          if (_pendingReqId && state.all.some((r) => String(r.id) === String(_pendingReqId))) {
+            state.selectedId = _pendingReqId;
+            _pendingReqId = null;
+            window.TDMWS?.switchModule?.("network");
+          }
+          els.count.textContent = state.all.length;
+          updatePauseUI();
+          updateMocksChip();
+          if (changed) {
+            checkAlertRules(state.all);
+            renderList();
+            renderDetail();
+            emit("refresh", state.all);
+          }
+          finish();
+        });
+      });
+    }
+    function applySettings(s) {
+      const prev = state.settings || {};
+      if (!s || JSON.stringify(prev) === JSON.stringify(s)) return;
+      state.settings = s;
+      if (prev.maskSensitive !== s.maskSensitive) {
+        state.masking = !!s.maskSensitive;
+        $("maskToggleBtn")?.classList.toggle("active", state.masking);
+        _lastDetailKey = "";
+      }
+      if (prev.theme !== s.theme) {
+        if (s.theme === "dark" || s.theme === "light") document.documentElement.setAttribute("data-theme", s.theme);
+        else if (!window.chrome?.devtools?.panels?.themeName) document.documentElement.removeAttribute("data-theme");
+      }
+      emit("settings", state.settings);
+    }
+    function clearAll(skipConfirm) {
+      if (!skipConfirm && !confirm("Clear all captured requests?")) return;
+      chrome.runtime.sendMessage({ action: "clearAPIs", tabId: state.tabId }, () => {
+        state.all = [];
+        state.selectedId = null;
+        state.multiSelected.clear();
+        state.alertFiredIds.clear();
+        els.count.textContent = "0";
+        state.listHash = "";
+        renderList();
+        renderDetail();
+        emit("refresh", state.all);
+      });
+    }
+    function importRequests(reqs, replace) {
+      return new Promise((resolve) => {
+        const send = () => chrome.runtime.sendMessage({ action: "importAPIs", tabId: state.tabId, requests: reqs }, (res) => {
+          state.seq = 0;
+          refresh().then(() => resolve(res));
+        });
+        if (replace) chrome.runtime.sendMessage({ action: "clearAPIs", tabId: state.tabId }, send);
+        else send();
+      });
+    }
+    function exportJson() {
+      exportJsonData(state.all, showToast);
+    }
+    function exportHar(subset) {
+      exportHarData(Array.isArray(subset) ? subset : state.all, tryUrl, showToast);
+    }
+    function exportPostman(subset) {
+      exportPostmanData(Array.isArray(subset) ? subset : state.all, tryUrl, showToast);
+    }
+    function updateMocksChip() {
+      const active = state.mocks.filter((m) => m.enabled).length;
+      if (active > 0) {
+        els.mocksChip.textContent = `${active} MOCK${active !== 1 ? "S" : ""}`;
+        els.mocksChip.classList.remove("hidden");
+      } else {
+        els.mocksChip.classList.add("hidden");
+      }
+    }
+    function openMocksModal(prefillPattern) {
+      renderMocksList();
+      if (prefillPattern) els.mockPattern.value = prefillPattern;
+      els.mocksModal.classList.remove("hidden");
+    }
+    function closeMocksModal() {
+      els.mocksModal.classList.add("hidden");
+    }
+    function renderMocksList() {
+      if (!state.mocks.length) {
+        els.mocksList.innerHTML = `<div class="mocks-empty">No mock rules yet. Add one below.</div>`;
+        return;
+      }
+      const hits = {};
+      state.all.forEach((r) => {
+        if (r.mocked && r.mockId != null) hits[String(r.mockId)] = (hits[String(r.mockId)] || 0) + 1;
+      });
+      els.mocksList.innerHTML = state.mocks.map((m) => {
+        const mode = m.mode && m.mode !== "response" ? `<span class="mock-mode-chip">${m.mode === "error" ? "\u26D4 network error" : "\u23F3 timeout"}</span>` : "";
+        const cond = [m.headerMatch ? `header ${escHtml(m.headerMatch)}` : "", m.bodyContains ? `body \u220B "${escHtml(m.bodyContains)}"` : ""].filter(Boolean).join(" \xB7 ");
+        const seq = Array.isArray(m.sequence) && m.sequence.length ? `<span class="mock-mode-chip">\u21BB ${m.sequence.length}-step sequence</span>` : "";
+        const hit = hits[String(m.id)] ? `<span class="mock-hits" title="Hits in this capture">${hits[String(m.id)]}\xD7</span>` : "";
+        return `
+    <div class="mock-item${m.enabled ? "" : " disabled"}">
+      <label class="mock-toggle-wrap" title="${m.enabled ? "Disable" : "Enable"}">
+        <input type="checkbox" class="mock-toggle-input" data-id="${m.id}" ${m.enabled ? "checked" : ""} />
         <span class="mock-toggle-track"></span>
       </label>
       <div class="mock-info">
-        <div class="mock-pattern" title="${x(t.pattern)}">${h(t.method&&t.method!=="ALL"?t.method+" ":"")}${h(t.pattern)} ${n}${i}${c}</div>
-        <div class="mock-meta">${t.status} ${h(t.statusText||"")}${t.delayMs?` \xB7 ${t.delayMs}ms`:""}${a?" \xB7 "+a:""} \xB7 ${h((t.body||"(empty)").slice(0,60))}${(t.body||"").length>60?"\u2026":""}</div>
+        <div class="mock-pattern" title="${escAttr(m.pattern)}">${escHtml(m.method && m.method !== "ALL" ? m.method + " " : "")}${escHtml(m.pattern)} ${mode}${seq}${hit}</div>
+        <div class="mock-meta">${m.status} ${escHtml(m.statusText || "")}${m.delayMs ? ` \xB7 ${m.delayMs}ms` : ""}${cond ? " \xB7 " + cond : ""} \xB7 ${escHtml((m.body || "(empty)").slice(0, 60))}${(m.body || "").length > 60 ? "\u2026" : ""}</div>
       </div>
-      <button class="mock-delete" data-id="${t.id}" title="Remove">\xD7</button>
-    </div>`}).join(""),o.mocksList.querySelectorAll(".mock-toggle-input").forEach(t=>{t.addEventListener("change",()=>{chrome.runtime.sendMessage({action:"toggleMock",id:Number(t.dataset.id),tabId:s.tabId},n=>{s.mocks=n?.mocks||s.mocks,G(),ce()})})}),o.mocksList.querySelectorAll(".mock-delete").forEach(t=>{t.addEventListener("click",()=>{chrome.runtime.sendMessage({action:"removeMock",id:Number(t.dataset.id),tabId:s.tabId},n=>{s.mocks=n?.mocks||s.mocks,G(),ce(),v("Mock removed")})})})}function zt(){let e=o.mockPattern.value.trim();if(!e){v("URL pattern is required");return}let t=o.mockMethod.value||"ALL",n=o.mockMatchType.value||"contains",a=parseInt(o.mockStatus.value,10)||200,i=o.mockStatusText.value.trim()||"OK",c=parseInt(o.mockDelay.value,10)||0,d=o.mockBody.value.trim(),f=null;try{let m=o.mockHeaders.value.trim();m&&(f=JSON.parse(m))}catch{v("Headers must be valid JSON");return}let r=l("mockMode")?.value||"response",u=l("mockHeaderMatch")?.value.trim()||"",p=l("mockBodyContains")?.value.trim()||"",y=null;try{let m=l("mockSequence")?.value.trim();if(m){if(y=JSON.parse(m),!Array.isArray(y))throw new Error("Sequence must be a JSON array");y=y.map(b=>typeof b=="object"&&b?{status:b.status,statusText:b.statusText,body:typeof b.body=="string"?b.body:JSON.stringify(b.body??""),headers:b.headers,delayMs:b.delayMs,mode:b.mode}:{body:String(b)})}}catch{v("Sequence must be a JSON array of {status, body} steps");return}chrome.runtime.sendMessage({action:"addMock",tabId:s.tabId,mock:{method:t,matchType:n,pattern:e,status:a,statusText:i,delayMs:c,headers:f,body:d,mode:r,headerMatch:u,bodyContains:p,sequence:y}},m=>{s.mocks=m?.mocks||s.mocks,G(),o.mockPattern.value="",o.mockStatus.value="200",o.mockStatusText.value="OK",o.mockDelay.value="0",o.mockHeaders.value="",o.mockBody.value="",l("mockHeaderMatch")&&(l("mockHeaderMatch").value=""),l("mockBodyContains")&&(l("mockBodyContains").value=""),l("mockSequence")&&(l("mockSequence").value=""),l("mockMode")&&(l("mockMode").value="response"),ce(),v("Mock rule added \u2014 active on matching requests"),M("mocksChanged",s.mocks)})}function at(e){if(!e)return;let t=e.responseBody==null?"":typeof e.responseBody=="string"?e.responseBody:JSON.stringify(e.responseBody,null,2),n={},a=e.responseHeaders?.["content-type"];a&&(n["content-type"]=a),chrome.runtime.sendMessage({action:"addMock",tabId:s.tabId,mock:{method:e.method||"ALL",matchType:"exact",pattern:V(e.url),status:e.statusCode||200,statusText:e.statusText?.replace(" [MOCK]","")||"OK",delayMs:0,headers:n,body:t,mode:"response",headerMatch:"",bodyContains:"",sequence:null,fromRequestId:String(e.id)}},i=>{s.mocks=i?.mocks||s.mocks,G(),v("Mock created from captured response"),M("mocksChanged",s.mocks)})}function ot(e){let t=o.list.clientHeight||600,n=o.list.scrollTop,a=Math.max(0,Math.floor(n/T)-8),i=Math.min(e,Math.ceil((n+t)/T)+8);return[a,i]}let de={},qe=new Set,Ae=!1;function it(){let e=l("livePulseDot");e&&e.classList.toggle("paused",!!s.paused);let t=l("netLiveSpark");if(!t)return;let n=30,a=2,i=n*a,c=Date.now(),d=new Array(n).fill(0),f=new Array(n).fill(0);for(let g=0;g<s.all.length;g++){let $=s.all[g];if(!$.timestamp)continue;let A=Math.floor((c-$.timestamp)/1e3);if(A<0||A>=i)continue;let U=n-1-Math.floor(A/a);$.statusCode>=400||$.error?f[U]++:d[U]++}let r=d.map((g,$)=>g+f[$]),u=Math.max(1,...r),p=96,y=20,m=2.2,b=(p-n*m)/(n-1),k="";for(let g=0;g<n;g++){let $=r[g],A=(n-1-g)*a,U=`${$} req${$===1?"":"s"}${f[g]?` (${f[g]} err)`:""} \xB7 ${A===0?"now":A+"s ago"}`,J=(g*(m+b)).toFixed(1);if($===0)k+=`<rect x="${J}" y="${y-2}" width="${m}" height="1.5" rx="0.7" fill="var(--border-strong)" opacity="0.45"><title>${U}</title></rect>`;else{let B=Math.max(2,Math.round($/u*(y-3))),N=f[g]>0?"var(--red)":"var(--accent)";k+=`<rect x="${J}" y="${y-B}" width="${m}" height="${B}" rx="1" fill="${N}" opacity="0.88"><title>${U}</title></rect>`}}t.innerHTML=k;let E=l("netLiveRate");if(E){let g=d.reduce((J,B)=>J+B,0),$=f.reduce((J,B)=>J+B,0),A=g+$,U=(A/i).toFixed(1).replace(/\.0$/,"");E.title=`Live throughput (last 1 min): ${A} req (${U}/s)${$?`, ${$} err`:""}`,E.innerHTML=`${A}/m${$?` \xB7 <span class="rate-err">${$} err</span>`:""}`}}function Wt(){let e=document.querySelectorAll("[data-pending-ts]");if(!e.length)return;let t=Date.now();e.forEach(n=>{let a=Number(n.dataset.pendingTs);if(!a)return;let i=Math.max(0,t-a);n.textContent=i>=1e3?`${(i/1e3).toFixed(1)}s\u2026`:`${Math.round(i)}ms\u2026`})}function rt(e,t,n){let a=l("liveEventHud");if(!a)return;for(;a.children.length>=3;)a.firstElementChild?.remove();let i=document.createElement("div");i.className=`live-pill ${e==="alert"?"alert":"mock"}`;let c=document.createElement("span");if(c.className="live-pill-msg",c.textContent=t,c.title=t,i.appendChild(c),n!=null){let d=document.createElement("button");d.className="live-pill-btn",d.textContent="View",d.onclick=()=>{window.TDMWS?.switchModule&&window.TDMWS.switchModule("network"),s.selectedId=String(n),s.listHash="",C(),I(),i.remove()},i.appendChild(d)}a.appendChild(i),setTimeout(()=>i.remove(),4200)}setInterval(()=>{document.visibilityState!=="hidden"&&(s.paused||it(),Wt())},300);function C(){it();let e=He();s._vlist=e;let t=e.map(n=>`${n.id}:${n.statusCode??""}:${n.statusText??""}:${n.responseTime??""}:${n.mocked?1:0}:${je(n.url)?1:0}:${s.pinnedIds.has(String(n.id))?1:0}:${s.multiSelected.has(String(n.id))?1:0}:${s.annotations[String(n.id)]?1:0}`).join("|")+"|"+s.selectedId+"|"+s.blockedUrls.join(",")+"|"+e.length+"|"+s.all.length+"|"+(s.groupByDomain?"g":"f");if(Kt(),t!==s.listHash){if(s.listHash=t,de={},s.all.forEach(n=>{if(n.type!=="fetch"&&n.type!=="xhr")return;let a=n.method+"|"+V(n.url);de[a]=(de[a]||0)+1}),!e.length){s.all.length?(o.list.innerHTML=`<div class="empty" style="height:auto;padding:48px 20px;">
+      <button class="mock-delete" data-id="${m.id}" title="Remove">\xD7</button>
+    </div>`;
+      }).join("");
+      els.mocksList.querySelectorAll(".mock-toggle-input").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          chrome.runtime.sendMessage({ action: "toggleMock", id: Number(cb.dataset.id), tabId: state.tabId }, (res) => {
+            state.mocks = res?.mocks || state.mocks;
+            updateMocksChip();
+            renderMocksList();
+          });
+        });
+      });
+      els.mocksList.querySelectorAll(".mock-delete").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          chrome.runtime.sendMessage({ action: "removeMock", id: Number(btn.dataset.id), tabId: state.tabId }, (res) => {
+            state.mocks = res?.mocks || state.mocks;
+            updateMocksChip();
+            renderMocksList();
+            showToast("Mock removed");
+          });
+        });
+      });
+    }
+    function saveMock() {
+      const pattern = els.mockPattern.value.trim();
+      if (!pattern) {
+        showToast("URL pattern is required");
+        return;
+      }
+      const method = els.mockMethod.value || "ALL";
+      const matchType = els.mockMatchType.value || "contains";
+      const status = parseInt(els.mockStatus.value, 10) || 200;
+      const statusText = els.mockStatusText.value.trim() || "OK";
+      const delayMs = parseInt(els.mockDelay.value, 10) || 0;
+      const body = els.mockBody.value.trim();
+      let headers = null;
+      try {
+        const rawH = els.mockHeaders.value.trim();
+        if (rawH) headers = JSON.parse(rawH);
+      } catch (_) {
+        showToast("Headers must be valid JSON");
+        return;
+      }
+      const mode = $("mockMode")?.value || "response";
+      const headerMatch = $("mockHeaderMatch")?.value.trim() || "";
+      const bodyContains = $("mockBodyContains")?.value.trim() || "";
+      let sequence = null;
+      try {
+        const rawSeq = $("mockSequence")?.value.trim();
+        if (rawSeq) {
+          sequence = JSON.parse(rawSeq);
+          if (!Array.isArray(sequence)) throw new Error("Sequence must be a JSON array");
+          sequence = sequence.map((s) => typeof s === "object" && s ? { status: s.status, statusText: s.statusText, body: typeof s.body === "string" ? s.body : JSON.stringify(s.body ?? ""), headers: s.headers, delayMs: s.delayMs, mode: s.mode } : { body: String(s) });
+        }
+      } catch (_err) {
+        showToast("Sequence must be a JSON array of {status, body} steps");
+        return;
+      }
+      chrome.runtime.sendMessage({
+        action: "addMock",
+        tabId: state.tabId,
+        mock: { method, matchType, pattern, status, statusText, delayMs, headers, body, mode, headerMatch, bodyContains, sequence }
+      }, (res) => {
+        state.mocks = res?.mocks || state.mocks;
+        updateMocksChip();
+        els.mockPattern.value = "";
+        els.mockStatus.value = "200";
+        els.mockStatusText.value = "OK";
+        els.mockDelay.value = "0";
+        els.mockHeaders.value = "";
+        els.mockBody.value = "";
+        if ($("mockHeaderMatch")) $("mockHeaderMatch").value = "";
+        if ($("mockBodyContains")) $("mockBodyContains").value = "";
+        if ($("mockSequence")) $("mockSequence").value = "";
+        if ($("mockMode")) $("mockMode").value = "response";
+        renderMocksList();
+        showToast("Mock rule added \u2014 active on matching requests");
+        emit("mocksChanged", state.mocks);
+      });
+    }
+    function mockFromRequest(req) {
+      if (!req) return;
+      const body = req.responseBody == null ? "" : typeof req.responseBody === "string" ? req.responseBody : JSON.stringify(req.responseBody, null, 2);
+      const headers = {};
+      const ct = req.responseHeaders?.["content-type"];
+      if (ct) headers["content-type"] = ct;
+      chrome.runtime.sendMessage({
+        action: "addMock",
+        tabId: state.tabId,
+        mock: { method: req.method || "ALL", matchType: "exact", pattern: normUrl(req.url), status: req.statusCode || 200, statusText: req.statusText?.replace(" [MOCK]", "") || "OK", delayMs: 0, headers, body, mode: "response", headerMatch: "", bodyContains: "", sequence: null, fromRequestId: String(req.id) }
+      }, (res) => {
+        state.mocks = res?.mocks || state.mocks;
+        updateMocksChip();
+        showToast("Mock created from captured response");
+        emit("mocksChanged", state.mocks);
+      });
+    }
+    function visibleWindow(n) {
+      const viewH = els.list.clientHeight || 600;
+      const top = els.list.scrollTop;
+      const start = Math.max(0, Math.floor(top / ROW_H) - 8);
+      const end = Math.min(n, Math.ceil((top + viewH) / ROW_H) + 8);
+      return [start, end];
+    }
+    let _countMap = {};
+    const _seenReqIds = /* @__PURE__ */ new Set();
+    let _seenInitialized = false;
+    function renderLiveSparkline() {
+      const pulse = $("livePulseDot");
+      if (pulse) pulse.classList.toggle("paused", !!state.paused);
+      const svg = $("netLiveSpark");
+      if (!svg) return;
+      const N = 30;
+      const BUCKET_SEC = 2;
+      const WINDOW_SEC = N * BUCKET_SEC;
+      const now = Date.now();
+      const okBuckets = new Array(N).fill(0);
+      const errBuckets = new Array(N).fill(0);
+      for (let i = 0; i < state.all.length; i++) {
+        const r = state.all[i];
+        if (!r.timestamp) continue;
+        const ageSec = Math.floor((now - r.timestamp) / 1e3);
+        if (ageSec < 0 || ageSec >= WINDOW_SEC) continue;
+        const idx = N - 1 - Math.floor(ageSec / BUCKET_SEC);
+        if (r.statusCode >= 400 || r.error) errBuckets[idx]++;
+        else okBuckets[idx]++;
+      }
+      const totals = okBuckets.map((v, i) => v + errBuckets[i]);
+      const max = Math.max(1, ...totals);
+      const W = 96, H = 20, barW = 2.2, gap = (W - N * barW) / (N - 1);
+      let html = "";
+      for (let i = 0; i < N; i++) {
+        const tot = totals[i];
+        const secAgo = (N - 1 - i) * BUCKET_SEC;
+        const tip = `${tot} req${tot === 1 ? "" : "s"}${errBuckets[i] ? ` (${errBuckets[i]} err)` : ""} \xB7 ${secAgo === 0 ? "now" : secAgo + "s ago"}`;
+        const x = (i * (barW + gap)).toFixed(1);
+        if (tot === 0) {
+          html += `<rect x="${x}" y="${H - 2}" width="${barW}" height="1.5" rx="0.7" fill="var(--border-strong)" opacity="0.45"><title>${tip}</title></rect>`;
+        } else {
+          const h = Math.max(2, Math.round(tot / max * (H - 3)));
+          const fill = errBuckets[i] > 0 ? "var(--red)" : "var(--accent)";
+          html += `<rect x="${x}" y="${H - h}" width="${barW}" height="${h}" rx="1" fill="${fill}" opacity="0.88"><title>${tip}</title></rect>`;
+        }
+      }
+      svg.innerHTML = html;
+      const rateEl = $("netLiveRate");
+      if (rateEl) {
+        const winOk = okBuckets.reduce((a, b) => a + b, 0);
+        const winErr = errBuckets.reduce((a, b) => a + b, 0);
+        const total60 = winOk + winErr;
+        const rps = (total60 / WINDOW_SEC).toFixed(1).replace(/\.0$/, "");
+        rateEl.title = `Live throughput (last 1 min): ${total60} req (${rps}/s)${winErr ? `, ${winErr} err` : ""}`;
+        rateEl.innerHTML = `${total60}/m${winErr ? ` \xB7 <span class="rate-err">${winErr} err</span>` : ""}`;
+      }
+    }
+    function updatePendingTimers() {
+      const nodes = document.querySelectorAll("[data-pending-ts]");
+      if (!nodes.length) return;
+      const now = Date.now();
+      nodes.forEach((el2) => {
+        const ts = Number(el2.dataset.pendingTs);
+        if (!ts) return;
+        const ms = Math.max(0, now - ts);
+        el2.textContent = ms >= 1e3 ? `${(ms / 1e3).toFixed(1)}s\u2026` : `${Math.round(ms)}ms\u2026`;
+      });
+    }
+    function pushLiveHud(kind, msg, requestId) {
+      const hud = $("liveEventHud");
+      if (!hud) return;
+      while (hud.children.length >= 3) hud.firstElementChild?.remove();
+      const pill = document.createElement("div");
+      pill.className = `live-pill ${kind === "alert" ? "alert" : "mock"}`;
+      const span = document.createElement("span");
+      span.className = "live-pill-msg";
+      span.textContent = msg;
+      span.title = msg;
+      pill.appendChild(span);
+      if (requestId != null) {
+        const btn = document.createElement("button");
+        btn.className = "live-pill-btn";
+        btn.textContent = "View";
+        btn.onclick = () => {
+          if (window.TDMWS?.switchModule) window.TDMWS.switchModule("network");
+          state.selectedId = String(requestId);
+          state.listHash = "";
+          renderList();
+          renderDetail();
+          pill.remove();
+        };
+        pill.appendChild(btn);
+      }
+      hud.appendChild(pill);
+      setTimeout(() => pill.remove(), 4200);
+    }
+    setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      if (!state.paused) renderLiveSparkline();
+      updatePendingTimers();
+    }, 300);
+    function renderList() {
+      renderLiveSparkline();
+      const list = filterRequests();
+      state._vlist = list;
+      const newHash = list.map(
+        (r) => `${r.id}:${r.statusCode ?? ""}:${r.statusText ?? ""}:${r.responseTime ?? ""}:${r.mocked ? 1 : 0}:${isUrlBlocked(r.url) ? 1 : 0}:${state.pinnedIds.has(String(r.id)) ? 1 : 0}:${state.multiSelected.has(String(r.id)) ? 1 : 0}:${state.annotations[String(r.id)] ? 1 : 0}`
+      ).join("|") + "|" + state.selectedId + "|" + state.blockedUrls.join(",") + "|" + list.length + "|" + state.all.length + "|" + (state.groupByDomain ? "g" : "f");
+      updateBulkBar();
+      if (newHash === state.listHash) return;
+      state.listHash = newHash;
+      _countMap = {};
+      state.all.forEach((r) => {
+        if (r.type !== "fetch" && r.type !== "xhr") return;
+        const key = r.method + "|" + normUrl(r.url);
+        _countMap[key] = (_countMap[key] || 0) + 1;
+      });
+      if (!list.length) {
+        if (state.all.length) {
+          els.list.innerHTML = `<div class="empty" style="height:auto;padding:48px 20px;">
         <p>No matches</p>
-        <small>None of the ${s.all.length} captured items match your active filters.</small>
+        <small>None of the ${state.all.length} captured items match your active filters.</small>
         <div class="empty-actions"><button class="btn" id="emptyClearFiltersBtn">Reset filters</button></div>
-      </div>`,l("emptyClearFiltersBtn")?.addEventListener("click",()=>{l("searchBox")&&(l("searchBox").value=""),l("methodFilter")&&(l("methodFilter").value=""),l("statusFilter")&&(l("statusFilter").value=""),l("typeFilter")&&(l("typeFilter").value=""),l("ctypeFilter")&&(l("ctypeFilter").value=""),l("sizeFilter")&&(l("sizeFilter").value="0"),s.activeFilterChip="all",s.filterToggles?.clear?.(),l("filterChips")?.querySelectorAll(".chip").forEach(n=>n.classList.toggle("active",n.dataset.filter==="all")),C()})):(o.list.innerHTML=`<div class="empty" style="height:auto;padding:48px 20px;">
+      </div>`;
+          $("emptyClearFiltersBtn")?.addEventListener("click", () => {
+            if ($("searchBox")) $("searchBox").value = "";
+            if ($("methodFilter")) $("methodFilter").value = "";
+            if ($("statusFilter")) $("statusFilter").value = "";
+            if ($("typeFilter")) $("typeFilter").value = "";
+            if ($("ctypeFilter")) $("ctypeFilter").value = "";
+            if ($("sizeFilter")) $("sizeFilter").value = "0";
+            state.activeFilterChip = "all";
+            state.filterToggles?.clear?.();
+            $("filterChips")?.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.filter === "all"));
+            renderList();
+          });
+        } else {
+          els.list.innerHTML = `<div class="empty" style="height:auto;padding:48px 20px;">
         <p>Waiting for traffic\u2026</p>
         <small>Interact with the inspected page or reload it to capture requests.</small>
         <div class="empty-actions">
@@ -25,7 +1500,200 @@
           <button class="btn" id="emptySwitchTabBtn">Switch tab</button>
           <button class="btn" id="emptyImportHarBtn">Import HAR</button>
         </div>
-      </div>`,l("emptyReloadTabBtn")?.addEventListener("click",()=>{s.tabId&&chrome.tabs?.reload&&chrome.tabs.reload(s.tabId)}),l("emptySwitchTabBtn")?.addEventListener("click",()=>l("tabSwitchBtn")?.click()),l("emptyImportHarBtn")?.addEventListener("click",()=>l("importHarBtn")?.click()));return}lt(e),!Ae&&s.all.length&&(s.all.forEach(n=>qe.add(String(n.id))),Ae=!0)}}function Kt(){let e=l("bulkBar");if(!e)return;let t=s.multiSelected.size;e.classList.toggle("hidden",t===0);let n=l("bulkCount");n&&(n.textContent=`${t} selected`)}function lt(e){let t=o.list.scrollTop,n=e.length,a=!s.groupByDomain&&n>S;if(s.groupByDomain){let i={};e.forEach(d=>{let f=(()=>{try{return new URL(d.url).hostname||"other"}catch{return d.type||"other"}})();(i[f]=i[f]||[]).push(d)});let c=s._collapsedGroups||(s._collapsedGroups=new Set);o.list.innerHTML=Object.entries(i).map(([d,f])=>{let r=c.has(d),u=f.filter(k=>k.statusCode>=400||k.error).length,p=f.map(k=>k.responseTime).filter(Boolean),y=p.length?Math.round(p.reduce((k,E)=>k+E,0)/p.length):null,m=`<div class="group-header" data-group="${x(d)}"><span class="group-toggle">${r?"\u25B6":"\u25BC"}</span><strong>${h(d)}</strong><span class="group-meta">${f.length} req${u?` \xB7 <span style="color:var(--s4xx)">\u26A0 ${u} err</span>`:""}${y!=null?` \xB7 ${y}ms avg`:""}</span></div>`,b=r?"":f.map(Ie).join("");return m+b}).join(""),s._vwin=[0,n]}else if(a){let[i,c]=ot(n);s._vwin=[i,c],o.list.innerHTML=`<div class="v-spacer" style="height:${i*T}px"></div>`+e.slice(i,c).map(Ie).join("")+`<div class="v-spacer" style="height:${Math.max(0,n-c)*T}px"></div>`}else o.list.innerHTML=e.map(Ie).join(""),s._vwin=[0,n];s.autoScroll?o.list.scrollTop=o.list.scrollHeight:o.list.scrollTop=t}function Ie(e){let t=de,n=String(e.id),a=Ae&&!qe.has(n);a&&(qe.add(n),e.mocked&&rt("mock",`\u26A1 Mock hit: ${e.method} ${ae(e.url)}`,n));let i=n===String(s.selectedId)?" active":"",c=je(e.url),d=c?" blocked":"",f=s.pinnedIds.has(n)?" pinned":"",r=s.multiSelected.has(n),u=`<span class="sel-box${r?" checked":""}" data-id="${n}" title="Select (Shift for range)">${r?"\u2611":"\u2610"}</span>`,p=Pe(e),y=kt(e),m=e.responseTime!=null?Math.round(e.responseTime):null,b=e.statusCode==null&&!e.error&&(e.type==="fetch"||e.type==="xhr")&&e.timestamp,k=m==null?"":m<100?" time-fast":m<500?" time-medium":" time-slow",E=m!=null?m+" ms":"",g=b?`<span class="time-pending" data-pending-ts="${e.timestamp}">${Math.max(0,Date.now()-e.timestamp)}ms\u2026</span>`:"",$="";if((e.type==="websocket"||e.type==="sse")&&Array.isArray(e.messages)&&e.messages.length){let ke=e.messages.filter(js=>js.dir==="out").length,_s=e.messages.length-ke;$=`<span class="ws-frame-badge" title="WebSocket/SSE frames">${ke?`\u2191${ke} `:""}\u2193${_s}</span>`}let A=e.type==="dom-event"||e.type==="error",U=h(A?e.target||e.event||e.url:ae(e.url)),J=x(e.url),B=e.method+"|"+V(e.url),N=!A&&t[B]>1?`<span class="call-count">\xD7${t[B]}</span>`:"",ze=c?'<span class="blocked-chip">BLOCKED</span>':"",We=e.mocked?'<span class="mocked-chip">MOCK</span>':"",Ke=me(e)?'<span class="cors-chip" title="CORS error detected">CORS</span>':"",Ms=s.pinnedIds.has(n)?"\u2605":"\u2606",qs=`<button class="pin-btn${s.pinnedIds.has(n)?" pinned":""}" data-id="${n}" title="Pin this request">${Ms}</button>`,Y=typeof e.responseBody=="string"?e.responseBody.length:e.responseBody!=null?JSON.stringify(e.responseBody).length:0,Ot=Y>1048576?(Y/1048576).toFixed(1)+"MB":Y>1024?(Y/1024).toFixed(1)+"KB":Y>0?Y+"B":"",Nt=s.annotations[n],As=Nt?`<button class="note-btn" data-id="${n}" title="${x(Nt)}">\u{1F4DD}</button>`:`<button class="note-btn note-empty" data-id="${n}" title="Add note">\u270E</button>`,Ge=(()=>{try{return new URL(e.url).hostname}catch{return""}})(),Is=!A&&Ge&&!/^(localhost|127\.0\.0\.1|\[::1\])/.test(Ge)?`<img class="favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(Ge)}&sz=16" width="12" height="12" alt="" loading="lazy" />`:"",Hs=e.redirected?`<span class="redir-chip" title="Redirected to ${x(e.finalUrl||"")}">\u21AA 3xx</span>`:"",Os=e.timing?.fromCache?'<span class="cache-chip" title="Served from browser cache">cache</span>':"",_t=e.initiator?.file&&e.initiator.file.split("?")[0].split("#")[0].split("/").filter(Boolean).pop()||"",Ns=e.initiator?.file?`<span class="init-chip" title="${x(e.initiator.stack||e.initiator.file)}">\u27F5 ${h((/\.(m?js|ts|jsx|tsx)$/i.test(_t)?_t:e.initiator.fn&&e.initiator.fn!=="(anonymous)"?e.initiator.fn+"()":"inline script").slice(0,22))}</span>`:"";return`<div class="request-item${i}${d}${f}${r?" multi":""}${a?" is-new":""}" data-id="${n}">${u}${qs}<div class="request-item-body"><div class="request-row">${Is}<span class="method-badge ${e.method}">${e.method}</span><span class="url-display" title="${J}">${U}</span>${N}<span class="status-badge ${p}">${y}</span>${As}</div><div class="request-meta"><span>${e.type}</span>${e.event?`<span>${h(e.event)}</span>`:""}${E?`<span class="${k.trim()}">${E}</span>`:g}${$}${Ot?`<span class="size-badge">${Ot}</span>`:""}${We}${ze}${Ke}${Hs}${Os}${Ns}</div></div></div>`}function ct(){try{return s.tabUrl?new URL(s.tabUrl).origin:""}catch{return""}}function He(){let e=o.search.value.trim(),t=Ut(s.all,{q:e,regexSearch:s.regexSearch,method:o.method.value,status:o.status.value,type:o.type.value,ctype:l("ctypeFilter")?.value||"",size:parseInt(l("sizeFilter")?.value||"0",10)||0,chip:s.activeFilterChip||"all",extras:s.chipFilters,pageOrigin:ct(),pinnedIds:s.pinnedIds,annotations:s.annotations,bodySizeFn:a=>w?w.bodySize(a):0,statusClassFn:Pe});o.filterStats&&(o.filterStats.textContent=`${t.length} / ${s.all.length} requests`);let n=document.getElementById("statsBar");if(n&&t.length){let a=t.filter(p=>p.statusCode>=400||p.error||p.type==="error").length,i=t.map(p=>p.responseTime).filter(p=>p!=null&&p>0),c=w?w.percentiles(i):{avg:null,p50:null,p90:null,p95:null,p99:null},d=t.reduce((p,y)=>p+(w?w.bodySize(y):0),0),f=d>1048576?(d/1048576).toFixed(1)+" MB":d>1024?(d/1024).toFixed(1)+" KB":d>0?d+" B":"\u2014",r=t.length?Math.round(a/t.length*100):0,u=p=>p!=null?p+"ms":"\u2014";n.innerHTML=`<span>${t.length} req</span><span class="${a?"stat-bad":""}">Errors ${a} (${r}%)</span><span>Avg ${u(c.avg)}</span><span>P50 ${u(c.p50)}</span><span>P90 ${u(c.p90)}</span><span>P95 ${u(c.p95)}</span><span>P99 ${u(c.p99)}</span><span>Size ${f}</span>`,n.style.display=""}else n&&(n.style.display="none");return t}let X="";function I(){let e=s.all.find(b=>String(b.id)===String(s.selectedId));if(!e){o.detailEmpty.style.display="flex",o.detailView.classList.add("hidden"),X="";return}o.detailEmpty.style.display="none",o.detailView.classList.remove("hidden");let t=typeof e.responseBody=="string"?e.responseBody.length:JSON.stringify(e.responseBody||"").length,n=`${e.id}_${s.tab}_${e.timestamp}_${e.responseTime}_${e.statusCode}_${t}_${s.masking?1:0}_${s.responseSubView}_${s.snippetLang}_${s.storageSubTab}_${e._seq||0}`;if(X===n&&o.tabPanels.children.length>0)return;let a=o.tabPanels.scrollTop,i=o.tabPanels.querySelector(".code")?.scrollTop||0;X=n,o.detailMethod.textContent=e.method,o.detailMethod.className="method-badge "+e.method,o.detailUrl.textContent=e.url,o.detailUrl.title=e.url;let c=e.type==="fetch"||e.type==="xhr",d=je(e.url);if(c){let b=d?"Unblock URL":"Block URL",k=d?"unblock":"block",E=V(e.url);o.detailActions.innerHTML=`
+      </div>`;
+          $("emptyReloadTabBtn")?.addEventListener("click", () => {
+            if (state.tabId && chrome.tabs?.reload) chrome.tabs.reload(state.tabId);
+          });
+          $("emptySwitchTabBtn")?.addEventListener("click", () => $("tabSwitchBtn")?.click());
+          $("emptyImportHarBtn")?.addEventListener("click", () => $("importHarBtn")?.click());
+        }
+        return;
+      }
+      paintList(list);
+      if (!_seenInitialized && state.all.length) {
+        state.all.forEach((r) => _seenReqIds.add(String(r.id)));
+        _seenInitialized = true;
+      }
+    }
+    function updateBulkBar() {
+      const bar = $("bulkBar");
+      if (!bar) return;
+      const n = state.multiSelected.size;
+      bar.classList.toggle("hidden", n === 0);
+      const label = $("bulkCount");
+      if (label) label.textContent = `${n} selected`;
+    }
+    function paintList(list) {
+      const scrollTop = els.list.scrollTop;
+      const n = list.length;
+      const virtual = !state.groupByDomain && n > VIRTUAL_MIN;
+      if (state.groupByDomain) {
+        const groups = {};
+        list.forEach((r) => {
+          const domain = (() => {
+            try {
+              return new URL(r.url).hostname || "other";
+            } catch (_) {
+              return r.type || "other";
+            }
+          })();
+          (groups[domain] = groups[domain] || []).push(r);
+        });
+        const collapsed = state._collapsedGroups || (state._collapsedGroups = /* @__PURE__ */ new Set());
+        els.list.innerHTML = Object.entries(groups).map(([domain, items]) => {
+          const isCollapsed = collapsed.has(domain);
+          const errCount = items.filter((r) => r.statusCode >= 400 || r.error).length;
+          const times = items.map((r) => r.responseTime).filter(Boolean);
+          const avg = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : null;
+          const header = `<div class="group-header" data-group="${escAttr(domain)}"><span class="group-toggle">${isCollapsed ? "\u25B6" : "\u25BC"}</span><strong>${escHtml(domain)}</strong><span class="group-meta">${items.length} req${errCount ? ` \xB7 <span style="color:var(--s4xx)">\u26A0 ${errCount} err</span>` : ""}${avg != null ? ` \xB7 ${avg}ms avg` : ""}</span></div>`;
+          const body = isCollapsed ? "" : items.map(buildItem).join("");
+          return header + body;
+        }).join("");
+        state._vwin = [0, n];
+      } else if (virtual) {
+        const [start, end] = visibleWindow(n);
+        state._vwin = [start, end];
+        els.list.innerHTML = `<div class="v-spacer" style="height:${start * ROW_H}px"></div>` + list.slice(start, end).map(buildItem).join("") + `<div class="v-spacer" style="height:${Math.max(0, n - end) * ROW_H}px"></div>`;
+      } else {
+        els.list.innerHTML = list.map(buildItem).join("");
+        state._vwin = [0, n];
+      }
+      if (state.autoScroll) {
+        els.list.scrollTop = els.list.scrollHeight;
+      } else {
+        els.list.scrollTop = scrollTop;
+      }
+    }
+    function buildItem(r) {
+      const countMap = _countMap;
+      const sid = String(r.id);
+      const isNew = _seenInitialized && !_seenReqIds.has(sid);
+      if (isNew) {
+        _seenReqIds.add(sid);
+        if (r.mocked) pushLiveHud("mock", `\u26A1 Mock hit: ${r.method} ${shortUrl(r.url)}`, sid);
+      }
+      const active = sid === String(state.selectedId) ? " active" : "";
+      const isBlocked = isUrlBlocked(r.url);
+      const blocked = isBlocked ? " blocked" : "";
+      const pinned = state.pinnedIds.has(sid) ? " pinned" : "";
+      const multi = state.multiSelected.has(sid);
+      const selBox = `<span class="sel-box${multi ? " checked" : ""}" data-id="${sid}" title="Select (Shift for range)">${multi ? "\u2611" : "\u2610"}</span>`;
+      const sClass = statusClassOf(r);
+      const sText = statusLabel(r);
+      const tMs = r.responseTime != null ? Math.round(r.responseTime) : null;
+      const isPending = r.statusCode == null && !r.error && (r.type === "fetch" || r.type === "xhr") && r.timestamp;
+      const tClass = tMs == null ? "" : tMs < 100 ? " time-fast" : tMs < 500 ? " time-medium" : " time-slow";
+      const tText = tMs != null ? tMs + " ms" : "";
+      const pendingBadge = isPending ? `<span class="time-pending" data-pending-ts="${r.timestamp}">${Math.max(0, Date.now() - r.timestamp)}ms\u2026</span>` : "";
+      let wsFramesBadge = "";
+      if ((r.type === "websocket" || r.type === "sse") && Array.isArray(r.messages) && r.messages.length) {
+        const sent = r.messages.filter((m) => m.dir === "out").length;
+        const recv = r.messages.length - sent;
+        wsFramesBadge = `<span class="ws-frame-badge" title="WebSocket/SSE frames">${sent ? `\u2191${sent} ` : ""}\u2193${recv}</span>`;
+      }
+      const isDOM = r.type === "dom-event" || r.type === "error";
+      const display = isDOM ? escHtml(r.target || r.event || r.url) : escHtml(shortUrl(r.url));
+      const titleAttr = escAttr(r.url);
+      const key = r.method + "|" + normUrl(r.url);
+      const cnt = !isDOM && countMap[key] > 1 ? `<span class="call-count">\xD7${countMap[key]}</span>` : "";
+      const blockedChip = isBlocked ? `<span class="blocked-chip">BLOCKED</span>` : "";
+      const mockedChip = r.mocked ? `<span class="mocked-chip">MOCK</span>` : "";
+      const isCors = isCorsError(r);
+      const corsChip = isCors ? `<span class="cors-chip" title="CORS error detected">CORS</span>` : "";
+      const pinStar = state.pinnedIds.has(sid) ? "\u2605" : "\u2606";
+      const pinBtn = `<button class="pin-btn${state.pinnedIds.has(sid) ? " pinned" : ""}" data-id="${sid}" title="Pin this request">${pinStar}</button>`;
+      const bodyLen = typeof r.responseBody === "string" ? r.responseBody.length : r.responseBody != null ? JSON.stringify(r.responseBody).length : 0;
+      const sizeText = bodyLen > 1048576 ? (bodyLen / 1048576).toFixed(1) + "MB" : bodyLen > 1024 ? (bodyLen / 1024).toFixed(1) + "KB" : bodyLen > 0 ? bodyLen + "B" : "";
+      const note = state.annotations[sid];
+      const noteIcon = note ? `<button class="note-btn" data-id="${sid}" title="${escAttr(note)}">\u{1F4DD}</button>` : `<button class="note-btn note-empty" data-id="${sid}" title="Add note">\u270E</button>`;
+      const domain = (() => {
+        try {
+          return new URL(r.url).hostname;
+        } catch (_) {
+          return "";
+        }
+      })();
+      const favicon = !isDOM && domain && !/^(localhost|127\.0\.0\.1|\[::1\])/.test(domain) ? `<img class="favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=16" width="12" height="12" alt="" loading="lazy" />` : "";
+      const redirChip = r.redirected ? `<span class="redir-chip" title="Redirected to ${escAttr(r.finalUrl || "")}">\u21AA 3xx</span>` : "";
+      const cacheChip = r.timing?.fromCache ? `<span class="cache-chip" title="Served from browser cache">cache</span>` : "";
+      const initName = r.initiator?.file ? r.initiator.file.split("?")[0].split("#")[0].split("/").filter(Boolean).pop() || "" : "";
+      const initChip = r.initiator?.file ? `<span class="init-chip" title="${escAttr(r.initiator.stack || r.initiator.file)}">\u27F5 ${escHtml((/\.(m?js|ts|jsx|tsx)$/i.test(initName) ? initName : r.initiator.fn && r.initiator.fn !== "(anonymous)" ? r.initiator.fn + "()" : "inline script").slice(0, 22))}</span>` : "";
+      return `<div class="request-item${active}${blocked}${pinned}${multi ? " multi" : ""}${isNew ? " is-new" : ""}" data-id="${sid}">${selBox}${pinBtn}<div class="request-item-body"><div class="request-row">${favicon}<span class="method-badge ${r.method}">${r.method}</span><span class="url-display" title="${titleAttr}">${display}</span>${cnt}<span class="status-badge ${sClass}">${sText}</span>${noteIcon}</div><div class="request-meta"><span>${r.type}</span>${r.event ? `<span>${escHtml(r.event)}</span>` : ""}${tText ? `<span class="${tClass.trim()}">${tText}</span>` : pendingBadge}${wsFramesBadge}${sizeText ? `<span class="size-badge">${sizeText}</span>` : ""}${mockedChip}${blockedChip}${corsChip}${redirChip}${cacheChip}${initChip}</div></div></div>`;
+    }
+    function pageOriginOf() {
+      try {
+        return state.tabUrl ? new URL(state.tabUrl).origin : "";
+      } catch (_) {
+        return "";
+      }
+    }
+    function filterRequests() {
+      const rawQ = els.search.value.trim();
+      const filtered = applyRequestFilters(state.all, {
+        q: rawQ,
+        regexSearch: state.regexSearch,
+        method: els.method.value,
+        status: els.status.value,
+        type: els.type.value,
+        ctype: $("ctypeFilter")?.value || "",
+        size: parseInt($("sizeFilter")?.value || "0", 10) || 0,
+        chip: state.activeFilterChip || "all",
+        extras: state.chipFilters,
+        pageOrigin: pageOriginOf(),
+        pinnedIds: state.pinnedIds,
+        annotations: state.annotations,
+        bodySizeFn: (r) => Lib ? Lib.bodySize(r) : 0,
+        statusClassFn: statusClassOf
+      });
+      if (els.filterStats) {
+        els.filterStats.textContent = `${filtered.length} / ${state.all.length} requests`;
+      }
+      const statsBar = document.getElementById("statsBar");
+      if (statsBar && filtered.length) {
+        const errCount = filtered.filter((r) => r.statusCode >= 400 || r.error || r.type === "error").length;
+        const times = filtered.map((r) => r.responseTime).filter((v) => v != null && v > 0);
+        const p = Lib ? Lib.percentiles(times) : { avg: null, p50: null, p90: null, p95: null, p99: null };
+        const totalBytes = filtered.reduce((sum, r) => sum + (Lib ? Lib.bodySize(r) : 0), 0);
+        const fmtBytes = totalBytes > 1048576 ? (totalBytes / 1048576).toFixed(1) + " MB" : totalBytes > 1024 ? (totalBytes / 1024).toFixed(1) + " KB" : totalBytes > 0 ? totalBytes + " B" : "\u2014";
+        const errPct = filtered.length ? Math.round(errCount / filtered.length * 100) : 0;
+        const ms = (v) => v != null ? v + "ms" : "\u2014";
+        statsBar.innerHTML = `<span>${filtered.length} req</span><span class="${errCount ? "stat-bad" : ""}">Errors ${errCount} (${errPct}%)</span><span>Avg ${ms(p.avg)}</span><span>P50 ${ms(p.p50)}</span><span>P90 ${ms(p.p90)}</span><span>P95 ${ms(p.p95)}</span><span>P99 ${ms(p.p99)}</span><span>Size ${fmtBytes}</span>`;
+        statsBar.style.display = "";
+      } else if (statsBar) {
+        statsBar.style.display = "none";
+      }
+      return filtered;
+    }
+    let _lastDetailKey = "";
+    function renderDetail() {
+      const req = state.all.find((r) => String(r.id) === String(state.selectedId));
+      if (!req) {
+        els.detailEmpty.style.display = "flex";
+        els.detailView.classList.add("hidden");
+        _lastDetailKey = "";
+        return;
+      }
+      els.detailEmpty.style.display = "none";
+      els.detailView.classList.remove("hidden");
+      const bodySig = typeof req.responseBody === "string" ? req.responseBody.length : JSON.stringify(req.responseBody || "").length;
+      const detailKey = `${req.id}_${state.tab}_${req.timestamp}_${req.responseTime}_${req.statusCode}_${bodySig}_${state.masking ? 1 : 0}_${state.responseSubView}_${state.snippetLang}_${state.storageSubTab}_${req._seq || 0}`;
+      if (_lastDetailKey === detailKey && els.tabPanels.children.length > 0) {
+        return;
+      }
+      const savedPanelScrollTop = els.tabPanels.scrollTop;
+      const savedCodeScrollTop = els.tabPanels.querySelector(".code")?.scrollTop || 0;
+      _lastDetailKey = detailKey;
+      els.detailMethod.textContent = req.method;
+      els.detailMethod.className = "method-badge " + req.method;
+      els.detailUrl.textContent = req.url;
+      els.detailUrl.title = req.url;
+      const isNetwork = req.type === "fetch" || req.type === "xhr";
+      const isBlocked = isUrlBlocked(req.url);
+      if (isNetwork) {
+        const blockLabel = isBlocked ? "Unblock URL" : "Block URL";
+        const blockClass = isBlocked ? "unblock" : "block";
+        const normPattern = normUrl(req.url);
+        els.detailActions.innerHTML = `
       <button class="action-btn copy-curl-btn" data-action="copyCurl" title="Copy ready-to-run cURL command for Postman">\u{1F4CB} Copy cURL</button>
       <button class="action-btn recall" data-action="recall">\u25B6 Recall</button>
       <button class="action-btn edit" data-action="edit">\u270E Edit</button>
@@ -34,85 +1702,720 @@
       <button class="action-btn" data-action="collection" title="Save into an API Workspace collection">\u2795 Collection</button>
       <button class="action-btn ai-action" data-action="ai" title="Ask STARAGENT with compact RAG & Web context">\u26A1 Ask STARAGENT</button>
       <button class="action-btn ai-action" data-action="aiMock">\u2726 AI Mock</button>
-      <button class="action-btn ${k}" data-action="${d?"unblock":"block"}" data-url="${x(e.url)}">${b}</button>`,o.detailActions.dataset.normPattern=E,o.detailActions.querySelectorAll(".action-btn").forEach(g=>{g.addEventListener("click",()=>Zt(g.dataset.action,e))})}else o.detailActions.innerHTML='<button class="action-btn ai-action" data-action="ai" title="Ask STARAGENT with compact RAG & Web context">\u26A1 Ask STARAGENT</button>',o.detailActions.querySelector('[data-action="ai"]').addEventListener("click",()=>Ne(e));let f=e.type==="websocket"||e.type==="sse",r=e.type==="dom-event"||e.type==="error",u=cs(e);o.tabs.querySelectorAll(".tab").forEach(b=>{let k=b.dataset.tab;f?b.hidden=k==="snippets"||k==="graphql"||k==="timing"||k==="security":r?b.hidden=k==="response"||k==="snippets"||k==="messages"||k==="graphql"||k==="jwt"||k==="types"||k==="timing"||k==="security":b.hidden=k==="messages"||k==="graphql"&&!u});let p=o.tabs.querySelector(`.tab[data-tab="${s.tab}"]`);(!p||p.hidden)&&(s.tab="request",o.tabs.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab==="request")));let y="";s.tab==="request"?y=ts(e):s.tab==="response"?y=as(e):s.tab==="jwt"?y=is(e):s.tab==="types"?y=rs(e):s.tab==="graphql"?y=ds(e):s.tab==="snippets"?y=ls(e):s.tab==="waterfall"?y=ms():s.tab==="runner"?y=ys():s.tab==="storage"?y=bs():s.tab==="messages"?y=us(e):s.tab==="aiChat"?y=hs():s.tab==="timing"?y=Gt(e):s.tab==="security"&&(y=Xt(e)),o.tabPanels.innerHTML=y,Qt(),Bs(),s.panelFind&&Se(),o.tabPanels.scrollTop=a;let m=o.tabPanels.querySelector(".code");m&&(m.scrollTop=i),M("detail",e)}function Gt(e){let t=e.timing,n="";if(t){let d=[["DNS",t.dns,"#2565cc"],["TCP",t.tcp,"#0f766e"],["TLS",t.tls,"#7330e8"],["Waiting (TTFB)",t.ttfb,"#c97f10"],["Download",t.download,"#1e9e57"]],f=Math.max(1,d.reduce((r,u)=>r+(u[1]||0),0));n=`<div class="timing-bars">${d.map(([r,u,p])=>`<div class="timing-row"><span class="timing-name">${r}</span><div class="timing-track"><div class="timing-bar" style="width:${Math.max(1,(u||0)/f*100).toFixed(1)}%;background:${p}"></div></div><span class="timing-val">${u!=null?u+" ms":"\u2014"}</span></div>`).join("")}</div>`}let a=P({"Total (hook)":e.responseTime!=null?Math.round(e.responseTime)+" ms":"\u2014","Total (resource timing)":t?t.total+" ms":"n/a (cross-origin without Timing-Allow-Origin, or not yet available)",Protocol:t?.protocol||"","Transfer size":t?w.fmtBytes(t.transferSize):"","Encoded body":t?w.fmtBytes(t.encodedBodySize):"","Decoded body":t?w.fmtBytes(t.decodedBodySize):"",Compression:t?t.compressed?`yes (${Math.round((1-t.encodedBodySize/Math.max(1,t.decodedBodySize))*100)}% saved, ${e.responseHeaders?.["content-encoding"]||"encoding unknown"})`:"no":e.responseHeaders?.["content-encoding"]||"","From cache":t?t.fromCache?"yes":"no":e.responseHeaders?.["x-cache"]||e.responseHeaders?.["cf-cache-status"]||"","Cache-Control":e.responseHeaders?.["cache-control"]||"",ETag:e.responseHeaders?.etag||""}),i=e.redirected?P({Redirected:"yes","Final URL":e.finalUrl||"","Response type":e.responseType||""}):'<div class="code">No redirect (response.redirected = false)</div>',c=e.initiator?`${P({Function:e.initiator.fn,File:e.initiator.file,Line:e.initiator.line!=null?`${e.initiator.line}:${e.initiator.col}`:""})}<div class="code" style="margin-top:6px">${h(e.initiator.stack||"")}</div>`:'<div class="code">(initiator not captured \u2014 enable "Capture initiator" in Settings, or the call came from native code)</div>';return L("Timing Breakdown",(n||'<div class="code">Resource timing not available for this request.</div>')+a)+L("Redirect Chain",i)+L("Initiator (call site)",c)}function Xt(e){if(!w)return L("Security",'<div class="code">Library not loaded</div>');let t=w.checkSecurityHeaders(e.responseHeaders,e.url),n=t.length?`<table class="sec-table"><thead><tr><th>Severity</th><th>Finding</th><th>Fix</th></tr></thead><tbody>${t.map(r=>`<tr><td><span class="sev sev-${r.severity}">${r.severity}</span></td><td><strong>${h(r.title)}</strong><div class="sec-detail">${h(r.detail)}</div></td><td><code>${h(r.fix)}</code></td></tr>`).join("")}</tbody></table>`:'<div class="code">\u2713 No header issues detected</div>',a=typeof e.responseBody=="string"?e.responseBody:e.responseBody!=null?JSON.stringify(e.responseBody):"",i=[JSON.stringify(e.requestHeaders||{}),typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody||""),e.url].join(`
-`),c=[...w.detectSensitiveData(i).map(r=>({...r,where:"request"})),...w.detectSensitiveData(a).map(r=>({...r,where:"response"}))].filter(r=>r.severity!=="info"),d=c.length?`<table class="sec-table"><thead><tr><th>Severity</th><th>Type</th><th>Where</th><th>Value</th></tr></thead><tbody>${c.slice(0,50).map(r=>`<tr><td><span class="sev sev-${r.severity}">${r.severity}</span></td><td>${h(r.type)}</td><td>${r.where}</td><td><code>${h(r.masked)}</code></td></tr>`).join("")}</tbody></table>`:'<div class="code">\u2713 No secrets / PII patterns detected</div>',f='<div class="code">Load an OpenAPI spec in API Workspace \u2192 Contract to validate this response against it.</div>';if(s.openapiSpec){let r=w.contractValidate(s.openapiSpec,e);f=r.matched?r.errors.length?`<div class="error-banner">${r.errors.length} schema violation${r.errors.length>1?"s":""} for ${h(r.template)}</div><ul class="plain-list">${r.errors.slice(0,40).map(u=>`<li><code>${h(u.path)}</code> \u2014 ${h(u.message)}</li>`).join("")}</ul>`:`<div class="code">\u2713 Matches ${h(r.template)}${r.note?" \u2014 "+h(r.note):""}</div>`:`<div class="code">${h(r.errors[0]?.message||"No match")}</div>`}return L("Security Headers",n)+L("Sensitive Data Scan",d)+L("OpenAPI Contract",f)}function Qt(){o.tabPanels.querySelectorAll(".copy-float").forEach(e=>{e.addEventListener("click",t=>{t.stopPropagation();let n=e.dataset.copy||e.parentElement?.querySelector(".code")?.innerText||"";n&&navigator.clipboard.writeText(n).then(()=>{e.textContent="\u2713 Copied!",e.classList.add("copied"),setTimeout(()=>{e.textContent="Copy",e.classList.remove("copied")},1500)}).catch(()=>{v("Copy failed")})})})}function Oe(e){let t=document.createElement("textarea");t.value=e,t.style.position="fixed",t.style.opacity="0",document.body.appendChild(t),t.select();try{document.execCommand("copy")}catch{}document.body.removeChild(t)}function Zt(e,t){if(e==="copyCurl"){let n=oe(t),a=()=>v("\u2713 cURL copied to clipboard! (Ready for Postman Import)");navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(n).then(a).catch(()=>{Oe(n),a()}):(Oe(n),a())}else e==="recall"?ne(t,!1):e==="edit"?ne(t,!0):e==="mock"?Re(V(t.url)):e==="mockFixture"?at(t):e==="collection"?M("addToCollection",[t]):e==="ai"?Ne(t):e==="aiMock"?Ne(t,"mock"):e==="block"?chrome.runtime.sendMessage({action:"blockUrl",url:t.url},n=>{s.blockedUrls=n?.blockedUrls||s.blockedUrls,v("URL blocked \u2014 future requests suppressed"),s.listHash="",C(),I()}):e==="unblock"&&chrome.runtime.sendMessage({action:"unblockUrl",url:t.url},n=>{s.blockedUrls=n?.blockedUrls||s.blockedUrls,v("URL unblocked"),s.listHash="",C(),I()})}function ue(e){let t=["content-type","status","accept","x-request-id","content-length"],n={};return Object.entries(e||{}).forEach(([a,i])=>{let c=a.toLowerCase();/authorization|cookie|set-cookie|proxy-authorization|x-api-key/i.test(a)?n[a]="[redacted]":(t.includes(c)||c.startsWith("x-"))&&(n[a]=i)}),n}function Q(e,t=800){if(e==null)return null;if(typeof e=="string")try{let n=JSON.parse(e);return Q(n,t)}catch{return e.length>t?e.slice(0,t)+"...[truncated]":e}if(Array.isArray(e)){if(e.length<=2)return e.map(a=>Q(a,Math.floor(t/2)));let n=Q(e[0],250);return{_type:`Array(${e.length} items)`,sample_item:n}}if(typeof e=="object"){let n={},a=["error","message","code","status","statusCode","errors","detail","reason"];for(let c of a)c in e&&(n[c]=e[c]);for(let[c,d]of Object.entries(e))if(!(c in n))if(Array.isArray(d))n[c]=`[Array(${d.length})]`;else if(typeof d=="object"&&d!==null){let f=Object.keys(d);n[c]=f.length>4?`{${f.slice(0,4).join(", ")}, ...}`:d}else n[c]=d;let i=JSON.stringify(n);return i.length>t?i.slice(0,t)+"...[truncated]":n}return e}function dt(e){return{method:e.method,url:e.url,statusCode:e.statusCode,statusText:e.statusText,responseTime:e.responseTime?`${e.responseTime}ms`:void 0,error:e.error||void 0,requestHeaders:ue(e.requestHeaders),requestBody:Q(e.requestBody,500),responseBody:Q(e.responseBody,700)}}function ut(e){return s.settings?.aiRedactPII===!1||!w?e:w.redactPII(e)}function Ne(e,t="explain"){let a=(t==="mock"?"Create a realistic mock response for this captured request. Return valid JSON first, then briefly explain the shape and any assumptions.":"Explain what this captured event is doing, identify bugs or suspicious behavior, and suggest concrete debugging or improvement steps.")+`
-
-Captured Request Evidence (Pruned < 300 tokens):
-`+ut(JSON.stringify(dt(e),null,2));chrome.runtime.sendMessage({action:"openAiContext",tabId:s.tabId,prompt:a},i=>{(chrome.runtime.lastError||!i?.ok)&&v("Open the target page before using AI")})}function Yt(){let e="Help me analyze the current page and its captured network activity. Explain the most important behavior, errors, and useful next debugging steps. Current page URL: "+(s.tabUrl||"(unknown)");chrome.runtime.sendMessage({action:"openAiContext",tabId:s.tabId,prompt:e,includePageContext:!0},t=>{(chrome.runtime.lastError||!t?.ok)&&v("Open the target page before using AI")})}function ne(e,t){o.modalTitle.textContent=t?"Edit & Replay":"Replay Request",o.editMethod.value=e.method,o.editUrl.value=he(e.url);try{let a=e.requestHeaders&&Object.keys(e.requestHeaders).length?JSON.stringify(e.requestHeaders,null,2):"";o.editHeaders.value=he(a)}catch{o.editHeaders.value=""}try{let a=e.requestBody!=null?typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody,null,2):"";o.editBody.value=he(a)}catch{o.editBody.value=""}let n=!t;o.editMethod.disabled=n,o.editUrl.disabled=n,o.editHeaders.disabled=n,o.editBody.disabled=n,o.replayResult.classList.add("hidden"),o.replayResult.innerHTML="",o.editModal.classList.remove("hidden")}function _e(){o.editModal.classList.add("hidden")}async function es(){let e=o.editMethod.value.trim().toUpperCase(),t=o.editUrl.value.trim();if(!t){v("URL is required");return}if(!/^https?:\/\//i.test(t)){let c=s.tabUrl||null;if(!c){v("Cannot resolve relative URL \u2014 no page origin known");return}try{t=new URL(t,c).href}catch{v("Invalid URL");return}}let n={};try{let c=o.editHeaders.value.trim();c&&(n=JSON.parse(c))}catch{v("Headers must be valid JSON");return}let a=o.editBody.value.trim(),i={method:e};if(Object.keys(n).length&&(i.headers=n),a&&!["GET","HEAD"].includes(e)&&(i.body=a),o.modalSend.textContent="Sending\u2026",o.modalSend.disabled=!0,o.replayResult.classList.add("hidden"),o.editInTab.checked&&s.tabId){chrome.runtime.sendMessage({action:"executeInTab",tabId:s.tabId,fetchArgs:[t,i]},c=>{if(o.modalSend.innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg> Send',o.modalSend.disabled=!1,!c?.ok||!c.result)o.replayResult.innerHTML=`<div class="replay-status fail">Tab Execution Error: ${h(c?.error||"Failed")}</div>`;else{let d=c.result,f=d.ok?"ok":"fail",r=d.text;try{let u=d.text.trim();(u[0]==="{"&&u.endsWith("}")||u[0]==="["&&u.endsWith("]"))&&(r=JSON.stringify(JSON.parse(u),null,2))}catch{}o.replayResult.innerHTML=`<div class="replay-status ${f}">${d.status} ${d.statusText} \u2014 ${d.elapsed} ms (Executed in Tab Context)</div>${h(r)}`}o.replayResult.classList.remove("hidden")});return}try{let c=performance.now(),d=await fetch(t,i),f=Math.round(performance.now()-c),r=await d.text(),u=r;try{let y=r.trim();(y[0]==="{"&&y.endsWith("}")||y[0]==="["&&y.endsWith("]"))&&(u=JSON.stringify(JSON.parse(y),null,2))}catch{}let p=d.ok?"ok":"fail";o.replayResult.innerHTML=`<div class="replay-status ${p}">${d.status} ${d.statusText} \u2014 ${f} ms</div>${h(u)}`,o.replayResult.classList.remove("hidden")}catch{o.replayResult.innerHTML=`<div class="replay-status fail">Error: ${h(String(err))}</div>`,o.replayResult.classList.remove("hidden")}finally{o.modalSend.innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg> Send',o.modalSend.disabled=!1}}function ts(e){if(e.type==="dom-event")return ss(e);if(e.type==="error")return ns(e);let t=P({URL:e.url,Method:e.method,Type:e.type,...e.mocked?{Mocked:"yes"}:{},Time:e.timestamp?new Date(e.timestamp).toLocaleTimeString():""}),n=P(e.requestHeaders||{}),a=e.requestBody!=null?_(St(e.requestBody)):"(none)",i=pe(e.url),c=i&&[...i.searchParams.keys()].length?P(Object.fromEntries([...i.searchParams.entries()].map(([d,f])=>[d,_(f)]))):"";return L("General",t)+(c?L("Query Parameters",c):"")+L("Request Headers",n)+L("Request Body",`<div class="code-wrap"><button class="copy-float" data-copy="${x(a)}">Copy</button><div class="code">${h(a)}</div></div>`)}function ss(e){let t=P({Event:e.event,Target:e.target,Page:e.url,Time:e.timestamp?new Date(e.timestamp).toLocaleTimeString():""});return L("Event",t)+L("Detail",P(e.detail||{}))}function ns(e){let t=`<div class="error-banner">${h(e.error||"Unknown error")}</div>`,n=P({Event:e.event,Page:e.url,Time:e.timestamp?new Date(e.timestamp).toLocaleTimeString():""});return L("Error",t)+L("Context",n)+L("Detail",P(e.detail||{}))+L("Stack Trace",`<div class="code">${h(e.stack||"(no stack trace)")}</div>`)}function as(e){let t=xs(e),n=s.responseSubView||"pretty",a=e.responseTime!=null?Math.round(e.responseTime):null,i=a==null?"":a<100?"time-fast":a<500?"time-medium":"time-slow",c=a!=null?`<span class="${i}">${a} ms</span>`:"\u2014",d=P({Status:e.statusCode?`${e.statusCode} ${e.statusText||""}`:e.error?"Error":"Pending",...e.error?{Error:e.error}:{}}).replace("</div>",`<span class="k">Time:</span><span class="v">${c}</span></div>`),f=P(e.responseHeaders||{}),r=`
+      <button class="action-btn ${blockClass}" data-action="${isBlocked ? "unblock" : "block"}" data-url="${escAttr(req.url)}">${blockLabel}</button>`;
+        els.detailActions.dataset.normPattern = normPattern;
+        els.detailActions.querySelectorAll(".action-btn").forEach((btn) => {
+          btn.addEventListener("click", () => handleAction(btn.dataset.action, req));
+        });
+      } else {
+        els.detailActions.innerHTML = '<button class="action-btn ai-action" data-action="ai" title="Ask STARAGENT with compact RAG & Web context">\u26A1 Ask STARAGENT</button>';
+        els.detailActions.querySelector('[data-action="ai"]').addEventListener("click", () => askAiAboutRequest(req));
+      }
+      const isWS = req.type === "websocket" || req.type === "sse";
+      const isDOM = req.type === "dom-event" || req.type === "error";
+      const isGQL = isGraphQL(req);
+      els.tabs.querySelectorAll(".tab").forEach((t) => {
+        const name = t.dataset.tab;
+        if (isWS) t.hidden = name === "snippets" || name === "graphql" || name === "timing" || name === "security";
+        else if (isDOM) t.hidden = name === "response" || name === "snippets" || name === "messages" || name === "graphql" || name === "jwt" || name === "types" || name === "timing" || name === "security";
+        else t.hidden = name === "messages" || name === "graphql" && !isGQL;
+      });
+      const current = els.tabs.querySelector(`.tab[data-tab="${state.tab}"]`);
+      if (!current || current.hidden) {
+        state.tab = "request";
+        els.tabs.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === "request"));
+      }
+      let html = "";
+      if (state.tab === "request") html = tabRequest(req);
+      else if (state.tab === "response") html = tabResponse(req);
+      else if (state.tab === "jwt") html = tabJwt(req);
+      else if (state.tab === "types") html = tabTypes(req);
+      else if (state.tab === "graphql") html = tabGraphQL(req);
+      else if (state.tab === "snippets") html = tabSnippets(req);
+      else if (state.tab === "waterfall") html = tabWaterfall();
+      else if (state.tab === "runner") html = tabRunner();
+      else if (state.tab === "storage") html = tabStorage();
+      else if (state.tab === "messages") html = tabMessages(req);
+      else if (state.tab === "aiChat") html = tabAiChat();
+      else if (state.tab === "timing") html = tabTiming(req);
+      else if (state.tab === "security") html = tabSecurity(req);
+      els.tabPanels.innerHTML = html;
+      bindCopyButtons();
+      bindTabEvents();
+      if (state.panelFind) applyPanelFind();
+      els.tabPanels.scrollTop = savedPanelScrollTop;
+      const codeEl = els.tabPanels.querySelector(".code");
+      if (codeEl) codeEl.scrollTop = savedCodeScrollTop;
+      emit("detail", req);
+    }
+    function tabTiming(r) {
+      const t = r.timing;
+      let bars = "";
+      if (t) {
+        const phases = [["DNS", t.dns, "#2565cc"], ["TCP", t.tcp, "#0f766e"], ["TLS", t.tls, "#7330e8"], ["Waiting (TTFB)", t.ttfb, "#c97f10"], ["Download", t.download, "#1e9e57"]];
+        const total = Math.max(1, phases.reduce((a, p) => a + (p[1] || 0), 0));
+        bars = `<div class="timing-bars">${phases.map(([name, v, color]) => `<div class="timing-row"><span class="timing-name">${name}</span><div class="timing-track"><div class="timing-bar" style="width:${Math.max(1, (v || 0) / total * 100).toFixed(1)}%;background:${color}"></div></div><span class="timing-val">${v != null ? v + " ms" : "\u2014"}</span></div>`).join("")}</div>`;
+      }
+      const summary = kvBlock({
+        "Total (hook)": r.responseTime != null ? Math.round(r.responseTime) + " ms" : "\u2014",
+        "Total (resource timing)": t ? t.total + " ms" : "n/a (cross-origin without Timing-Allow-Origin, or not yet available)",
+        Protocol: t?.protocol || "",
+        "Transfer size": t ? Lib.fmtBytes(t.transferSize) : "",
+        "Encoded body": t ? Lib.fmtBytes(t.encodedBodySize) : "",
+        "Decoded body": t ? Lib.fmtBytes(t.decodedBodySize) : "",
+        Compression: t ? t.compressed ? `yes (${Math.round((1 - t.encodedBodySize / Math.max(1, t.decodedBodySize)) * 100)}% saved, ${r.responseHeaders?.["content-encoding"] || "encoding unknown"})` : "no" : r.responseHeaders?.["content-encoding"] || "",
+        "From cache": t ? t.fromCache ? "yes" : "no" : r.responseHeaders?.["x-cache"] || r.responseHeaders?.["cf-cache-status"] || "",
+        "Cache-Control": r.responseHeaders?.["cache-control"] || "",
+        ETag: r.responseHeaders?.etag || ""
+      });
+      const redirect = r.redirected ? kvBlock({ "Redirected": "yes", "Final URL": r.finalUrl || "", "Response type": r.responseType || "" }) : `<div class="code">No redirect (response.redirected = false)</div>`;
+      const init = r.initiator ? `${kvBlock({ Function: r.initiator.fn, File: r.initiator.file, Line: r.initiator.line != null ? `${r.initiator.line}:${r.initiator.col}` : "" })}<div class="code" style="margin-top:6px">${escHtml(r.initiator.stack || "")}</div>` : `<div class="code">(initiator not captured \u2014 enable "Capture initiator" in Settings, or the call came from native code)</div>`;
+      return section("Timing Breakdown", (bars || '<div class="code">Resource timing not available for this request.</div>') + summary) + section("Redirect Chain", redirect) + section("Initiator (call site)", init);
+    }
+    function tabSecurity(r) {
+      if (!Lib) return section("Security", '<div class="code">Library not loaded</div>');
+      const findings = Lib.checkSecurityHeaders(r.responseHeaders, r.url);
+      const headerHtml = findings.length ? `<table class="sec-table"><thead><tr><th>Severity</th><th>Finding</th><th>Fix</th></tr></thead><tbody>${findings.map((f) => `<tr><td><span class="sev sev-${f.severity}">${f.severity}</span></td><td><strong>${escHtml(f.title)}</strong><div class="sec-detail">${escHtml(f.detail)}</div></td><td><code>${escHtml(f.fix)}</code></td></tr>`).join("")}</tbody></table>` : '<div class="code">\u2713 No header issues detected</div>';
+      const bodyText = typeof r.responseBody === "string" ? r.responseBody : r.responseBody != null ? JSON.stringify(r.responseBody) : "";
+      const reqText = [JSON.stringify(r.requestHeaders || {}), typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody || ""), r.url].join("\n");
+      const sens = [...Lib.detectSensitiveData(reqText).map((s) => ({ ...s, where: "request" })), ...Lib.detectSensitiveData(bodyText).map((s) => ({ ...s, where: "response" }))].filter((s) => s.severity !== "info");
+      const sensHtml = sens.length ? `<table class="sec-table"><thead><tr><th>Severity</th><th>Type</th><th>Where</th><th>Value</th></tr></thead><tbody>${sens.slice(0, 50).map((s) => `<tr><td><span class="sev sev-${s.severity}">${s.severity}</span></td><td>${escHtml(s.type)}</td><td>${s.where}</td><td><code>${escHtml(s.masked)}</code></td></tr>`).join("")}</tbody></table>` : '<div class="code">\u2713 No secrets / PII patterns detected</div>';
+      let contractHtml = '<div class="code">Load an OpenAPI spec in API Workspace \u2192 Contract to validate this response against it.</div>';
+      if (state.openapiSpec) {
+        const v = Lib.contractValidate(state.openapiSpec, r);
+        contractHtml = v.matched ? v.errors.length ? `<div class="error-banner">${v.errors.length} schema violation${v.errors.length > 1 ? "s" : ""} for ${escHtml(v.template)}</div><ul class="plain-list">${v.errors.slice(0, 40).map((e) => `<li><code>${escHtml(e.path)}</code> \u2014 ${escHtml(e.message)}</li>`).join("")}</ul>` : `<div class="code">\u2713 Matches ${escHtml(v.template)}${v.note ? " \u2014 " + escHtml(v.note) : ""}</div>` : `<div class="code">${escHtml(v.errors[0]?.message || "No match")}</div>`;
+      }
+      return section("Security Headers", headerHtml) + section("Sensitive Data Scan", sensHtml) + section("OpenAPI Contract", contractHtml);
+    }
+    function bindCopyButtons() {
+      els.tabPanels.querySelectorAll(".copy-float").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const text = btn.dataset.copy || btn.parentElement?.querySelector(".code")?.innerText || "";
+          if (text) {
+            navigator.clipboard.writeText(text).then(() => {
+              btn.textContent = "\u2713 Copied!";
+              btn.classList.add("copied");
+              setTimeout(() => {
+                btn.textContent = "Copy";
+                btn.classList.remove("copied");
+              }, 1500);
+            }).catch(() => {
+              showToast("Copy failed");
+            });
+          }
+        });
+      });
+    }
+    function fallbackCopyText(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+      } catch (_) {
+      }
+      document.body.removeChild(ta);
+    }
+    function handleAction(action, req) {
+      if (action === "copyCurl") {
+        const curl = buildCurl(req);
+        const notify = () => showToast("\u2713 cURL copied to clipboard! (Ready for Postman Import)");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(curl).then(notify).catch(() => {
+            fallbackCopyText(curl);
+            notify();
+          });
+        } else {
+          fallbackCopyText(curl);
+          notify();
+        }
+      } else if (action === "recall") {
+        openEditModal(req, false);
+      } else if (action === "edit") {
+        openEditModal(req, true);
+      } else if (action === "mock") {
+        openMocksModal(normUrl(req.url));
+      } else if (action === "mockFixture") {
+        mockFromRequest(req);
+      } else if (action === "collection") {
+        emit("addToCollection", [req]);
+      } else if (action === "ai") {
+        askAiAboutRequest(req);
+      } else if (action === "aiMock") {
+        askAiAboutRequest(req, "mock");
+      } else if (action === "block") {
+        chrome.runtime.sendMessage({ action: "blockUrl", url: req.url }, (res) => {
+          state.blockedUrls = res?.blockedUrls || state.blockedUrls;
+          showToast("URL blocked \u2014 future requests suppressed");
+          state.listHash = "";
+          renderList();
+          renderDetail();
+        });
+      } else if (action === "unblock") {
+        chrome.runtime.sendMessage({ action: "unblockUrl", url: req.url }, (res) => {
+          state.blockedUrls = res?.blockedUrls || state.blockedUrls;
+          showToast("URL unblocked");
+          state.listHash = "";
+          renderList();
+          renderDetail();
+        });
+      }
+    }
+    function redactHeaders(headers) {
+      const keep = ["content-type", "status", "accept", "x-request-id", "content-length"];
+      const safe = {};
+      Object.entries(headers || {}).forEach(([key, value]) => {
+        const lk = key.toLowerCase();
+        if (/authorization|cookie|set-cookie|proxy-authorization|x-api-key/i.test(key)) {
+          safe[key] = "[redacted]";
+        } else if (keep.includes(lk) || lk.startsWith("x-")) {
+          safe[key] = value;
+        }
+      });
+      return safe;
+    }
+    function prunePayloadForAi(payload, maxLen = 800) {
+      if (payload == null) return null;
+      if (typeof payload === "string") {
+        try {
+          const parsed = JSON.parse(payload);
+          return prunePayloadForAi(parsed, maxLen);
+        } catch (_) {
+          return payload.length > maxLen ? payload.slice(0, maxLen) + "...[truncated]" : payload;
+        }
+      }
+      if (Array.isArray(payload)) {
+        if (payload.length <= 2) {
+          return payload.map((item) => prunePayloadForAi(item, Math.floor(maxLen / 2)));
+        }
+        const sample = prunePayloadForAi(payload[0], 250);
+        return {
+          _type: `Array(${payload.length} items)`,
+          sample_item: sample
+        };
+      }
+      if (typeof payload === "object") {
+        const pruned = {};
+        const priorityKeys = ["error", "message", "code", "status", "statusCode", "errors", "detail", "reason"];
+        for (const key of priorityKeys) {
+          if (key in payload) pruned[key] = payload[key];
+        }
+        for (const [k, v] of Object.entries(payload)) {
+          if (k in pruned) continue;
+          if (Array.isArray(v)) {
+            pruned[k] = `[Array(${v.length})]`;
+          } else if (typeof v === "object" && v !== null) {
+            const subKeys = Object.keys(v);
+            pruned[k] = subKeys.length > 4 ? `{${subKeys.slice(0, 4).join(", ")}, ...}` : v;
+          } else {
+            pruned[k] = v;
+          }
+        }
+        const jsonStr = JSON.stringify(pruned);
+        if (jsonStr.length > maxLen) {
+          return jsonStr.slice(0, maxLen) + "...[truncated]";
+        }
+        return pruned;
+      }
+      return payload;
+    }
+    function aiRequestData(req) {
+      return {
+        method: req.method,
+        url: req.url,
+        statusCode: req.statusCode,
+        statusText: req.statusText,
+        responseTime: req.responseTime ? `${req.responseTime}ms` : void 0,
+        error: req.error || void 0,
+        requestHeaders: redactHeaders(req.requestHeaders),
+        requestBody: prunePayloadForAi(req.requestBody, 500),
+        responseBody: prunePayloadForAi(req.responseBody, 700)
+      };
+    }
+    function redactForAi(text) {
+      if (state.settings?.aiRedactPII === false || !Lib) return text;
+      return Lib.redactPII(text);
+    }
+    function askAiAboutRequest(req, mode = "explain") {
+      const task = mode === "mock" ? "Create a realistic mock response for this captured request. Return valid JSON first, then briefly explain the shape and any assumptions." : "Explain what this captured event is doing, identify bugs or suspicious behavior, and suggest concrete debugging or improvement steps.";
+      const prompt2 = task + "\n\nCaptured Request Evidence (Pruned < 300 tokens):\n" + redactForAi(JSON.stringify(aiRequestData(req), null, 2));
+      chrome.runtime.sendMessage({ action: "openAiContext", tabId: state.tabId, prompt: prompt2 }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok) showToast("Open the target page before using AI");
+      });
+    }
+    function askAiAboutPage() {
+      const prompt2 = "Help me analyze the current page and its captured network activity. Explain the most important behavior, errors, and useful next debugging steps. Current page URL: " + (state.tabUrl || "(unknown)");
+      chrome.runtime.sendMessage({ action: "openAiContext", tabId: state.tabId, prompt: prompt2, includePageContext: true }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok) showToast("Open the target page before using AI");
+      });
+    }
+    function openEditModal(req, editMode) {
+      els.modalTitle.textContent = editMode ? "Edit & Replay" : "Replay Request";
+      els.editMethod.value = req.method;
+      els.editUrl.value = applyEnvVars(req.url);
+      try {
+        const rawHeaders = req.requestHeaders && Object.keys(req.requestHeaders).length ? JSON.stringify(req.requestHeaders, null, 2) : "";
+        els.editHeaders.value = applyEnvVars(rawHeaders);
+      } catch (_) {
+        els.editHeaders.value = "";
+      }
+      try {
+        const rawBody = req.requestBody != null ? typeof req.requestBody === "string" ? req.requestBody : JSON.stringify(req.requestBody, null, 2) : "";
+        els.editBody.value = applyEnvVars(rawBody);
+      } catch (_) {
+        els.editBody.value = "";
+      }
+      const ro = !editMode;
+      els.editMethod.disabled = ro;
+      els.editUrl.disabled = ro;
+      els.editHeaders.disabled = ro;
+      els.editBody.disabled = ro;
+      els.replayResult.classList.add("hidden");
+      els.replayResult.innerHTML = "";
+      els.editModal.classList.remove("hidden");
+    }
+    function closeEditModal() {
+      els.editModal.classList.add("hidden");
+    }
+    async function sendEditedRequest() {
+      const method = els.editMethod.value.trim().toUpperCase();
+      let url = els.editUrl.value.trim();
+      if (!url) {
+        showToast("URL is required");
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        const base = state.tabUrl || null;
+        if (!base) {
+          showToast("Cannot resolve relative URL \u2014 no page origin known");
+          return;
+        }
+        try {
+          url = new URL(url, base).href;
+        } catch (_) {
+          showToast("Invalid URL");
+          return;
+        }
+      }
+      let headers = {};
+      try {
+        const raw = els.editHeaders.value.trim();
+        if (raw) headers = JSON.parse(raw);
+      } catch (_) {
+        showToast("Headers must be valid JSON");
+        return;
+      }
+      const bodyRaw = els.editBody.value.trim();
+      const opts = { method };
+      if (Object.keys(headers).length) opts.headers = headers;
+      if (bodyRaw && !["GET", "HEAD"].includes(method)) opts.body = bodyRaw;
+      els.modalSend.textContent = "Sending\u2026";
+      els.modalSend.disabled = true;
+      els.replayResult.classList.add("hidden");
+      if (els.editInTab.checked && state.tabId) {
+        chrome.runtime.sendMessage({
+          action: "executeInTab",
+          tabId: state.tabId,
+          fetchArgs: [url, opts]
+        }, (res) => {
+          els.modalSend.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg> Send`;
+          els.modalSend.disabled = false;
+          if (!res?.ok || !res.result) {
+            els.replayResult.innerHTML = `<div class="replay-status fail">Tab Execution Error: ${escHtml(res?.error || "Failed")}</div>`;
+          } else {
+            const r = res.result;
+            const statusClass = r.ok ? "ok" : "fail";
+            let pretty = r.text;
+            try {
+              const t = r.text.trim();
+              if (t[0] === "{" && t.endsWith("}") || t[0] === "[" && t.endsWith("]"))
+                pretty = JSON.stringify(JSON.parse(t), null, 2);
+            } catch (_) {
+            }
+            els.replayResult.innerHTML = `<div class="replay-status ${statusClass}">${r.status} ${r.statusText} \u2014 ${r.elapsed} ms (Executed in Tab Context)</div>${escHtml(pretty)}`;
+          }
+          els.replayResult.classList.remove("hidden");
+        });
+        return;
+      }
+      try {
+        const t0 = performance.now();
+        const res = await fetch(url, opts);
+        const elapsed = Math.round(performance.now() - t0);
+        const text = await res.text();
+        let pretty = text;
+        try {
+          const t = text.trim();
+          if (t[0] === "{" && t.endsWith("}") || t[0] === "[" && t.endsWith("]"))
+            pretty = JSON.stringify(JSON.parse(t), null, 2);
+        } catch (_) {
+        }
+        const statusClass = res.ok ? "ok" : "fail";
+        els.replayResult.innerHTML = `<div class="replay-status ${statusClass}">${res.status} ${res.statusText} \u2014 ${elapsed} ms</div>${escHtml(pretty)}`;
+        els.replayResult.classList.remove("hidden");
+      } catch (_err) {
+        els.replayResult.innerHTML = `<div class="replay-status fail">Error: ${escHtml(String(err))}</div>`;
+        els.replayResult.classList.remove("hidden");
+      } finally {
+        els.modalSend.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22,2 15,22 11,13 2,9"/></svg> Send`;
+        els.modalSend.disabled = false;
+      }
+    }
+    function tabRequest(r) {
+      if (r.type === "dom-event") return tabDomEvent(r);
+      if (r.type === "error") return tabError(r);
+      const head = kvBlock({
+        URL: r.url,
+        Method: r.method,
+        Type: r.type,
+        ...r.mocked ? { Mocked: "yes" } : {},
+        Time: r.timestamp ? new Date(r.timestamp).toLocaleTimeString() : ""
+      });
+      const headers = kvBlock(r.requestHeaders || {});
+      const body = r.requestBody != null ? maybeMask(fmtBody(r.requestBody)) : "(none)";
+      const urlObj = tryUrl(r.url);
+      const query = urlObj && [...urlObj.searchParams.keys()].length ? kvBlock(Object.fromEntries([...urlObj.searchParams.entries()].map(([k, v]) => [k, maybeMask(v)]))) : "";
+      return section("General", head) + (query ? section("Query Parameters", query) : "") + section("Request Headers", headers) + section("Request Body", `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(body)}">Copy</button><div class="code">${escHtml(body)}</div></div>`);
+    }
+    function tabDomEvent(r) {
+      const head = kvBlock({
+        Event: r.event,
+        Target: r.target,
+        Page: r.url,
+        Time: r.timestamp ? new Date(r.timestamp).toLocaleTimeString() : ""
+      });
+      return section("Event", head) + section("Detail", kvBlock(r.detail || {}));
+    }
+    function tabError(r) {
+      const errorHtml = `<div class="error-banner">${escHtml(r.error || "Unknown error")}</div>`;
+      const head = kvBlock({
+        Event: r.event,
+        Page: r.url,
+        Time: r.timestamp ? new Date(r.timestamp).toLocaleTimeString() : ""
+      });
+      return section("Error", errorHtml) + section("Context", head) + section("Detail", kvBlock(r.detail || {})) + section("Stack Trace", `<div class="code">${escHtml(r.stack || "(no stack trace)")}</div>`);
+    }
+    function tabResponse(r) {
+      const corsPanel = buildCorsPanel(r);
+      const subview = state.responseSubView || "pretty";
+      const tMs = r.responseTime != null ? Math.round(r.responseTime) : null;
+      const tClass = tMs == null ? "" : tMs < 100 ? "time-fast" : tMs < 500 ? "time-medium" : "time-slow";
+      const tLabel = tMs != null ? `<span class="${tClass}">${tMs} ms</span>` : "\u2014";
+      const head = kvBlock({
+        Status: r.statusCode ? `${r.statusCode} ${r.statusText || ""}` : r.error ? "Error" : "Pending",
+        ...r.error ? { Error: r.error } : {}
+      }).replace("</div>", `<span class="k">Time:</span><span class="v">${tLabel}</span></div>`);
+      const headers = kvBlock(r.responseHeaders || {});
+      const subviewBar = `
     <div class="subview-bar">
-      <button class="subview-btn ${n==="pretty"?"active":""}" data-subview="pretty">Pretty</button>
-      <button class="subview-btn ${n==="raw"?"active":""}" data-subview="raw">Raw</button>
-      <button class="subview-btn ${n==="tree"?"active":""}" data-subview="tree">JSON Tree</button>
-      <button class="subview-btn ${n==="xml"?"active":""}" data-subview="xml">XML</button>
-      <button class="subview-btn ${n==="preview"?"active":""}" data-subview="preview">Visual Preview</button>
+      <button class="subview-btn ${subview === "pretty" ? "active" : ""}" data-subview="pretty">Pretty</button>
+      <button class="subview-btn ${subview === "raw" ? "active" : ""}" data-subview="raw">Raw</button>
+      <button class="subview-btn ${subview === "tree" ? "active" : ""}" data-subview="tree">JSON Tree</button>
+      <button class="subview-btn ${subview === "xml" ? "active" : ""}" data-subview="xml">XML</button>
+      <button class="subview-btn ${subview === "preview" ? "active" : ""}" data-subview="preview">Visual Preview</button>
       <button class="btn download-raw-btn" style="margin-left:auto; height:22px; font-size:10px;">\u{1F4BE} Download Raw</button>
     </div>
-  `,u="",p=_(e.responseBody!=null?typeof e.responseBody=="object"?JSON.stringify(e.responseBody,null,2):String(e.responseBody):e.statusCode!=null?"(empty)":"(pending\u2026)");if(n==="tree")u=fs(e);else if(n==="xml")u=`<div class="code-wrap"><button class="copy-float" data-copy="${x(p)}">Copy</button><div class="code">${h(ps(p))}</div></div>`;else if(n==="raw")u=`<div class="code-wrap"><button class="copy-float" data-copy="${x(p)}">Copy</button><div class="code" style="white-space:pre-wrap;">${h(p)}</div></div>`;else if(n==="preview"){let y=String(e.responseHeaders?.["content-type"]||"").toLowerCase(),m=y.includes("svg")||typeof e.responseBody=="string"&&e.responseBody.trim().startsWith("<svg"),b=y.includes("image/")||/\.(png|jpe?g|gif|webp|svg|ico)$/i.test(e.url),k=y.includes("text/html")||typeof e.responseBody=="string"&&/<(!doctype|html|body)/i.test(e.responseBody);m&&typeof e.responseBody=="string"?u=`<div class="visual-preview-container"><div style="width:100%; max-width:480px;">${e.responseBody}</div></div>`:b?u=`<div class="visual-preview-container"><img class="visual-preview-img" src="${x(e.url)}" alt="Preview" /></div>`:k&&typeof e.responseBody=="string"?u=`<div class="visual-preview-container" style="padding:0; overflow:hidden;"><iframe sandbox="allow-same-origin" srcdoc="${x(e.responseBody)}" style="width:100%; height:320px; border:none;"></iframe></div>`:u=`<div class="empty" style="padding:24px;"><p>No visual preview available for Content-Type: ${h(y||"unknown")}</p><small>Switch to Pretty, Raw, or JSON Tree above.</small></div>`}else u=`<div class="code-wrap"><button class="copy-float" data-copy="${x(p)}">Copy</button><div class="code">${h(p)}</div></div>`;return(t||"")+L("Summary",d)+L("Response Headers",f)+L("Response Body",r+u)}function Z(e){if(!e||typeof e!="string")return null;let t=e.replace(/^Bearer\s+/i,"").trim(),n=t.split(".");if(n.length<2)return null;try{let a=d=>{let f=d.replace(/-/g,"+").replace(/_/g,"/");for(;f.length%4;)f+="=";return decodeURIComponent(atob(f).split("").map(r=>"%"+("00"+r.charCodeAt(0).toString(16)).slice(-2)).join(""))},i=JSON.parse(a(n[0])),c=JSON.parse(a(n[1]));return{token:t,header:i,payload:c}}catch{return null}}function os(e){if(!e)return null;let t=e.requestHeaders?.authorization||e.requestHeaders?.Authorization;if(t&&t.includes(".")){let n=Z(t);if(n)return{...n,source:"Request Header (Authorization)"}}for(let[n,a]of Object.entries(e.requestHeaders||{}))if(/token|jwt|auth/i.test(n)&&typeof a=="string"&&a.includes(".")){let i=Z(a);if(i)return{...i,source:`Request Header (${n})`}}for(let[n,a]of Object.entries(e.responseHeaders||{}))if(/token|jwt|auth/i.test(n)&&typeof a=="string"&&a.includes(".")){let i=Z(a);if(i)return{...i,source:`Response Header (${n})`}}if(e.responseBody&&typeof e.responseBody=="object"){let n=["token","access_token","accessToken","id_token","idToken","jwt","refreshToken"];for(let a of n)if(typeof e.responseBody[a]=="string"&&e.responseBody[a].includes(".")){let i=Z(e.responseBody[a]);if(i)return{...i,source:`Response Body JSON (${a})`}}}return null}function is(e){let t=os(e);if(!t&&s.customJwtToken){let r=Z(s.customJwtToken);r&&(t={...r,source:"Manually Entered Token"})}let n=`
+  `;
+      let bodyContent = "";
+      const rawBody = maybeMask(r.responseBody != null ? typeof r.responseBody === "object" ? JSON.stringify(r.responseBody, null, 2) : String(r.responseBody) : r.statusCode != null ? "(empty)" : "(pending\u2026)");
+      if (subview === "tree") {
+        bodyContent = tabJsonTree(r);
+      } else if (subview === "xml") {
+        bodyContent = `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(rawBody)}">Copy</button><div class="code">${escHtml(prettyXml(rawBody))}</div></div>`;
+      } else if (subview === "raw") {
+        bodyContent = `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(rawBody)}">Copy</button><div class="code" style="white-space:pre-wrap;">${escHtml(rawBody)}</div></div>`;
+      } else if (subview === "preview") {
+        const ct = String(r.responseHeaders?.["content-type"] || "").toLowerCase();
+        const isSvg = ct.includes("svg") || typeof r.responseBody === "string" && r.responseBody.trim().startsWith("<svg");
+        const isImg = ct.includes("image/") || /\.(png|jpe?g|gif|webp|svg|ico)$/i.test(r.url);
+        const isHtml = ct.includes("text/html") || typeof r.responseBody === "string" && /<(!doctype|html|body)/i.test(r.responseBody);
+        if (isSvg && typeof r.responseBody === "string") {
+          bodyContent = `<div class="visual-preview-container"><div style="width:100%; max-width:480px;">${r.responseBody}</div></div>`;
+        } else if (isImg) {
+          bodyContent = `<div class="visual-preview-container"><img class="visual-preview-img" src="${escAttr(r.url)}" alt="Preview" /></div>`;
+        } else if (isHtml && typeof r.responseBody === "string") {
+          bodyContent = `<div class="visual-preview-container" style="padding:0; overflow:hidden;"><iframe sandbox="allow-same-origin" srcdoc="${escAttr(r.responseBody)}" style="width:100%; height:320px; border:none;"></iframe></div>`;
+        } else {
+          bodyContent = `<div class="empty" style="padding:24px;"><p>No visual preview available for Content-Type: ${escHtml(ct || "unknown")}</p><small>Switch to Pretty, Raw, or JSON Tree above.</small></div>`;
+        }
+      } else {
+        bodyContent = `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(rawBody)}">Copy</button><div class="code">${escHtml(rawBody)}</div></div>`;
+      }
+      return (corsPanel ? corsPanel : "") + section("Summary", head) + section("Response Headers", headers) + section("Response Body", subviewBar + bodyContent);
+    }
+    function decodeJwt(tokenStr) {
+      if (!tokenStr || typeof tokenStr !== "string") return null;
+      const clean = tokenStr.replace(/^Bearer\s+/i, "").trim();
+      const parts = clean.split(".");
+      if (parts.length < 2) return null;
+      try {
+        const b64Decode = (str) => {
+          let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          return decodeURIComponent(atob(b64).split("").map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join(""));
+        };
+        const header = JSON.parse(b64Decode(parts[0]));
+        const payload = JSON.parse(b64Decode(parts[1]));
+        return { token: clean, header, payload };
+      } catch (_) {
+        return null;
+      }
+    }
+    function findJwtInRequest(req) {
+      if (!req) return null;
+      const authHeader = req.requestHeaders?.["authorization"] || req.requestHeaders?.["Authorization"];
+      if (authHeader && authHeader.includes(".")) {
+        const d = decodeJwt(authHeader);
+        if (d) return { ...d, source: "Request Header (Authorization)" };
+      }
+      for (const [k, v] of Object.entries(req.requestHeaders || {})) {
+        if (/token|jwt|auth/i.test(k) && typeof v === "string" && v.includes(".")) {
+          const d = decodeJwt(v);
+          if (d) return { ...d, source: `Request Header (${k})` };
+        }
+      }
+      for (const [k, v] of Object.entries(req.responseHeaders || {})) {
+        if (/token|jwt|auth/i.test(k) && typeof v === "string" && v.includes(".")) {
+          const d = decodeJwt(v);
+          if (d) return { ...d, source: `Response Header (${k})` };
+        }
+      }
+      if (req.responseBody && typeof req.responseBody === "object") {
+        const keys = ["token", "access_token", "accessToken", "id_token", "idToken", "jwt", "refreshToken"];
+        for (const k of keys) {
+          if (typeof req.responseBody[k] === "string" && req.responseBody[k].includes(".")) {
+            const d = decodeJwt(req.responseBody[k]);
+            if (d) return { ...d, source: `Response Body JSON (${k})` };
+          }
+        }
+      }
+      return null;
+    }
+    function tabJwt(r) {
+      let detected = findJwtInRequest(r);
+      if (!detected && state.customJwtToken) {
+        const d = decodeJwt(state.customJwtToken);
+        if (d) detected = { ...d, source: "Manually Entered Token" };
+      }
+      let html = `
     <div style="margin-bottom:12px; display:flex; gap:8px;">
-      <input type="text" id="jwtCustomInput" class="field-input" placeholder="Paste any JWT (eyJhbGciOi...) here to inspect" style="flex:1;" value="${x(t?.token||"")}" />
+      <input type="text" id="jwtCustomInput" class="field-input" placeholder="Paste any JWT (eyJhbGciOi...) here to inspect" style="flex:1;" value="${escAttr(detected?.token || "")}" />
       <button class="btn accent" id="jwtDecodeCustomBtn">Decode Token</button>
     </div>
-  `;if(!t)return n+='<div class="empty" style="padding:32px;"><p>No JWT Token detected in this request</p><small>Paste a JWT in the box above to inspect its headers, claims, and expiry status.</small></div>',L("JSON Web Token (JWT) Inspector",n);let a=t.payload||{},i=t.header||{},c="";if(a.exp){let r=new Date(a.exp*1e3),u=Date.now(),p=r.getTime()-u;if(p>0){let y=Math.floor(p/6e4),m=Math.floor(y/60);c=`<div class="jwt-status-banner valid">
-        <span>\u{1F7E2} <strong>TOKEN VALID</strong> (Expires in ${m>0?`${m}h ${y%60}m`:`${y}m`})</span>
-        <span>${r.toLocaleString()}</span>
-      </div>`}else c=`<div class="jwt-status-banner expired">
-        <span>\u{1F534} <strong>TOKEN EXPIRED</strong> (${Math.floor(Math.abs(p)/6e4)}m ago)</span>
-        <span>${r.toLocaleString()}</span>
-      </div>`}else c='<div class="jwt-status-banner valid"><span>\u26AA <strong>NO EXPIRATION CLAIM</strong> (Never expires)</span></div>';let d=[{key:"sub",desc:"Subject (User ID)",val:a.sub},{key:"iss",desc:"Issuer",val:a.iss},{key:"aud",desc:"Audience",val:a.aud},{key:"iat",desc:"Issued At",val:a.iat?new Date(a.iat*1e3).toLocaleString():null},{key:"exp",desc:"Expiration Time",val:a.exp?new Date(a.exp*1e3).toLocaleString():null},{key:"email",desc:"Email",val:a.email},{key:"roles",desc:"Roles / Scopes",val:a.roles||a.role||a.scope}].filter(r=>r.val!=null),f=d.length?`
+  `;
+      if (!detected) {
+        html += `<div class="empty" style="padding:32px;"><p>No JWT Token detected in this request</p><small>Paste a JWT in the box above to inspect its headers, claims, and expiry status.</small></div>`;
+        return section("JSON Web Token (JWT) Inspector", html);
+      }
+      const p = detected.payload || {};
+      const h = detected.header || {};
+      let statusBanner = "";
+      if (p.exp) {
+        const expDate = new Date(p.exp * 1e3);
+        const now = Date.now();
+        const diffMs = expDate.getTime() - now;
+        if (diffMs > 0) {
+          const mins = Math.floor(diffMs / 6e4);
+          const hrs = Math.floor(mins / 60);
+          const rem = hrs > 0 ? `${hrs}h ${mins % 60}m` : `${mins}m`;
+          statusBanner = `<div class="jwt-status-banner valid">
+        <span>\u{1F7E2} <strong>TOKEN VALID</strong> (Expires in ${rem})</span>
+        <span>${expDate.toLocaleString()}</span>
+      </div>`;
+        } else {
+          const pastMins = Math.floor(Math.abs(diffMs) / 6e4);
+          statusBanner = `<div class="jwt-status-banner expired">
+        <span>\u{1F534} <strong>TOKEN EXPIRED</strong> (${pastMins}m ago)</span>
+        <span>${expDate.toLocaleString()}</span>
+      </div>`;
+        }
+      } else {
+        statusBanner = `<div class="jwt-status-banner valid"><span>\u26AA <strong>NO EXPIRATION CLAIM</strong> (Never expires)</span></div>`;
+      }
+      const standardClaims = [
+        { key: "sub", desc: "Subject (User ID)", val: p.sub },
+        { key: "iss", desc: "Issuer", val: p.iss },
+        { key: "aud", desc: "Audience", val: p.aud },
+        { key: "iat", desc: "Issued At", val: p.iat ? new Date(p.iat * 1e3).toLocaleString() : null },
+        { key: "exp", desc: "Expiration Time", val: p.exp ? new Date(p.exp * 1e3).toLocaleString() : null },
+        { key: "email", desc: "Email", val: p.email },
+        { key: "roles", desc: "Roles / Scopes", val: p.roles || p.role || p.scope }
+      ].filter((c) => c.val != null);
+      const claimsTable = standardClaims.length ? `
     <table class="jwt-claims-table">
       <thead><tr><th>Claim</th><th>Description</th><th>Value</th></tr></thead>
       <tbody>
-        ${d.map(r=>`<tr><td class="jwt-claim-key">${h(r.key)}</td><td>${h(r.desc)}</td><td><strong>${h(String(r.val))}</strong></td></tr>`).join("")}
+        ${standardClaims.map((c) => `<tr><td class="jwt-claim-key">${escHtml(c.key)}</td><td>${escHtml(c.desc)}</td><td><strong>${escHtml(String(c.val))}</strong></td></tr>`).join("")}
       </tbody>
     </table>
-  `:"";return n+=`
+  ` : "";
+      html += `
     <div class="jwt-card">
-      <div style="margin-bottom:8px; font-size:10.5px; color:var(--text-3);">Detected in: <strong>${h(t.source)}</strong></div>
-      ${c}
-      ${f}
+      <div style="margin-bottom:8px; font-size:10.5px; color:var(--text-3);">Detected in: <strong>${escHtml(detected.source)}</strong></div>
+      ${statusBanner}
+      ${claimsTable}
     </div>
     <div style="margin-top:10px;">
       <details class="section" open>
         <summary><span class="section-chevron">\u25BC</span>Decoded Payload (Claims)</summary>
-        <div class="code-wrap"><button class="copy-float" data-copy="${x(JSON.stringify(a,null,2))}">Copy</button><div class="code">${h(JSON.stringify(a,null,2))}</div></div>
+        <div class="code-wrap"><button class="copy-float" data-copy="${escAttr(JSON.stringify(p, null, 2))}">Copy</button><div class="code">${escHtml(JSON.stringify(p, null, 2))}</div></div>
       </details>
       <details class="section">
         <summary><span class="section-chevron">\u25B6</span>Decoded Header</summary>
-        <div class="code-wrap"><button class="copy-float" data-copy="${x(JSON.stringify(i,null,2))}">Copy</button><div class="code">${h(JSON.stringify(i,null,2))}</div></div>
+        <div class="code-wrap"><button class="copy-float" data-copy="${escAttr(JSON.stringify(h, null, 2))}">Copy</button><div class="code">${escHtml(JSON.stringify(h, null, 2))}</div></div>
       </details>
     </div>
-  `,L("JSON Web Token (JWT) Inspector",n)}function pt(e,t="RootResponse"){let n=[];function a(i,c){if(i===null||typeof i!="object")return"any";if(Array.isArray(i)){if(!i.length)return"any[]";let r=a(i[0],c+"Item");return r.includes(" ")?`(${r})[]`:`${r}[]`}let d=[];for(let[r,u]of Object.entries(i)){let p=/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(r)?r:JSON.stringify(r),y=c+r.charAt(0).toUpperCase()+r.slice(1).replace(/[^a-zA-Z0-9_$]/g,"");u===null?d.push(`  ${p}?: any;`):Array.isArray(u)?u.length?typeof u[0]=="object"&&u[0]!==null?(a(u[0],y+"Item"),d.push(`  ${p}: ${y}Item[];`)):d.push(`  ${p}: ${typeof u[0]}[];`):d.push(`  ${p}: any[];`):typeof u=="object"?(a(u,y),d.push(`  ${p}: ${y};`)):d.push(`  ${p}: ${typeof u};`)}let f=`export interface ${c} {
-${d.join(`
-`)}
-}`;return n.some(r=>r.startsWith(`export interface ${c} `))||n.push(f),c}return a(e,t),n.join(`
+  `;
+      return section("JSON Web Token (JWT) Inspector", html);
+    }
+    function generateTypeScript(val, rootName = "RootResponse") {
+      const interfaces = [];
+      function toInterface(obj, name) {
+        if (obj === null || typeof obj !== "object") return "any";
+        if (Array.isArray(obj)) {
+          if (!obj.length) return "any[]";
+          const itemType = toInterface(obj[0], name + "Item");
+          return itemType.includes(" ") ? `(${itemType})[]` : `${itemType}[]`;
+        }
+        const lines = [];
+        for (const [k, v] of Object.entries(obj)) {
+          const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+          const subName = name + k.charAt(0).toUpperCase() + k.slice(1).replace(/[^a-zA-Z0-9_$]/g, "");
+          if (v === null) {
+            lines.push(`  ${safeKey}?: any;`);
+          } else if (Array.isArray(v)) {
+            if (!v.length) {
+              lines.push(`  ${safeKey}: any[];`);
+            } else if (typeof v[0] === "object" && v[0] !== null) {
+              toInterface(v[0], subName + "Item");
+              lines.push(`  ${safeKey}: ${subName}Item[];`);
+            } else {
+              lines.push(`  ${safeKey}: ${typeof v[0]}[];`);
+            }
+          } else if (typeof v === "object") {
+            toInterface(v, subName);
+            lines.push(`  ${safeKey}: ${subName};`);
+          } else {
+            lines.push(`  ${safeKey}: ${typeof v};`);
+          }
+        }
+        const def = `export interface ${name} {
+${lines.join("\n")}
+}`;
+        if (!interfaces.some((i) => i.startsWith(`export interface ${name} `))) {
+          interfaces.push(def);
+        }
+        return name;
+      }
+      toInterface(val, rootName);
+      return interfaces.join("\n\n");
+    }
+    function generateZodSchema(val, rootName = "RootSchema") {
+      function toZod(obj) {
+        if (obj === null) return "z.null()";
+        if (typeof obj === "string") return "z.string()";
+        if (typeof obj === "number") return "z.number()";
+        if (typeof obj === "boolean") return "z.boolean()";
+        if (Array.isArray(obj)) {
+          if (!obj.length) return "z.array(z.any())";
+          return `z.array(${toZod(obj[0])})`;
+        }
+        if (typeof obj === "object" && obj !== null) {
+          const lines = [];
+          for (const [k, v] of Object.entries(obj)) {
+            const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+            lines.push(`  ${safeKey}: ${toZod(v)}`);
+          }
+          return `z.object({
+${lines.join(",\n")}
+})`;
+        }
+        return "z.any()";
+      }
+      const body = toZod(val);
+      return `import { z } from "zod";
 
-`)}function ft(e,t="RootSchema"){function n(i){if(i===null)return"z.null()";if(typeof i=="string")return"z.string()";if(typeof i=="number")return"z.number()";if(typeof i=="boolean")return"z.boolean()";if(Array.isArray(i))return i.length?`z.array(${n(i[0])})`:"z.array(z.any())";if(typeof i=="object"&&i!==null){let c=[];for(let[d,f]of Object.entries(i)){let r=/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(d)?d:JSON.stringify(d);c.push(`  ${r}: ${n(f)}`)}return`z.object({
-${c.join(`,
-`)}
-})`}return"z.any()"}let a=n(e);return`import { z } from "zod";
-
-export const ${t} = ${a};
-export type ${t.replace(/Schema$/,"")} = z.infer<typeof ${t}>;`}function rs(e){let t=e.responseBody||e.requestBody;if(!t)return L("TypeScript & Zod Schema Generator",'<div class="empty"><p>No JSON payload captured to generate types</p></div>');let n=t;if(typeof t=="string")try{n=JSON.parse(t)}catch{return L("TypeScript & Zod Schema Generator",'<div class="empty"><p>Payload is not valid JSON</p></div>')}let a=pt(n,"ApiResponse"),i=ft(n,"ApiResponseSchema"),c=`
+export const ${rootName} = ${body};
+export type ${rootName.replace(/Schema$/, "")} = z.infer<typeof ${rootName}>;`;
+    }
+    function tabTypes(r) {
+      const body = r.responseBody || r.requestBody;
+      if (!body) {
+        return section("TypeScript & Zod Schema Generator", '<div class="empty"><p>No JSON payload captured to generate types</p></div>');
+      }
+      let obj = body;
+      if (typeof body === "string") {
+        try {
+          obj = JSON.parse(body);
+        } catch (_) {
+          return section("TypeScript & Zod Schema Generator", '<div class="empty"><p>Payload is not valid JSON</p></div>');
+        }
+      }
+      const tsCode = generateTypeScript(obj, "ApiResponse");
+      const zodCode = generateZodSchema(obj, "ApiResponseSchema");
+      const html = `
     <details class="section" open>
       <summary><span class="section-chevron">\u25BC</span>TypeScript Interface Definitions</summary>
-      <div class="code-wrap"><button class="copy-float" data-copy="${x(a)}">Copy TypeScript</button><div class="code">${h(a)}</div></div>
+      <div class="code-wrap"><button class="copy-float" data-copy="${escAttr(tsCode)}">Copy TypeScript</button><div class="code">${escHtml(tsCode)}</div></div>
     </details>
     <details class="section" open style="margin-top:12px;">
       <summary><span class="section-chevron">\u25BC</span>Zod Runtime Validation Schema</summary>
-      <div class="code-wrap"><button class="copy-float" data-copy="${x(i)}">Copy Zod Schema</button><div class="code">${h(i)}</div></div>
+      <div class="code-wrap"><button class="copy-float" data-copy="${escAttr(zodCode)}">Copy Zod Schema</button><div class="code">${escHtml(zodCode)}</div></div>
     </details>
-  `;return L("TypeScript & Zod Schema Studio",c)}function ls(e){let t=s.snippetLang||"curl",a=`<div class="snippet-bar">${[{id:"curl",name:"cURL"},{id:"fetch",name:"Fetch"},{id:"python",name:"Python requests"},{id:"httpx",name:"Python httpx async"},{id:"node",name:"Node.js axios"},{id:"go",name:"Go net/http"},{id:"rust",name:"Rust reqwest"},{id:"ts",name:"TypeScript"},{id:"php",name:"PHP cURL"},{id:"powershell",name:"PowerShell"}].map(c=>`<button class="snippet-btn ${c.id===t?"active":""}" data-lang="${c.id}">${c.name}</button>`).join("")}</div>`,i="";return t==="curl"?i=oe(e):t==="fetch"?i=$t(e):t==="python"?i=yt(e):t==="httpx"?i=Ht(e):t==="node"?i=gt(e):t==="go"?i=vt(e):t==="rust"?i=bt(e):t==="ts"?i=mt(e):t==="php"?i=ht(e):t==="powershell"&&(i=It(e)),L("Multi-Language Code Snippet Studio",a+`<div class="code-wrap"><button class="copy-float" data-copy="${x(i)}">Copy Code</button><div class="code">${h(i)}</div></div>`)}function mt(e){let t=e.requestBody&&!["GET","HEAD"].includes(e.method);return`interface RequestOptions {
+  `;
+      return section("TypeScript & Zod Schema Studio", html);
+    }
+    function tabSnippets(r) {
+      const currentLang = state.snippetLang || "curl";
+      const langs = [
+        { id: "curl", name: "cURL" },
+        { id: "fetch", name: "Fetch" },
+        { id: "python", name: "Python requests" },
+        { id: "httpx", name: "Python httpx async" },
+        { id: "node", name: "Node.js axios" },
+        { id: "go", name: "Go net/http" },
+        { id: "rust", name: "Rust reqwest" },
+        { id: "ts", name: "TypeScript" },
+        { id: "php", name: "PHP cURL" },
+        { id: "powershell", name: "PowerShell" }
+      ];
+      const bar = `<div class="snippet-bar">${langs.map(
+        (l) => `<button class="snippet-btn ${l.id === currentLang ? "active" : ""}" data-lang="${l.id}">${l.name}</button>`
+      ).join("")}</div>`;
+      let code = "";
+      if (currentLang === "curl") code = buildCurl(r);
+      else if (currentLang === "fetch") code = buildFetch(r);
+      else if (currentLang === "python") code = buildPythonCode(r);
+      else if (currentLang === "httpx") code = buildHttpxCode(r);
+      else if (currentLang === "node") code = buildNodeCode(r);
+      else if (currentLang === "go") code = buildGoCode(r);
+      else if (currentLang === "rust") code = buildRustCode(r);
+      else if (currentLang === "ts") code = buildTypeScript(r);
+      else if (currentLang === "php") code = buildPhp(r);
+      else if (currentLang === "powershell") code = buildPowerShellCode(r);
+      return section(
+        "Multi-Language Code Snippet Studio",
+        bar + `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(code)}">Copy Code</button><div class="code">${escHtml(code)}</div></div>`
+      );
+    }
+    function buildTypeScript(r) {
+      const hasBody = r.requestBody && !["GET", "HEAD"].includes(r.method);
+      return `interface RequestOptions {
   method: string;
   headers?: Record<string, string>;
   body?: string;
 }
 
 async function executeRequest(): Promise<any> {
-  const url = ${JSON.stringify(e.url)};
+  const url = ${JSON.stringify(r.url)};
   const options: RequestOptions = {
-    method: ${JSON.stringify(e.method)},
-    headers: ${JSON.stringify(e.requestHeaders||{},null,2)},
-    ${t?`body: JSON.stringify(${JSON.stringify(e.requestBody,null,2)}),`:""}
+    method: ${JSON.stringify(r.method)},
+    headers: ${JSON.stringify(r.requestHeaders || {}, null, 2)},
+    ${hasBody ? `body: JSON.stringify(${JSON.stringify(r.requestBody, null, 2)}),` : ""}
   };
 
   const response = await fetch(url, options);
@@ -123,21 +2426,26 @@ async function executeRequest(): Promise<any> {
   return data;
 }
 
-executeRequest().then(console.log).catch(console.error);`}function ht(e){let t=e.requestBody&&!["GET","HEAD"].includes(e.method),n=typeof e.requestBody=="object"?JSON.stringify(e.requestBody):String(e.requestBody||""),a=Object.entries(e.requestHeaders||{}).map(([i,c])=>`    "${i}: ${c}",`).join(`
-`);return`<?php
+executeRequest().then(console.log).catch(console.error);`;
+    }
+    function buildPhp(r) {
+      const hasBody = r.requestBody && !["GET", "HEAD"].includes(r.method);
+      const bodyStr = typeof r.requestBody === "object" ? JSON.stringify(r.requestBody) : String(r.requestBody || "");
+      const headers = Object.entries(r.requestHeaders || {}).map(([k, v]) => `    "${k}: ${v}",`).join("\n");
+      return `<?php
 $curl = curl_init();
 
 curl_setopt_array($curl, [
-  CURLOPT_URL => "${e.url}",
+  CURLOPT_URL => "${r.url}",
   CURLOPT_RETURNTRANSFER => true,
   CURLOPT_ENCODING => "",
   CURLOPT_MAXREDIRS => 10,
   CURLOPT_TIMEOUT => 30,
   CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-  CURLOPT_CUSTOMREQUEST => "${e.method}",
-  ${t?`CURLOPT_POSTFIELDS => '${n.replace(/'/g,"\\'")}',`:""}
+  CURLOPT_CUSTOMREQUEST => "${r.method}",
+  ${hasBody ? `CURLOPT_POSTFIELDS => '${bodyStr.replace(/'/g, "\\'")}',` : ""}
   CURLOPT_HTTPHEADER => [
-${a}
+${headers}
   ],
 ]);
 
@@ -150,38 +2458,56 @@ if ($err) {
   echo "cURL Error #:" . $err;
 } else {
   echo $response;
-}`}function yt(e){let t=JSON.stringify(e.requestHeaders||{},null,4),n=e.requestBody?JSON.stringify(e.requestBody,null,4):"None";return`import requests
+}`;
+    }
+    function buildPythonCode(r) {
+      const headers = JSON.stringify(r.requestHeaders || {}, null, 4);
+      const body = r.requestBody ? JSON.stringify(r.requestBody, null, 4) : "None";
+      return `import requests
 
-url = "${e.url}"
-headers = ${t}
-data = ${n}
+url = "${r.url}"
+headers = ${headers}
+data = ${body}
 
-response = requests.${e.method.toLowerCase()}(url, headers=headers, json=data if isinstance(data, dict) else None, data=data if isinstance(data, str) else None)
+response = requests.${r.method.toLowerCase()}(url, headers=headers, json=data if isinstance(data, dict) else None, data=data if isinstance(data, str) else None)
 print(response.status_code)
 print(response.text)
-`}function gt(e){let t={method:e.method,url:e.url,headers:e.requestHeaders||{},...e.requestBody?{data:e.requestBody}:{}};return`const axios = require('axios');
+`;
+    }
+    function buildNodeCode(r) {
+      const opts = {
+        method: r.method,
+        url: r.url,
+        headers: r.requestHeaders || {},
+        ...r.requestBody ? { data: r.requestBody } : {}
+      };
+      return `const axios = require('axios');
 
-const config = ${JSON.stringify(t,null,2)};
+const config = ${JSON.stringify(opts, null, 2)};
 
 axios(config)
   .then(response => console.log(JSON.stringify(response.data)))
   .catch(error => console.error(error));
-`}function vt(e){let t=e.requestBody&&!["GET","HEAD"].includes(e.method),n=t?typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody):"";return`package main
+`;
+    }
+    function buildGoCode(r) {
+      const hasBody = r.requestBody && !["GET", "HEAD"].includes(r.method);
+      const bodyStr = hasBody ? typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody) : "";
+      return `package main
 
 import (
 	"fmt"
 	"io"
 	"net/http"
-	${t?'"strings"':""}
+	${hasBody ? '"strings"' : ""}
 )
 
 func main() {
-	url := "${e.url}"
-	${t?`payload := strings.NewReader(\`${n}\`)`:"var payload io.Reader = nil"}
-	req, _ := http.NewRequest("${e.method}", url, payload)
+	url := "${r.url}"
+	${hasBody ? `payload := strings.NewReader(\`${bodyStr}\`)` : "var payload io.Reader = nil"}
+	req, _ := http.NewRequest("${r.method}", url, payload)
 
-${Object.entries(e.requestHeaders||{}).map(([a,i])=>`	req.Header.Add("${a}", "${i}")`).join(`
-`)}
+${Object.entries(r.requestHeaders || {}).map(([k, v]) => `	req.Header.Add("${k}", "${v}")`).join("\n")}
 
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -192,18 +2518,22 @@ ${Object.entries(e.requestHeaders||{}).map(([a,i])=>`	req.Header.Add("${a}", "${
 	body, _ := io.ReadAll(res.Body)
 	fmt.Println(string(body))
 }
-`}function bt(e){let t=e.requestBody&&!["GET","HEAD"].includes(e.method),n=t?typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody):"";return`use reqwest::header::HeaderMap;
+`;
+    }
+    function buildRustCode(r) {
+      const hasBody = r.requestBody && !["GET", "HEAD"].includes(r.method);
+      const bodyStr = hasBody ? typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody) : "";
+      return `use reqwest::header::HeaderMap;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std.error.Error>> {
     let client = reqwest::Client::new();
     let mut headers = HeaderMap::new();
-${Object.entries(e.requestHeaders||{}).map(([a,i])=>`    headers.insert("${a}", "${i}".parse()?);`).join(`
-`)}
+${Object.entries(r.requestHeaders || {}).map(([k, v]) => `    headers.insert("${k}", "${v}".parse()?);`).join("\n")}
 
-    let res = client.${e.method.toLowerCase()}("${e.url}")
+    let res = client.${r.method.toLowerCase()}("${r.url}")
         .headers(headers)
-        ${t?`.body(\`${n}\`)`:""}
+        ${hasBody ? `.body(\`${bodyStr}\`)` : ""}
         .send()
         .await?;
 
@@ -211,39 +2541,406 @@ ${Object.entries(e.requestHeaders||{}).map(([a,i])=>`    headers.insert("${a}", 
     println!("Body: {}", res.text().await?);
     Ok(())
 }
-`}function cs(e){if(e.type!=="fetch"&&e.type!=="xhr"||!e.requestBody)return!1;let t=typeof e.requestBody=="object"?e.requestBody:(()=>{try{return JSON.parse(e.requestBody)}catch{return null}})();return t&&typeof t.query=="string"}function ds(e){let t=typeof e.requestBody=="object"?e.requestBody:(()=>{try{return JSON.parse(e.requestBody||"{}")}catch{return{}}})(),n=t.query||"",a=t.variables||null,i=t.operationName||null,c=L("Query",`<div class="code-wrap"><button class="copy-float" data-copy="${x(n)}">Copy</button><div class="gql-query">${h(n)}</div></div>`);i&&(c+=L("Operation Name",`<div class="code">${h(String(i))}</div>`)),a&&(c+=L("Variables",`<div class="code-wrap"><button class="copy-float" data-copy="${x(JSON.stringify(a,null,2))}">Copy</button><div class="code">${h(JSON.stringify(a,null,2))}</div></div>`));let d=(()=>{if(!e.responseBody)return null;if(typeof e.responseBody=="object")return e.responseBody;try{return JSON.parse(e.responseBody)}catch{return null}})();if(d&&(d.errors&&(c+=L("Errors",`<div class="gql-errors">${h(JSON.stringify(d.errors,null,2))}</div>`)),d.data!=null)){let f=JSON.stringify(d.data,null,2);c+=L("Response Data",`<div class="code-wrap"><button class="copy-float" data-copy="${x(f)}">Copy</button><div class="code">${h(f)}</div></div>`)}return c}function us(e){let t=e.messages||[];if(!t.length)return`<div class="empty" style="height:auto;padding:40px 20px;">
+`;
+    }
+    function isGraphQL(r) {
+      if (r.type !== "fetch" && r.type !== "xhr") return false;
+      if (!r.requestBody) return false;
+      const body = typeof r.requestBody === "object" ? r.requestBody : (() => {
+        try {
+          return JSON.parse(r.requestBody);
+        } catch (_) {
+          return null;
+        }
+      })();
+      return body && typeof body.query === "string";
+    }
+    function tabGraphQL(r) {
+      const body = typeof r.requestBody === "object" ? r.requestBody : (() => {
+        try {
+          return JSON.parse(r.requestBody || "{}");
+        } catch (_) {
+          return {};
+        }
+      })();
+      const query = body.query || "";
+      const vars = body.variables || null;
+      const opName = body.operationName || null;
+      let html = section(
+        "Query",
+        `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(query)}">Copy</button><div class="gql-query">${escHtml(query)}</div></div>`
+      );
+      if (opName) html += section("Operation Name", `<div class="code">${escHtml(String(opName))}</div>`);
+      if (vars) html += section(
+        "Variables",
+        `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(JSON.stringify(vars, null, 2))}">Copy</button><div class="code">${escHtml(JSON.stringify(vars, null, 2))}</div></div>`
+      );
+      const resBody = (() => {
+        if (!r.responseBody) return null;
+        if (typeof r.responseBody === "object") return r.responseBody;
+        try {
+          return JSON.parse(r.responseBody);
+        } catch (_) {
+          return null;
+        }
+      })();
+      if (resBody) {
+        if (resBody.errors) {
+          html += section(
+            "Errors",
+            `<div class="gql-errors">${escHtml(JSON.stringify(resBody.errors, null, 2))}</div>`
+          );
+        }
+        if (resBody.data != null) {
+          const d = JSON.stringify(resBody.data, null, 2);
+          html += section(
+            "Response Data",
+            `<div class="code-wrap"><button class="copy-float" data-copy="${escAttr(d)}">Copy</button><div class="code">${escHtml(d)}</div></div>`
+          );
+        }
+      }
+      return html;
+    }
+    function tabMessages(r) {
+      const msgs = r.messages || [];
+      if (!msgs.length) {
+        return `<div class="empty" style="height:auto;padding:40px 20px;">
       <p>No messages yet</p><small>WebSocket frames will appear as they arrive</small>
-    </div>`;let n=t.map(a=>{let i=a.dir==="out"?"out":"in",c=typeof a.data=="string"?a.data:JSON.stringify(a.data,null,2);return`<div class="ws-msg ws-${i}">
-      <span class="ws-dir">${i==="out"?"\u2191":"\u2193"}</span>
-      <span class="ws-data">${h(c)}</span>
-      <span class="ws-time">${new Date(a.ts).toLocaleTimeString()}</span>
-    </div>`}).join("");return L(`Messages (${t.length})`,`<div class="ws-messages">${n}</div>`)}function L(e,t){return`<details class="section" open>
-    <summary><span class="section-chevron"><svg width="7" height="7" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,2 4,5 7,2"/></svg></span>${h(e)}</summary>
-    <div class="section-body">${t}</div>
-  </details>`}function V(e){try{let t=new URL(e);return t.origin+t.pathname}catch{return e}}function pe(e){try{return new URL(e)}catch{return null}}function je(e){return s.blockedUrls.includes(V(e))}function Pe(e){if(e.type==="dom-event")return"dom";if(e.type==="error")return"err";if(e.type==="sse")return"s2";if(e.error)return"s5";if(!e.statusCode)return"pending";let t=Math.floor(e.statusCode/100);return t>=2&&t<=5?"s"+t:"pending"}function kt(e){return e.type==="dom-event"?e.event?e.event.slice(0,4).toUpperCase():"EVT":e.type==="error"?"ERR":e.type==="sse"?e.statusText?e.statusText.slice(0,5).toUpperCase():"SSE":e.statusCode||(e.error?"ERR":"\u2026")}function ae(e,t=80){try{let n=new URL(e),a=n.host+n.pathname+n.search;return a.length>t?a.slice(0,t)+"\u2026":a}catch{return e.length>t?e.slice(0,t)+"\u2026":e}}function h(e){return typeof window<"u"&&window.TDM_LIB&&typeof window.TDM_LIB.escHtml=="function"?window.TDM_LIB.escHtml(e):String(e??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t])}function x(e){return h(e)}function St(e){if(e==null)return"";if(typeof e=="string"){let t=e.trim();if(!t)return"";if(t[0]==="{"&&t.endsWith("}")||t[0]==="["&&t.endsWith("]"))try{return JSON.stringify(JSON.parse(t),null,2)}catch{}return e}try{return JSON.stringify(e,null,2)}catch{return String(e)}}function P(e){let t=Object.keys(e||{}).filter(n=>e[n]!==""&&e[n]!=null);return t.length?`<div class="kv">${t.map(n=>`<span class="k">${h(n)}:</span><span class="v">${h(_(String(e[n])))}</span>`).join("")}</div>`:'<div class="code">(none)</div>'}function ps(e){let t=String(e||"").trim();if(!t.startsWith("<"))return t;let n="",a=0,i=t.replace(/>\s*</g,"><").split(/(?=<)|(?<=>)/g).filter(Boolean);for(let c of i){/^<\/.+>$/.test(c)&&(a=Math.max(0,a-1));let d=!c.startsWith("<");n+=(d?"":"  ".repeat(a))+c+(d?"":`
-`),/^<[^!?/][^>]*[^/]>$/.test(c)&&a++}return n.replace(/\n(\s*)([^<\n]+)\n\s*(<\/)/g,"$2$3").trim()}let De=e=>`'${String(e).replace(/'/g,"'\\''")}'`;function oe(e){let t=[`curl -X ${e.method}`];for(let[n,a]of Object.entries(e.requestHeaders||{}))/^(content-length|host|connection)$/i.test(n)||t.push(`  -H ${De(`${n}: ${a}`)}`);if(e.requestBody!=null&&!["GET","HEAD"].includes(e.method)){let n=typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody);t.push(`  --data-raw ${De(n)}`)}return t.push(`  ${De(e.url)}`),t.join(` \\
-`)}function $t(e){let t={method:e.method};return e.requestHeaders&&Object.keys(e.requestHeaders).length&&(t.headers=e.requestHeaders),e.requestBody!=null&&!["GET","HEAD"].includes(e.method)&&(t.body=typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody)),`const res = await fetch(${JSON.stringify(e.url)}, ${JSON.stringify(t,null,2)});
+    </div>`;
+      }
+      const rows = msgs.map((m) => {
+        const dir = m.dir === "out" ? "out" : "in";
+        const data = typeof m.data === "string" ? m.data : JSON.stringify(m.data, null, 2);
+        return `<div class="ws-msg ws-${dir}">
+      <span class="ws-dir">${dir === "out" ? "\u2191" : "\u2193"}</span>
+      <span class="ws-data">${escHtml(data)}</span>
+      <span class="ws-time">${new Date(m.ts).toLocaleTimeString()}</span>
+    </div>`;
+      }).join("");
+      return section(`Messages (${msgs.length})`, `<div class="ws-messages">${rows}</div>`);
+    }
+    function section(title, bodyHtml) {
+      const chevron = `<span class="section-chevron"><svg width="7" height="7" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,2 4,5 7,2"/></svg></span>`;
+      return `<details class="section" open>
+    <summary>${chevron}${escHtml(title)}</summary>
+    <div class="section-body">${bodyHtml}</div>
+  </details>`;
+    }
+    function normUrl(url) {
+      try {
+        const u = new URL(url);
+        return u.origin + u.pathname;
+      } catch (_) {
+        return url;
+      }
+    }
+    function tryUrl(url) {
+      try {
+        return new URL(url);
+      } catch (_) {
+        return null;
+      }
+    }
+    function isUrlBlocked(url) {
+      return state.blockedUrls.includes(normUrl(url));
+    }
+    function statusClassOf(r) {
+      if (r.type === "dom-event") return "dom";
+      if (r.type === "error") return "err";
+      if (r.type === "sse") return "s2";
+      if (r.error) return "s5";
+      if (!r.statusCode) return "pending";
+      const c = Math.floor(r.statusCode / 100);
+      return c >= 2 && c <= 5 ? "s" + c : "pending";
+    }
+    function statusLabel(r) {
+      if (r.type === "dom-event") return r.event ? r.event.slice(0, 4).toUpperCase() : "EVT";
+      if (r.type === "error") return "ERR";
+      if (r.type === "sse") return r.statusText ? r.statusText.slice(0, 5).toUpperCase() : "SSE";
+      return r.statusCode || (r.error ? "ERR" : "\u2026");
+    }
+    function shortUrl(url, n = 80) {
+      try {
+        const u = new URL(url);
+        const s = u.host + u.pathname + u.search;
+        return s.length > n ? s.slice(0, n) + "\u2026" : s;
+      } catch (_) {
+        return url.length > n ? url.slice(0, n) + "\u2026" : url;
+      }
+    }
+    function escHtml(s) {
+      if (typeof window !== "undefined" && window.TDM_LIB && typeof window.TDM_LIB.escHtml === "function") {
+        return window.TDM_LIB.escHtml(s);
+      }
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    }
+    function escAttr(s) {
+      return escHtml(s);
+    }
+    function fmtBody(v) {
+      if (v == null) return "";
+      if (typeof v === "string") {
+        const t = v.trim();
+        if (!t) return "";
+        if (t[0] === "{" && t.endsWith("}") || t[0] === "[" && t.endsWith("]")) {
+          try {
+            return JSON.stringify(JSON.parse(t), null, 2);
+          } catch (_) {
+          }
+        }
+        return v;
+      }
+      try {
+        return JSON.stringify(v, null, 2);
+      } catch (_) {
+        return String(v);
+      }
+    }
+    function kvBlock(obj) {
+      const keys = Object.keys(obj || {}).filter((k) => obj[k] !== "" && obj[k] != null);
+      if (!keys.length) return `<div class="code">(none)</div>`;
+      return `<div class="kv">${keys.map(
+        (k) => `<span class="k">${escHtml(k)}:</span><span class="v">${escHtml(maybeMask(String(obj[k])))}</span>`
+      ).join("")}</div>`;
+    }
+    function prettyXml(xml) {
+      const src = String(xml || "").trim();
+      if (!src.startsWith("<")) return src;
+      let out = "";
+      let depth = 0;
+      const tokens = src.replace(/>\s*</g, "><").split(/(?=<)|(?<=>)/g).filter(Boolean);
+      for (const t of tokens) {
+        if (/^<\/.+>$/.test(t)) depth = Math.max(0, depth - 1);
+        const isText = !t.startsWith("<");
+        out += (isText ? "" : "  ".repeat(depth)) + t + (isText ? "" : "\n");
+        if (/^<[^!?/][^>]*[^/]>$/.test(t)) depth++;
+      }
+      return out.replace(/\n(\s*)([^<\n]+)\n\s*(<\/)/g, "$2$3").trim();
+    }
+    const SHELL_QUOTE = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+    function buildCurl(r) {
+      const lines = [`curl -X ${r.method}`];
+      for (const [k, v] of Object.entries(r.requestHeaders || {})) {
+        if (/^(content-length|host|connection)$/i.test(k)) continue;
+        lines.push(`  -H ${SHELL_QUOTE(`${k}: ${v}`)}`);
+      }
+      if (r.requestBody != null && !["GET", "HEAD"].includes(r.method)) {
+        const body = typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody);
+        lines.push(`  --data-raw ${SHELL_QUOTE(body)}`);
+      }
+      lines.push(`  ${SHELL_QUOTE(r.url)}`);
+      return lines.join(" \\\n");
+    }
+    function buildFetch(r) {
+      const opts = { method: r.method };
+      if (r.requestHeaders && Object.keys(r.requestHeaders).length) opts.headers = r.requestHeaders;
+      if (r.requestBody != null && !["GET", "HEAD"].includes(r.method)) {
+        opts.body = typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody);
+      }
+      return `const res = await fetch(${JSON.stringify(r.url)}, ${JSON.stringify(opts, null, 2)});
 const data = await res.json();
-console.log(data);`}function fs(e){let t=e.responseBody||e.requestBody;if(!t)return L("Interactive JSON Tree",'<div class="code">(no response or request body)</div>');let n=t;if(typeof t=="string")try{n=JSON.parse(t)}catch{return L("Interactive JSON Tree",'<div class="code">(body is not valid JSON)</div>')}let a="",i=(s.jsonPathQuery||"").trim();if(i&&w)try{let f=w.jsonPath(n,i);a=`<div class="jsonpath-result"><div class="jsonpath-count">${f.length} result${f.length===1?"":"s"}</div><div class="code">${h(_(JSON.stringify(f.length===1?f[0]:f,null,2)))}</div></div>`}catch{a=`<div class="jsonpath-result"><div class="error-banner">${h(String(err.message||err))}</div></div>`}let c=`<div class="jsonpath-bar"><span class="jsonpath-label">JSONPath</span><input id="jsonPathInput" class="field-input" type="text" placeholder="$.data.items[*].id   \xB7   $..email   \xB7   $.items[0:3]" value="${x(s.jsonPathQuery||"")}" autocomplete="off" /><button class="btn" id="jsonPathCopyBtn" title="Copy result JSON">Copy</button></div>${a}`,d=`<div class="json-tree">${wt(n,"$")}</div>`;return L("Interactive JSON Tree",c+d)}function wt(e,t){if(e===null)return'<span class="json-null">null</span>';if(typeof e=="boolean")return`<span class="json-boolean">${e}</span>`;if(typeof e=="number")return`<span class="json-number">${e}</span>`;if(typeof e=="string")return`<span class="json-string">"${h(_(e))}"</span>`;let n=Array.isArray(e),a=Object.keys(e);if(!a.length)return n?"[]":"{}";let i=`<div class="json-expanded"><span class="json-toggle"></span> ${n?"[":"{"}`;for(let c of a){let d=n?`${t}[${c}]`:`${t}.${c}`;i+=`<div class="json-tree-node"><span class="json-key" title="Click to copy path: ${x(d)}" data-path="${x(d)}">${h(c)}</span>: ${wt(e[c],d)}</div>`}return i+=`<div>${n?"]":"}"}</div></div>`,i}function Ue(e,t){let n=s.all.filter(i=>i.type==="fetch"||i.type==="xhr");if(n.length<2){v("Need at least 2 captured requests to compare");return}let a=n.map((i,c)=>`<option value="${x(String(i.id))}">${c+1}. [${i.method}] ${h(ae(i.url,60))} (${i.statusCode||"pending"})</option>`).join("");if(o.diffReqA.innerHTML=a,o.diffReqB.innerHTML=a,e!=null&&t!=null)o.diffReqA.value=String(e),o.diffReqB.value=String(t);else{let i=s.multiSelected.size===2?[...s.multiSelected]:null;if(i)o.diffReqA.value=i[0],o.diffReqB.value=i[1];else{let c=n.findIndex(r=>String(r.id)===String(s.selectedId)),d=c>=0?n[c]:n[0],f=n.find(r=>r!==d&&r.method===d.method&&V(r.url)===V(d.url))||n.find(r=>r!==d);o.diffReqA.value=String(f?.id??n[1].id),o.diffReqB.value=String(d.id)}}ie(),o.diffModal.classList.remove("hidden")}function Lt(){o.diffModal.classList.add("hidden")}function ie(){let e=s.all.find(g=>String(g.id)===o.diffReqA.value),t=s.all.find(g=>String(g.id)===o.diffReqB.value);if(!e||!t)return;let n=document.querySelector('input[name="diffMode"]:checked')?.value||"response",a=g=>n==="request"?g.requestBody:g.responseBody,i=g=>n==="request"?g.requestHeaders:g.responseHeaders,c=g=>`<div class="diff-meta"><span class="method-badge ${g.method}">${g.method}</span> <span title="${x(g.url)}">${h(ae(g.url,70))}</span><div class="mock-meta">${g.statusCode??"\u2026"} ${h(g.statusText||"")} \xB7 ${g.responseTime!=null?Math.round(g.responseTime)+" ms":"\u2014"} \xB7 ${w?w.fmtBytes(w.bodySize(g)):""}</div></div>`,d=i(e)||{},f=i(t)||{},r=[...new Set([...Object.keys(d),...Object.keys(f)])].sort(),u="";for(let g of r){let $=d[g],A=f[g];$===A?u+=`<div class="diff-line equal">${h(g)}: ${h(_(String($)))}</div>`:($!=null&&(u+=`<div class="diff-line removed">\u2212 ${h(g)}: ${h(_(String($)))}</div>`),A!=null&&(u+=`<div class="diff-line added">+ ${h(g)}: ${h(_(String(A)))}</div>`))}r.length||(u='<div class="diff-line equal">(no headers)</div>');let p=g=>g==null?"":typeof g=="object"?JSON.stringify(g,null,2):String(g),y=g=>{if(g&&typeof g=="object")return g;try{return JSON.parse(String(g))}catch{return}},m=y(a(e)),b=y(a(t)),k="",E=0;if(w&&m!==void 0&&b!==void 0&&typeof m=="object"&&typeof b=="object"){let g=w.jsonDiff(m,b);E=g.length,k=g.length?g.slice(0,400).map($=>`<div class="diff-line ${$.type==="added"?"added":$.type==="removed"?"removed":"changed"}"><code>${h($.path)}</code> <span class="diff-kind">${$.type}</span> ${$.before!==void 0?`<span class="diff-before">${h(_(JSON.stringify($.before)).slice(0,160))}</span>`:""}${$.before!==void 0&&$.after!==void 0?" \u2192 ":""}${$.after!==void 0?`<span class="diff-after">${h(_(JSON.stringify($.after)).slice(0,160))}</span>`:""}</div>`).join(""):'<div class="diff-line equal">\u2713 JSON bodies are identical</div>'}else{let g=w?w.lineDiff(_(p(a(e))),_(p(a(t)))):[];E=g.filter($=>$.type!=="eq").length,k=g.length?g.slice(0,1500).map($=>`<div class="diff-line ${$.type==="add"?"added":$.type==="del"?"removed":"equal"}">${$.type==="add"?"+ ":$.type==="del"?"\u2212 ":"  "}${h($.text)}</div>`).join(""):'<div class="diff-line equal">(empty)</div>'}o.diffPaneA.innerHTML=`<h4>A (base)</h4>${c(e)}<h4 style="margin-top:10px">Headers (${n})</h4><div class="diff-block">${u}</div>`,o.diffPaneB.innerHTML=`<h4>B (compare)</h4>${c(t)}<h4 style="margin-top:10px">Body (${n}) \u2014 ${E} change${E===1?"":"s"}</h4><div class="diff-block">${k}</div>`}function ms(){let e=s.all.filter(m=>m.type==="fetch"||m.type==="xhr");if(!e.length)return L("Network Waterfall & Performance Studio",'<div class="empty"><p>No fetch/XHR traffic captured yet</p></div>');let t=Math.min(...e.map(m=>m.timestamp||Date.now())),n=Math.max(...e.map(m=>(m.timestamp||Date.now())+(m.responseTime||1))),a=Math.max(1,n-t),i=0,c=0,d=0;e.forEach(m=>{let b=typeof m.responseBody=="string"?m.responseBody:JSON.stringify(m.responseBody||"");i+=b.length||0,c+=m.responseTime||0,(m.statusCode&&m.statusCode>=400||m.error)&&d++});let f=Math.round(c/e.length),r=Math.round(d/e.length*100),u=(i/(1024*1024)).toFixed(2),p=`
+console.log(data);`;
+    }
+    function tabJsonTree(r) {
+      const body = r.responseBody || r.requestBody;
+      if (!body) return section("Interactive JSON Tree", '<div class="code">(no response or request body)</div>');
+      let obj = body;
+      if (typeof body === "string") {
+        try {
+          obj = JSON.parse(body);
+        } catch (_) {
+          return section("Interactive JSON Tree", '<div class="code">(body is not valid JSON)</div>');
+        }
+      }
+      let resultHtml = "";
+      const q = (state.jsonPathQuery || "").trim();
+      if (q && Lib) {
+        try {
+          const res = Lib.jsonPath(obj, q);
+          resultHtml = `<div class="jsonpath-result"><div class="jsonpath-count">${res.length} result${res.length === 1 ? "" : "s"}</div><div class="code">${escHtml(maybeMask(JSON.stringify(res.length === 1 ? res[0] : res, null, 2)))}</div></div>`;
+        } catch (_err) {
+          resultHtml = `<div class="jsonpath-result"><div class="error-banner">${escHtml(String(err.message || err))}</div></div>`;
+        }
+      }
+      const bar = `<div class="jsonpath-bar"><span class="jsonpath-label">JSONPath</span><input id="jsonPathInput" class="field-input" type="text" placeholder="$.data.items[*].id   \xB7   $..email   \xB7   $.items[0:3]" value="${escAttr(state.jsonPathQuery || "")}" autocomplete="off" /><button class="btn" id="jsonPathCopyBtn" title="Copy result JSON">Copy</button></div>${resultHtml}`;
+      const treeHtml = `<div class="json-tree">${buildJsonTreeHtml(obj, "$")}</div>`;
+      return section("Interactive JSON Tree", bar + treeHtml);
+    }
+    function buildJsonTreeHtml(val, keyPath) {
+      if (val === null) return `<span class="json-null">null</span>`;
+      if (typeof val === "boolean") return `<span class="json-boolean">${val}</span>`;
+      if (typeof val === "number") return `<span class="json-number">${val}</span>`;
+      if (typeof val === "string") return `<span class="json-string">"${escHtml(maybeMask(val))}"</span>`;
+      const isArr = Array.isArray(val);
+      const keys = Object.keys(val);
+      if (!keys.length) return isArr ? "[]" : "{}";
+      let html = `<div class="json-expanded"><span class="json-toggle"></span> ${isArr ? "[" : "{"}`;
+      for (const k of keys) {
+        const subPath = isArr ? `${keyPath}[${k}]` : `${keyPath}.${k}`;
+        html += `<div class="json-tree-node"><span class="json-key" title="Click to copy path: ${escAttr(subPath)}" data-path="${escAttr(subPath)}">${escHtml(k)}</span>: ${buildJsonTreeHtml(val[k], subPath)}</div>`;
+      }
+      html += `<div>${isArr ? "]" : "}"}</div></div>`;
+      return html;
+    }
+    function openDiffModal(idA, idB) {
+      const reqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      if (reqs.length < 2) {
+        showToast("Need at least 2 captured requests to compare");
+        return;
+      }
+      const opts = reqs.map((r, idx) => `<option value="${escAttr(String(r.id))}">${idx + 1}. [${r.method}] ${escHtml(shortUrl(r.url, 60))} (${r.statusCode || "pending"})</option>`).join("");
+      els.diffReqA.innerHTML = opts;
+      els.diffReqB.innerHTML = opts;
+      if (idA != null && idB != null) {
+        els.diffReqA.value = String(idA);
+        els.diffReqB.value = String(idB);
+      } else {
+        const sel = state.multiSelected.size === 2 ? [...state.multiSelected] : null;
+        if (sel) {
+          els.diffReqA.value = sel[0];
+          els.diffReqB.value = sel[1];
+        } else {
+          const cur = reqs.findIndex((r) => String(r.id) === String(state.selectedId));
+          const base = cur >= 0 ? reqs[cur] : reqs[0];
+          const twin = reqs.find((r) => r !== base && r.method === base.method && normUrl(r.url) === normUrl(base.url)) || reqs.find((r) => r !== base);
+          els.diffReqA.value = String(twin?.id ?? reqs[1].id);
+          els.diffReqB.value = String(base.id);
+        }
+      }
+      renderDiff();
+      els.diffModal.classList.remove("hidden");
+    }
+    function closeDiffModal() {
+      els.diffModal.classList.add("hidden");
+    }
+    function renderDiff() {
+      const reqA = state.all.find((r) => String(r.id) === els.diffReqA.value);
+      const reqB = state.all.find((r) => String(r.id) === els.diffReqB.value);
+      if (!reqA || !reqB) return;
+      const mode = document.querySelector('input[name="diffMode"]:checked')?.value || "response";
+      const bodyOf = (r) => mode === "request" ? r.requestBody : r.responseBody;
+      const headersOf = (r) => mode === "request" ? r.requestHeaders : r.responseHeaders;
+      const meta = (r) => `<div class="diff-meta"><span class="method-badge ${r.method}">${r.method}</span> <span title="${escAttr(r.url)}">${escHtml(shortUrl(r.url, 70))}</span><div class="mock-meta">${r.statusCode ?? "\u2026"} ${escHtml(r.statusText || "")} \xB7 ${r.responseTime != null ? Math.round(r.responseTime) + " ms" : "\u2014"} \xB7 ${Lib ? Lib.fmtBytes(Lib.bodySize(r)) : ""}</div></div>`;
+      const hA = headersOf(reqA) || {};
+      const hB = headersOf(reqB) || {};
+      const keys = [.../* @__PURE__ */ new Set([...Object.keys(hA), ...Object.keys(hB)])].sort();
+      let headerHtml = "";
+      for (const k of keys) {
+        const a = hA[k];
+        const b = hB[k];
+        if (a === b) headerHtml += `<div class="diff-line equal">${escHtml(k)}: ${escHtml(maybeMask(String(a)))}</div>`;
+        else {
+          if (a != null) headerHtml += `<div class="diff-line removed">\u2212 ${escHtml(k)}: ${escHtml(maybeMask(String(a)))}</div>`;
+          if (b != null) headerHtml += `<div class="diff-line added">+ ${escHtml(k)}: ${escHtml(maybeMask(String(b)))}</div>`;
+        }
+      }
+      if (!keys.length) headerHtml = '<div class="diff-line equal">(no headers)</div>';
+      const toText = (b) => b == null ? "" : typeof b === "object" ? JSON.stringify(b, null, 2) : String(b);
+      const parse = (b) => {
+        if (b && typeof b === "object") return b;
+        try {
+          return JSON.parse(String(b));
+        } catch (_) {
+          return void 0;
+        }
+      };
+      const jA = parse(bodyOf(reqA));
+      const jB = parse(bodyOf(reqB));
+      let bodyHtml = "";
+      let changes = 0;
+      if (Lib && jA !== void 0 && jB !== void 0 && typeof jA === "object" && typeof jB === "object") {
+        const d = Lib.jsonDiff(jA, jB);
+        changes = d.length;
+        bodyHtml = d.length ? d.slice(0, 400).map((c) => `<div class="diff-line ${c.type === "added" ? "added" : c.type === "removed" ? "removed" : "changed"}"><code>${escHtml(c.path)}</code> <span class="diff-kind">${c.type}</span> ${c.before !== void 0 ? `<span class="diff-before">${escHtml(maybeMask(JSON.stringify(c.before)).slice(0, 160))}</span>` : ""}${c.before !== void 0 && c.after !== void 0 ? " \u2192 " : ""}${c.after !== void 0 ? `<span class="diff-after">${escHtml(maybeMask(JSON.stringify(c.after)).slice(0, 160))}</span>` : ""}</div>`).join("") : '<div class="diff-line equal">\u2713 JSON bodies are identical</div>';
+      } else {
+        const lines = Lib ? Lib.lineDiff(maybeMask(toText(bodyOf(reqA))), maybeMask(toText(bodyOf(reqB)))) : [];
+        changes = lines.filter((l) => l.type !== "eq").length;
+        bodyHtml = lines.length ? lines.slice(0, 1500).map((l) => `<div class="diff-line ${l.type === "add" ? "added" : l.type === "del" ? "removed" : "equal"}">${l.type === "add" ? "+ " : l.type === "del" ? "\u2212 " : "  "}${escHtml(l.text)}</div>`).join("") : '<div class="diff-line equal">(empty)</div>';
+      }
+      els.diffPaneA.innerHTML = `<h4>A (base)</h4>${meta(reqA)}<h4 style="margin-top:10px">Headers (${mode})</h4><div class="diff-block">${headerHtml}</div>`;
+      els.diffPaneB.innerHTML = `<h4>B (compare)</h4>${meta(reqB)}<h4 style="margin-top:10px">Body (${mode}) \u2014 ${changes} change${changes === 1 ? "" : "s"}</h4><div class="diff-block">${bodyHtml}</div>`;
+    }
+    function tabWaterfall() {
+      const apiReqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      if (!apiReqs.length) return section("Network Waterfall & Performance Studio", '<div class="empty"><p>No fetch/XHR traffic captured yet</p></div>');
+      const minTs = Math.min(...apiReqs.map((r) => r.timestamp || Date.now()));
+      const maxTs = Math.max(...apiReqs.map((r) => (r.timestamp || Date.now()) + (r.responseTime || 1)));
+      const totalDuration = Math.max(1, maxTs - minTs);
+      let totalBytes = 0;
+      let totalTime = 0;
+      let errorCount = 0;
+      apiReqs.forEach((r) => {
+        const resText = typeof r.responseBody === "string" ? r.responseBody : JSON.stringify(r.responseBody || "");
+        totalBytes += resText.length || 0;
+        totalTime += r.responseTime || 0;
+        if (r.statusCode && r.statusCode >= 400 || r.error) errorCount++;
+      });
+      const avgLatency = Math.round(totalTime / apiReqs.length);
+      const errorPct = Math.round(errorCount / apiReqs.length * 100);
+      const mbTransferred = (totalBytes / (1024 * 1024)).toFixed(2);
+      let html = `
     <div class="waterfall-summary">
-      <div class="stat-card"><span class="stat-val">${e.length}</span><span class="stat-lbl">Requests</span></div>
-      <div class="stat-card"><span class="stat-val">${u} MB</span><span class="stat-lbl">Transferred</span></div>
-      <div class="stat-card"><span class="stat-val">${f} ms</span><span class="stat-lbl">Avg Latency</span></div>
-      <div class="stat-card"><span class="stat-val" style="color:${d>0?"#ef4444":"#22c55e"}">${r}%</span><span class="stat-lbl">Error Rate</span></div>
+      <div class="stat-card"><span class="stat-val">${apiReqs.length}</span><span class="stat-lbl">Requests</span></div>
+      <div class="stat-card"><span class="stat-val">${mbTransferred} MB</span><span class="stat-lbl">Transferred</span></div>
+      <div class="stat-card"><span class="stat-val">${avgLatency} ms</span><span class="stat-lbl">Avg Latency</span></div>
+      <div class="stat-card"><span class="stat-val" style="color:${errorCount > 0 ? "#ef4444" : "#22c55e"}">${errorPct}%</span><span class="stat-lbl">Error Rate</span></div>
     </div>
     <div class="waterfall-list">
-  `;function y(m){if(m.type==="dom-event")return`[Event] ${m.name||m.target||"DOM Event"}`;if(!m.url)return m.name||"Unknown Endpoint";try{let b=new URL(m.url),k=b.pathname;if(k.length>24&&(k="..."+k.slice(-21)),b.search&&b.search.length>1){let E=b.searchParams.get("op")||b.searchParams.get("operationName")||b.searchParams.get("action");E&&(k+=` (${E})`)}return k||b.hostname}catch{return m.url.slice(0,25)}}return e.forEach(m=>{let b=Math.max(0,(m.timestamp||t)-t),k=Math.min(95,b/a*100),E=Math.max(1,m.responseTime||1),g=Math.min(100-k,Math.max(2,E/a*100)),$=E<100?"fast":E<500?"medium":"slow",A=y(m);p+=`
+  `;
+      function getApiOrEventName(r) {
+        if (r.type === "dom-event") return `[Event] ${r.name || r.target || "DOM Event"}`;
+        if (!r.url) return r.name || "Unknown Endpoint";
+        try {
+          const u = new URL(r.url);
+          let path = u.pathname;
+          if (path.length > 24) path = "..." + path.slice(-21);
+          if (u.search && u.search.length > 1) {
+            const q = u.searchParams.get("op") || u.searchParams.get("operationName") || u.searchParams.get("action");
+            if (q) path += ` (${q})`;
+          }
+          return path || u.hostname;
+        } catch (_) {
+          return r.url.slice(0, 25);
+        }
+      }
+      apiReqs.forEach((r) => {
+        const startOffset = Math.max(0, (r.timestamp || minTs) - minTs);
+        const leftPct = Math.min(95, startOffset / totalDuration * 100);
+        const dur = Math.max(1, r.responseTime || 1);
+        const widthPct = Math.min(100 - leftPct, Math.max(2, dur / totalDuration * 100));
+        const speedClass = dur < 100 ? "fast" : dur < 500 ? "medium" : "slow";
+        const apiName = getApiOrEventName(r);
+        html += `
       <div class="waterfall-item">
-        <span class="method-badge ${m.method}">${m.method}</span>
-        <span class="waterfall-api-name" title="${x(m.url)}">${h(A)}</span>
+        <span class="method-badge ${r.method}">${r.method}</span>
+        <span class="waterfall-api-name" title="${escAttr(r.url)}">${escHtml(apiName)}</span>
         <div class="waterfall-track">
-          <div class="waterfall-bar ${$}" style="left:${k.toFixed(1)}%; width:${g.toFixed(1)}%;" title="${E} ms"></div>
+          <div class="waterfall-bar ${speedClass}" style="left:${leftPct.toFixed(1)}%; width:${widthPct.toFixed(1)}%;" title="${dur} ms"></div>
         </div>
-        <span class="url-display" style="text-align:right;">${Math.round(E)} ms</span>
+        <span class="url-display" style="text-align:right;">${Math.round(dur)} ms</span>
       </div>
-    `}),p+="</div>",L("Network Waterfall & Performance Studio",p)}function hs(){let e=document.getElementById("groq-chat-widget-host");if(e&&e.shadowRoot){let t=e.shadowRoot.getElementById("gcbPanel");t&&(t.classList.add("open"),t.classList.remove("minimized"))}return L("STARAGENT Chat",'<div class="empty" style="padding:24px;"><p>\u26A1 STARAGENT is active in this Extension window.</p><small>Use the STARAGENT drawer on the right to prompt Gemini, Groq, or ChatGPT models, switch date-filtered memory, and audit captured traffic.</small></div>')}function ys(){let e=s.all.filter(n=>n.type==="fetch"||n.type==="xhr");if(!e.length)return L("API Test Suite Runner",'<div class="empty"><p>No fetch/XHR traffic captured to run</p></div>');let t=`
+    `;
+      });
+      html += `</div>`;
+      return section("Network Waterfall & Performance Studio", html);
+    }
+    function tabAiChat() {
+      const host = document.getElementById("groq-chat-widget-host");
+      if (host && host.shadowRoot) {
+        const p = host.shadowRoot.getElementById("gcbPanel");
+        if (p) {
+          p.classList.add("open");
+          p.classList.remove("minimized");
+        }
+      }
+      return section("STARAGENT Chat", '<div class="empty" style="padding:24px;"><p>\u26A1 STARAGENT is active in this Extension window.</p><small>Use the STARAGENT drawer on the right to prompt Gemini, Groq, or ChatGPT models, switch date-filtered memory, and audit captured traffic.</small></div>');
+    }
+    function tabRunner() {
+      const apiReqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      if (!apiReqs.length) return section("API Test Suite Runner", '<div class="empty"><p>No fetch/XHR traffic captured to run</p></div>');
+      let html = `
     <div style="margin-bottom:12px; display:flex; gap:8px; flex-wrap:wrap;">
-      <button class="btn accent" id="runAllTestsBtn">\u25B6 Quick Smoke Run (${e.length} endpoints)</button>
+      <button class="btn accent" id="runAllTestsBtn">\u25B6 Quick Smoke Run (${apiReqs.length} endpoints)</button>
       <button class="btn" id="exportK6Btn">\u26A1 Export as K6 Load Test Script</button>
       <button class="btn" id="addToCollectionBtn">\u2795 Add selected to Collection</button>
       <button class="btn" id="openApiWorkspaceBtn">\u{1F680} Open API Workspace (assertions, chaining, reports)</button>
@@ -251,15 +2948,32 @@ console.log(data);`}function fs(e){let t=e.responseBody||e.requestBody;if(!t)ret
     <div id="runnerResults" class="runner-results" style="display:flex; flex-direction:column; gap:6px;">
       <div class="empty"><p>Click 'Run Test Suite' to execute automated assertions.</p></div>
     </div>
-  `;return L("API Test Suite Runner & Assertions",t)}function gs(){let e=document.getElementById("runnerResults");if(!e)return;let t=s.all.filter(n=>n.type==="fetch"||n.type==="xhr");e.innerHTML=t.map((n,a)=>`
+  `;
+      return section("API Test Suite Runner & Assertions", html);
+    }
+    function runTestSuite() {
+      const container = document.getElementById("runnerResults");
+      if (!container) return;
+      const apiReqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      container.innerHTML = apiReqs.map((r, idx) => {
+        const isOk = !r.error && (r.statusCode ? r.statusCode < 400 : true);
+        const badge = isOk ? '<span class="status-badge s2">PASS</span>' : '<span class="status-badge s5">FAIL</span>';
+        return `
       <div class="header-rule-item">
-        ${!n.error&&(n.statusCode?n.statusCode<400:!0)?'<span class="status-badge s2">PASS</span>':'<span class="status-badge s5">FAIL</span>'}
+        ${badge}
         <div class="header-rule-info">
-          <strong>#${a+1} [${n.method}]</strong> ${h(n.url)}
-          <div class="mock-meta">Status: ${n.statusCode||"200"} \xB7 Time: ${n.responseTime?Math.round(n.responseTime)+"ms":"1ms"}</div>
+          <strong>#${idx + 1} [${r.method}]</strong> ${escHtml(r.url)}
+          <div class="mock-meta">Status: ${r.statusCode || "200"} \xB7 Time: ${r.responseTime ? Math.round(r.responseTime) + "ms" : "1ms"}</div>
         </div>
       </div>
-    `).join(""),v(`Ran ${t.length} test assertions`)}function vs(){let e=s.all.filter(n=>n.type==="fetch"||n.type==="xhr");if(!e.length)return v("No requests to export");let t=`import http from 'k6/http';
+    `;
+      }).join("");
+      showToast(`Ran ${apiReqs.length} test assertions`);
+    }
+    function exportK6Script() {
+      const apiReqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      if (!apiReqs.length) return showToast("No requests to export");
+      const k6 = `import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 export const options = {
@@ -268,68 +2982,358 @@ export const options = {
 };
 
 export default function () {
-${e.map(n=>`  {
-    const res = http.${n.method.toLowerCase()}('${n.url}');
+${apiReqs.map((r) => `  {
+    const res = http.${r.method.toLowerCase()}('${r.url}');
     check(res, { 'status is 200': (r) => r.status === 200 });
-  }`).join(`
-`)}
+  }`).join("\n")}
   sleep(1);
-}`;O(new Blob([t],{type:"text/javascript"}),`k6-test-${Date.now()}.js`),v("Exported K6 load test script")}function bs(){let e=s.storageSubTab||"cookies",t=`
+}`;
+      dl(new Blob([k6], { type: "text/javascript" }), `k6-test-${Date.now()}.js`);
+      showToast("Exported K6 load test script");
+    }
+    function tabStorage() {
+      const currentSub = state.storageSubTab || "cookies";
+      const subBar = `
     <div class="storage-subtabs">
-      <button class="storage-tab-btn ${e==="cookies"?"active":""}" data-subtab="cookies">\u{1F36A} Cookies</button>
-      <button class="storage-tab-btn ${e==="local"?"active":""}" data-subtab="local">\u{1F4E6} LocalStorage</button>
-      <button class="storage-tab-btn ${e==="session"?"active":""}" data-subtab="session">\u{1F4D1} SessionStorage</button>
+      <button class="storage-tab-btn ${currentSub === "cookies" ? "active" : ""}" data-subtab="cookies">\u{1F36A} Cookies</button>
+      <button class="storage-tab-btn ${currentSub === "local" ? "active" : ""}" data-subtab="local">\u{1F4E6} LocalStorage</button>
+      <button class="storage-tab-btn ${currentSub === "session" ? "active" : ""}" data-subtab="session">\u{1F4D1} SessionStorage</button>
       <button class="btn" id="refreshStorageBtn" style="margin-left:auto;">\u{1F504} Refresh</button>
     </div>
-  `,n="";return e==="cookies"?n='<button class="btn danger" id="clearCookiesBtn" style="margin-bottom:8px;">\u{1F5D1}\uFE0F Clear Domain Cookies</button>':e==="local"?n=`<div style="display:flex; gap:8px; margin-bottom:8px;">
+  `;
+      let actionBtns = "";
+      if (currentSub === "cookies") {
+        actionBtns = `<button class="btn danger" id="clearCookiesBtn" style="margin-bottom:8px;">\u{1F5D1}\uFE0F Clear Domain Cookies</button>`;
+      } else if (currentSub === "local") {
+        actionBtns = `<div style="display:flex; gap:8px; margin-bottom:8px;">
       <button class="btn accent" id="addLocalStorageBtn">\u2795 Add Item</button>
       <button class="btn danger" id="clearLocalStorageBtn">\u{1F5D1}\uFE0F Clear All LocalStorage</button>
-    </div>`:n=`<div style="display:flex; gap:8px; margin-bottom:8px;">
+    </div>`;
+      } else {
+        actionBtns = `<div style="display:flex; gap:8px; margin-bottom:8px;">
       <button class="btn accent" id="addSessionStorageBtn">\u2795 Add Item</button>
       <button class="btn danger" id="clearSessionStorageBtn">\u{1F5D1}\uFE0F Clear All SessionStorage</button>
-    </div>`,L("Domain Storage & State Manager",t+n+'<div id="storageViewContent"><div class="code">Loading storage...</div></div>')}function z(){let e=document.getElementById("storageViewContent");if(!e)return;let t=s.storageSubTab||"cookies";if(t==="cookies")if(chrome.cookies&&s.tabUrl)try{let n=new URL(s.tabUrl);chrome.cookies.getAll({domain:n.hostname},a=>{if(!a||!a.length){e.innerHTML=`<div class="empty"><p>No cookies found for domain ${h(n.hostname)}</p></div>`;return}e.innerHTML=`
+    </div>`;
+      }
+      return section("Domain Storage & State Manager", subBar + actionBtns + `<div id="storageViewContent"><div class="code">Loading storage...</div></div>`);
+    }
+    function refreshStorageView() {
+      const container = document.getElementById("storageViewContent");
+      if (!container) return;
+      const currentSub = state.storageSubTab || "cookies";
+      if (currentSub === "cookies") {
+        if (chrome.cookies && state.tabUrl) {
+          try {
+            const u = new URL(state.tabUrl);
+            chrome.cookies.getAll({ domain: u.hostname }, (cookies) => {
+              if (!cookies || !cookies.length) {
+                container.innerHTML = `<div class="empty"><p>No cookies found for domain ${escHtml(u.hostname)}</p></div>`;
+                return;
+              }
+              container.innerHTML = `
             <table class="storage-table">
               <thead><tr><th>Name</th><th>Value</th><th>Domain</th><th>Path</th><th>Secure</th><th>Action</th></tr></thead>
               <tbody>
-                ${a.map(i=>`
+                ${cookies.map((c) => `
                   <tr>
-                    <td class="storage-key">${h(i.name)}</td>
-                    <td class="storage-val">${h(i.value)}</td>
-                    <td>${h(i.domain)}</td>
-                    <td>${h(i.path)}</td>
-                    <td>${i.secure?"\u{1F512} Yes":"No"}</td>
-                    <td class="storage-actions"><button class="btn danger storage-delete-btn" data-type="cookie" data-key="${x(i.name)}" data-domain="${x(i.domain)}" data-path="${x(i.path)}" data-secure="${i.secure}">\xD7</button></td>
+                    <td class="storage-key">${escHtml(c.name)}</td>
+                    <td class="storage-val">${escHtml(c.value)}</td>
+                    <td>${escHtml(c.domain)}</td>
+                    <td>${escHtml(c.path)}</td>
+                    <td>${c.secure ? "\u{1F512} Yes" : "No"}</td>
+                    <td class="storage-actions"><button class="btn danger storage-delete-btn" data-type="cookie" data-key="${escAttr(c.name)}" data-domain="${escAttr(c.domain)}" data-path="${escAttr(c.path)}" data-secure="${c.secure}">\xD7</button></td>
                   </tr>
                 `).join("")}
               </tbody>
             </table>
-          `})}catch{e.innerHTML='<div class="code">Domain storage loaded.</div>'}else e.innerHTML='<div class="code">No active domain detected.</div>';else chrome.runtime.sendMessage({action:"getTabStorage",tabId:s.tabId},n=>{if(chrome.runtime.lastError||!n?.ok){e.innerHTML='<div class="empty"><p>Cannot access tab storage on this page (browser restricted URL)</p></div>';return}let a=t==="local"?n.data?.localStorage||{}:n.data?.sessionStorage||{},i=Object.keys(a);if(!i.length){Qe(e),e.appendChild(re("div",{class:"empty"},[re("p",{text:`No ${t}Storage items found on this page`})]));return}e.innerHTML=`
+          `;
+            });
+          } catch (_) {
+            container.innerHTML = `<div class="code">Domain storage loaded.</div>`;
+          }
+        } else {
+          container.innerHTML = `<div class="code">No active domain detected.</div>`;
+        }
+      } else {
+        chrome.runtime.sendMessage({ action: "getTabStorage", tabId: state.tabId }, (res) => {
+          if (chrome.runtime.lastError || !res?.ok) {
+            container.innerHTML = `<div class="empty"><p>Cannot access tab storage on this page (browser restricted URL)</p></div>`;
+            return;
+          }
+          const data = currentSub === "local" ? res.data?.localStorage || {} : res.data?.sessionStorage || {};
+          const keys = Object.keys(data);
+          if (!keys.length) {
+            clearEl(container);
+            container.appendChild(el("div", { class: "empty" }, [el("p", { text: `No ${currentSub}Storage items found on this page` })]));
+            return;
+          }
+          container.innerHTML = `
         <table class="storage-table">
           <thead><tr><th>Key</th><th>Value</th><th>Size</th><th>Action</th></tr></thead>
           <tbody>
-            ${i.map(c=>{let d=a[c]||"",f=(new Blob([c+d]).size/1024).toFixed(2);return`
+            ${keys.map((k) => {
+            const val = data[k] || "";
+            const sizeKb = (new Blob([k + val]).size / 1024).toFixed(2);
+            return `
                 <tr>
-                  <td class="storage-key">${h(c)}</td>
-                  <td class="storage-val">${h(d)}</td>
-                  <td style="white-space:nowrap;">${f} KB</td>
-                  <td class="storage-actions"><button class="btn danger storage-delete-btn" data-type="${t}" data-key="${x(c)}">\xD7</button></td>
+                  <td class="storage-key">${escHtml(k)}</td>
+                  <td class="storage-val">${escHtml(val)}</td>
+                  <td style="white-space:nowrap;">${sizeKb} KB</td>
+                  <td class="storage-actions"><button class="btn danger storage-delete-btn" data-type="${currentSub}" data-key="${escAttr(k)}">\xD7</button></td>
                 </tr>
-              `}).join("")}
+              `;
+          }).join("")}
           </tbody>
         </table>
-      `})}function ks(){if(!s.tabUrl||!chrome.cookies)return v("Cannot inspect domain cookies");try{let e=new URL(s.tabUrl);chrome.cookies.getAll({domain:e.hostname},t=>{(t||[]).forEach(n=>{let a=(n.secure?"https://":"http://")+n.domain+n.path;chrome.cookies.remove({url:a,name:n.name})}),v(`Cleared ${t?.length||0} cookies for ${e.hostname}`),z()})}catch{}}function Bt(){let e=s.all.filter(i=>i.type==="fetch"||i.type==="xhr");if(!e.length)return v("No captured HTTP requests to export");let t="https://api.example.com";try{s.tabUrl?t=new URL(s.tabUrl).origin:e[0]?.url&&(t=new URL(e[0].url).origin)}catch{}let n={};e.forEach(i=>{let c="/",d=[];try{let p=new URL(i.url);c=p.pathname,p.searchParams.forEach((y,m)=>{d.push({name:m,in:"query",required:!1,schema:{type:"string",example:y}})})}catch{c=i.url}n[c]||(n[c]={});let f=(i.method||"GET").toLowerCase();function r(p){if(p===null)return{type:"string",nullable:!0};if(typeof p=="string")return{type:"string",example:p.slice(0,50)};if(typeof p=="number")return{type:"number",example:p};if(typeof p=="boolean")return{type:"boolean",example:p};if(Array.isArray(p))return{type:"array",items:p.length?r(p[0]):{type:"string"}};if(typeof p=="object"){let y={};for(let[m,b]of Object.entries(p))y[m]=r(b);return{type:"object",properties:y}}return{type:"string"}}let u={[i.statusCode||200]:{description:i.statusText||"Response",content:{"application/json":{schema:i.responseBody&&typeof i.responseBody=="object"?r(i.responseBody):{type:"object"}}}}};n[c][f]={summary:`${i.method.toUpperCase()} ${c}`,parameters:d,...i.requestBody?{requestBody:{required:!0,content:{"application/json":{schema:typeof i.requestBody=="object"?r(i.requestBody):{type:"string"}}}}}:{},responses:u}});let a={openapi:"3.0.3",info:{title:"TDM Inspector Captured API Specification",version:"1.0.0",description:`Auto-generated by TDM Web Dev Inspector. Captured ${e.length} endpoints.`},servers:[{url:t,description:"Target Server Origin"}],paths:n};O(new Blob([JSON.stringify(a,null,2)],{type:"application/json"}),`openapi-spec-${Date.now()}.json`),v(`Exported OpenAPI 3.0 specification (${Object.keys(n).length} paths)`)}let Ss=1e4;function $s(e){let t=e.target.files?.[0];if(!t)return;let n=new FileReader;n.onload=()=>{try{let i=JSON.parse(n.result).log?.entries||[];if(!i.length){v("No entries found in HAR file");return}let c=i.map(d=>{let f=d.request||{},r=d.response||{},u={};(f.headers||[]).forEach(m=>u[m.name.toLowerCase()]=m.value);let p={};(r.headers||[]).forEach(m=>p[m.name.toLowerCase()]=m.value);let y=null;if(r.content?.text)try{y=JSON.parse(r.content.text)}catch{y=r.content.text}return{id:++Ss,type:"fetch",method:(f.method||"GET").toUpperCase(),url:f.url||"",requestHeaders:u,requestBody:f.postData?.text||null,timestamp:new Date(d.startedDateTime||Date.now()).getTime(),statusCode:r.status||200,statusText:r.statusText||"OK",responseTime:Math.round(d.time||1),responseHeaders:p,responseBody:y,error:null,imported:!0}});Te(c.map(d=>({...d,id:"har_"+d.id+"_"+Date.now().toString(36)}))).then(()=>{v(`Imported ${c.length} requests from HAR`)})}catch{v("Invalid HAR file: "+err.message)}},n.readAsText(t),e.target.value=""}function xt(){chrome.runtime.sendMessage({action:"getHeaderRules"},e=>{s.headerRules=e?.headerRules||[],fe(),o.headerRulesModal.classList.remove("hidden")})}function Tt(){o.headerRulesModal.classList.add("hidden")}function fe(){if(!s.headerRules.length){o.headerRulesList.innerHTML='<div class="mocks-empty">No header rewriter rules. Add one below.</div>';return}o.headerRulesList.innerHTML=s.headerRules.map(e=>`
-    <div class="header-rule-item${e.enabled?"":" disabled"}">
+      `;
+        });
+      }
+    }
+    function clearDomainCookies() {
+      if (!state.tabUrl || !chrome.cookies) return showToast("Cannot inspect domain cookies");
+      try {
+        const u = new URL(state.tabUrl);
+        chrome.cookies.getAll({ domain: u.hostname }, (cookies) => {
+          (cookies || []).forEach((c) => {
+            const url = (c.secure ? "https://" : "http://") + c.domain + c.path;
+            chrome.cookies.remove({ url, name: c.name });
+          });
+          showToast(`Cleared ${cookies?.length || 0} cookies for ${u.hostname}`);
+          refreshStorageView();
+        });
+      } catch (_) {
+      }
+    }
+    function exportOpenApiSpec() {
+      const apiReqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      if (!apiReqs.length) return showToast("No captured HTTP requests to export");
+      let serverOrigin = "https://api.example.com";
+      try {
+        if (state.tabUrl) serverOrigin = new URL(state.tabUrl).origin;
+        else if (apiReqs[0]?.url) serverOrigin = new URL(apiReqs[0].url).origin;
+      } catch (_) {
+      }
+      const paths = {};
+      apiReqs.forEach((r) => {
+        let pathname = "/";
+        let queryParams = [];
+        try {
+          const u = new URL(r.url);
+          pathname = u.pathname;
+          u.searchParams.forEach((v, k) => {
+            queryParams.push({
+              name: k,
+              in: "query",
+              required: false,
+              schema: { type: "string", example: v }
+            });
+          });
+        } catch (_) {
+          pathname = r.url;
+        }
+        if (!paths[pathname]) paths[pathname] = {};
+        const method = (r.method || "GET").toLowerCase();
+        function jsonToSchema(val) {
+          if (val === null) return { type: "string", nullable: true };
+          if (typeof val === "string") return { type: "string", example: val.slice(0, 50) };
+          if (typeof val === "number") return { type: "number", example: val };
+          if (typeof val === "boolean") return { type: "boolean", example: val };
+          if (Array.isArray(val)) {
+            return {
+              type: "array",
+              items: val.length ? jsonToSchema(val[0]) : { type: "string" }
+            };
+          }
+          if (typeof val === "object") {
+            const props = {};
+            for (const [k, v] of Object.entries(val)) {
+              props[k] = jsonToSchema(v);
+            }
+            return { type: "object", properties: props };
+          }
+          return { type: "string" };
+        }
+        const responses = {
+          [r.statusCode || 200]: {
+            description: r.statusText || "Response",
+            content: {
+              "application/json": {
+                schema: r.responseBody && typeof r.responseBody === "object" ? jsonToSchema(r.responseBody) : { type: "object" }
+              }
+            }
+          }
+        };
+        paths[pathname][method] = {
+          summary: `${r.method.toUpperCase()} ${pathname}`,
+          parameters: queryParams,
+          ...r.requestBody ? {
+            requestBody: {
+              required: true,
+              content: {
+                "application/json": {
+                  schema: typeof r.requestBody === "object" ? jsonToSchema(r.requestBody) : { type: "string" }
+                }
+              }
+            }
+          } : {},
+          responses
+        };
+      });
+      const spec = {
+        openapi: "3.0.3",
+        info: {
+          title: "TDM Inspector Captured API Specification",
+          version: "1.0.0",
+          description: `Auto-generated by TDM Web Dev Inspector. Captured ${apiReqs.length} endpoints.`
+        },
+        servers: [{ url: serverOrigin, description: "Target Server Origin" }],
+        paths
+      };
+      dl(new Blob([JSON.stringify(spec, null, 2)], { type: "application/json" }), `openapi-spec-${Date.now()}.json`);
+      showToast(`Exported OpenAPI 3.0 specification (${Object.keys(paths).length} paths)`);
+    }
+    let _importedIdCounter = 1e4;
+    function handleHarImport(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const har = JSON.parse(reader.result);
+          const entries = har.log?.entries || [];
+          if (!entries.length) {
+            showToast("No entries found in HAR file");
+            return;
+          }
+          const importedReqs = entries.map((entry) => {
+            const req = entry.request || {};
+            const res = entry.response || {};
+            const rh = {};
+            (req.headers || []).forEach((h) => rh[h.name.toLowerCase()] = h.value);
+            const resh = {};
+            (res.headers || []).forEach((h) => resh[h.name.toLowerCase()] = h.value);
+            let resBody = null;
+            if (res.content?.text) {
+              try {
+                resBody = JSON.parse(res.content.text);
+              } catch (_) {
+                resBody = res.content.text;
+              }
+            }
+            return {
+              id: ++_importedIdCounter,
+              type: "fetch",
+              method: (req.method || "GET").toUpperCase(),
+              url: req.url || "",
+              requestHeaders: rh,
+              requestBody: req.postData?.text || null,
+              timestamp: new Date(entry.startedDateTime || Date.now()).getTime(),
+              statusCode: res.status || 200,
+              statusText: res.statusText || "OK",
+              responseTime: Math.round(entry.time || 1),
+              responseHeaders: resh,
+              responseBody: resBody,
+              error: null,
+              imported: true
+            };
+          });
+          importRequests(importedReqs.map((r) => ({ ...r, id: "har_" + r.id + "_" + Date.now().toString(36) }))).then(() => {
+            showToast(`Imported ${importedReqs.length} requests from HAR`);
+          });
+        } catch (_err) {
+          showToast("Invalid HAR file: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+    function openHeaderRulesModal() {
+      chrome.runtime.sendMessage({ action: "getHeaderRules" }, (res) => {
+        state.headerRules = res?.headerRules || [];
+        renderHeaderRulesList();
+        els.headerRulesModal.classList.remove("hidden");
+      });
+    }
+    function closeHeaderRulesModal() {
+      els.headerRulesModal.classList.add("hidden");
+    }
+    function renderHeaderRulesList() {
+      if (!state.headerRules.length) {
+        els.headerRulesList.innerHTML = `<div class="mocks-empty">No header rewriter rules. Add one below.</div>`;
+        return;
+      }
+      els.headerRulesList.innerHTML = state.headerRules.map((r) => `
+    <div class="header-rule-item${r.enabled ? "" : " disabled"}">
       <label class="mock-toggle-wrap">
-        <input type="checkbox" class="header-toggle-input" data-id="${e.id}" ${e.enabled?"checked":""} />
+        <input type="checkbox" class="header-toggle-input" data-id="${r.id}" ${r.enabled ? "checked" : ""} />
         <span class="mock-toggle-track"></span>
       </label>
       <div class="header-rule-info">
-        <span class="header-rule-action">${e.action}</span> <strong>${h(e.headerName)}</strong>: ${h(e.headerValue||"(removed)")}
-        <div class="header-rule-pattern">Pattern: ${h(e.pattern)} [${e.method}]</div>
+        <span class="header-rule-action">${r.action}</span> <strong>${escHtml(r.headerName)}</strong>: ${escHtml(r.headerValue || "(removed)")}
+        <div class="header-rule-pattern">Pattern: ${escHtml(r.pattern)} [${r.method}]</div>
       </div>
-      <button class="mock-delete header-rule-delete" data-id="${e.id}">\xD7</button>
+      <button class="mock-delete header-rule-delete" data-id="${r.id}">\xD7</button>
     </div>
-  `).join(""),o.headerRulesList.querySelectorAll(".header-toggle-input").forEach(e=>{e.addEventListener("change",()=>{chrome.runtime.sendMessage({action:"toggleHeaderRule",id:Number(e.dataset.id)},t=>{s.headerRules=t?.headerRules||s.headerRules,fe()})})}),o.headerRulesList.querySelectorAll(".header-rule-delete").forEach(e=>{e.addEventListener("click",()=>{chrome.runtime.sendMessage({action:"removeHeaderRule",id:Number(e.dataset.id)},t=>{s.headerRules=t?.headerRules||s.headerRules,fe(),v("Header rule removed")})})})}function ws(){let e=o.headerRulePattern.value.trim(),t=o.headerRuleName.value.trim();if(!e||!t)return v("Pattern and Header Name required");let n=o.headerRuleAction.value,a=o.headerRuleMethod.value,i=o.headerRuleMatchType.value,c=o.headerRuleValue.value.trim();chrome.runtime.sendMessage({action:"addHeaderRule",rule:{action:n,method:a,matchType:i,pattern:e,headerName:t,headerValue:c}},d=>{s.headerRules=d?.headerRules||s.headerRules,o.headerRulePattern.value="",o.headerRuleName.value="",o.headerRuleValue.value="",fe(),v("Header rule saved & active")})}function Ct(){o.auditModal.classList.remove("hidden")}function Et(){o.auditModal.classList.add("hidden")}async function Ls(){let e=s.all.filter(a=>a.type==="fetch"||a.type==="xhr");if(!e.length)return v("No captured requests to scan");Qe(o.auditContent),o.auditContent.appendChild(re("div",{class:"empty"},[re("p",{text:`\u26A1 Scanning ${e.length} captured network endpoints for OWASP vulnerabilities & secret leaks...`})])),o.startAuditBtn.disabled=!0;let t=e.slice(0,15).map(a=>({method:a.method,url:a.url,statusCode:a.statusCode,requestHeaders:ue(a.requestHeaders),responseHeaders:ue(a.responseHeaders),responseSnippet:Xe(a.responseBody,500)})),n=`Perform a thorough Network Security & OWASP Vulnerability Audit on these captured HTTP endpoints.
+  `).join("");
+      els.headerRulesList.querySelectorAll(".header-toggle-input").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          chrome.runtime.sendMessage({ action: "toggleHeaderRule", id: Number(cb.dataset.id) }, (res) => {
+            state.headerRules = res?.headerRules || state.headerRules;
+            renderHeaderRulesList();
+          });
+        });
+      });
+      els.headerRulesList.querySelectorAll(".header-rule-delete").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          chrome.runtime.sendMessage({ action: "removeHeaderRule", id: Number(btn.dataset.id) }, (res) => {
+            state.headerRules = res?.headerRules || state.headerRules;
+            renderHeaderRulesList();
+            showToast("Header rule removed");
+          });
+        });
+      });
+    }
+    function saveHeaderRule() {
+      const pattern = els.headerRulePattern.value.trim();
+      const name = els.headerRuleName.value.trim();
+      if (!pattern || !name) return showToast("Pattern and Header Name required");
+      const action = els.headerRuleAction.value;
+      const method = els.headerRuleMethod.value;
+      const matchType = els.headerRuleMatchType.value;
+      const value = els.headerRuleValue.value.trim();
+      chrome.runtime.sendMessage({
+        action: "addHeaderRule",
+        rule: { action, method, matchType, pattern, headerName: name, headerValue: value }
+      }, (res) => {
+        state.headerRules = res?.headerRules || state.headerRules;
+        els.headerRulePattern.value = "";
+        els.headerRuleName.value = "";
+        els.headerRuleValue.value = "";
+        renderHeaderRulesList();
+        showToast("Header rule saved & active");
+      });
+    }
+    function openAuditModal() {
+      els.auditModal.classList.remove("hidden");
+    }
+    function closeAuditModal() {
+      els.auditModal.classList.add("hidden");
+    }
+    async function runAiSecurityAudit() {
+      const apiReqs = state.all.filter((r) => r.type === "fetch" || r.type === "xhr");
+      if (!apiReqs.length) return showToast("No captured requests to scan");
+      clearEl(els.auditContent);
+      els.auditContent.appendChild(el("div", { class: "empty" }, [el("p", { text: `\u26A1 Scanning ${apiReqs.length} captured network endpoints for OWASP vulnerabilities & secret leaks...` })]));
+      els.startAuditBtn.disabled = true;
+      const sampleData = apiReqs.slice(0, 15).map((r) => ({
+        method: r.method,
+        url: r.url,
+        statusCode: r.statusCode,
+        requestHeaders: redactHeaders(r.requestHeaders),
+        responseHeaders: redactHeaders(r.responseHeaders),
+        responseSnippet: limitAiValue(r.responseBody, 500)
+      }));
+      const prompt2 = `Perform a thorough Network Security & OWASP Vulnerability Audit on these captured HTTP endpoints.
 Analyze for:
 1. Exposed Secrets & Tokens (JWTs, API Keys, Passwords)
 2. Missing Security Headers (CSP, HSTS, CORS Access-Control-Allow-Origin: *)
@@ -342,68 +3346,560 @@ Format your findings clearly using Markdown with severity badges:
 ### \u{1F4A1} Security Hardening Tips
 
 Captured Traffic Data:
-`+ut(JSON.stringify(t,null,2));chrome.runtime.sendMessage({action:"aiCompletion",provider:"gemini",apiKey:"",model:"gemini-3.8-flash",messages:[{role:"user",content:n}]},a=>{if(o.startAuditBtn.disabled=!1,chrome.runtime.lastError||!a?.ok){o.auditContent.innerHTML=`<div class="error-banner">Audit Error: ${h(a?.error||"Failed to complete security audit. Ensure API key is configured in Settings.")}</div>`;return}o.auditContent.innerHTML=tt(a.result.reply)})}function Bs(){let e=document.getElementById("runAllTestsBtn");e&&e.addEventListener("click",gs);let t=document.getElementById("exportK6Btn");t&&t.addEventListener("click",vs);let n=document.getElementById("addToCollectionBtn");n&&n.addEventListener("click",()=>M("addToCollection",F()));let a=document.getElementById("openApiWorkspaceBtn");a&&a.addEventListener("click",()=>M("switchModule","api"));let i=document.getElementById("jsonPathInput");if(i){let f=null;i.addEventListener("input",()=>{clearTimeout(f),f=setTimeout(()=>{s.jsonPathQuery=i.value;let r=s.all.find(b=>String(b.id)===String(s.selectedId));if(!r)return;let u=r.responseBody||r.requestBody;if(typeof u=="string")try{u=JSON.parse(u)}catch{return}let p="",y=i.value.trim();if(y&&w)try{let b=w.jsonPath(u,y);p=`<div class="jsonpath-count">${b.length} result${b.length===1?"":"s"}</div><div class="code">${h(_(JSON.stringify(b.length===1?b[0]:b,null,2)))}</div>`}catch(b){p=`<div class="error-banner">${h(String(b.message||b))}</div>`}let m=o.tabPanels.querySelector(".jsonpath-result");if(!p){m&&m.remove();return}m||(m=document.createElement("div"),m.className="jsonpath-result",i.closest(".jsonpath-bar").insertAdjacentElement("afterend",m)),m.innerHTML=p},120)}),document.getElementById("jsonPathCopyBtn")?.addEventListener("click",()=>{let r=o.tabPanels.querySelector(".jsonpath-result .code")?.textContent||"";if(!r)return v("Run a JSONPath query first");navigator.clipboard.writeText(r).then(()=>v("Result copied")).catch(()=>Oe(r))})}let c=document.getElementById("refreshStorageBtn");c&&c.addEventListener("click",z);let d=document.getElementById("clearCookiesBtn");d&&d.addEventListener("click",ks),s.tab==="storage"&&z()}function me(e){if(!e||e.type!=="fetch"&&e.type!=="xhr")return!1;let t=String(e.error||"").toLowerCase();if(t.includes("cors")||t.includes("access-control"))return!0;let n=(()=>{try{return new URL(e.url,s.tabUrl||void 0).origin}catch{return""}})(),a=ct();if(!n||!a||n===a||e.mocked)return!1;if(e.statusCode===0&&(t.includes("failed to fetch")||t.includes("network error")))return!0;let i=e.responseHeaders?.["access-control-allow-origin"];return!!(e.statusCode&&Object.keys(e.responseHeaders||{}).length&&!i&&e.responseType!=="opaque")}function xs(e){if(!me(e))return"";let t=e.responseHeaders?.["access-control-allow-origin"],n=e.responseHeaders?.["access-control-allow-methods"],a=e.responseHeaders?.["access-control-allow-headers"],i=[];return t||i.push("Access-Control-Allow-Origin"),n||i.push("Access-Control-Allow-Methods"),a||i.push("Access-Control-Allow-Headers"),`<div class="cors-panel">
+` + redactForAi(JSON.stringify(sampleData, null, 2));
+      chrome.runtime.sendMessage({
+        action: "aiCompletion",
+        provider: "gemini",
+        apiKey: "",
+        model: "gemini-3.8-flash",
+        messages: [{ role: "user", content: prompt2 }]
+      }, (res) => {
+        els.startAuditBtn.disabled = false;
+        if (chrome.runtime.lastError || !res?.ok) {
+          els.auditContent.innerHTML = `<div class="error-banner">Audit Error: ${escHtml(res?.error || "Failed to complete security audit. Ensure API key is configured in Settings.")}</div>`;
+          return;
+        }
+        els.auditContent.innerHTML = renderMarkdown(res.result.reply);
+      });
+    }
+    function bindTabEvents() {
+      const runBtn = document.getElementById("runAllTestsBtn");
+      if (runBtn) runBtn.addEventListener("click", runTestSuite);
+      const k6Btn = document.getElementById("exportK6Btn");
+      if (k6Btn) k6Btn.addEventListener("click", exportK6Script);
+      const addColBtn = document.getElementById("addToCollectionBtn");
+      if (addColBtn) addColBtn.addEventListener("click", () => emit("addToCollection", selectedRequests()));
+      const openWsBtn = document.getElementById("openApiWorkspaceBtn");
+      if (openWsBtn) openWsBtn.addEventListener("click", () => emit("switchModule", "api"));
+      const jp = document.getElementById("jsonPathInput");
+      if (jp) {
+        let timer = null;
+        jp.addEventListener("input", () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            state.jsonPathQuery = jp.value;
+            const req = state.all.find((r) => String(r.id) === String(state.selectedId));
+            if (!req) return;
+            let obj = req.responseBody || req.requestBody;
+            if (typeof obj === "string") {
+              try {
+                obj = JSON.parse(obj);
+              } catch (_) {
+                return;
+              }
+            }
+            let html = "";
+            const q = jp.value.trim();
+            if (q && Lib) {
+              try {
+                const res = Lib.jsonPath(obj, q);
+                html = `<div class="jsonpath-count">${res.length} result${res.length === 1 ? "" : "s"}</div><div class="code">${escHtml(maybeMask(JSON.stringify(res.length === 1 ? res[0] : res, null, 2)))}</div>`;
+              } catch (err2) {
+                html = `<div class="error-banner">${escHtml(String(err2.message || err2))}</div>`;
+              }
+            }
+            let box = els.tabPanels.querySelector(".jsonpath-result");
+            if (!html) {
+              if (box) box.remove();
+              return;
+            }
+            if (!box) {
+              box = document.createElement("div");
+              box.className = "jsonpath-result";
+              jp.closest(".jsonpath-bar").insertAdjacentElement("afterend", box);
+            }
+            box.innerHTML = html;
+          }, 120);
+        });
+        document.getElementById("jsonPathCopyBtn")?.addEventListener("click", () => {
+          const txt = els.tabPanels.querySelector(".jsonpath-result .code")?.textContent || "";
+          if (!txt) return showToast("Run a JSONPath query first");
+          navigator.clipboard.writeText(txt).then(() => showToast("Result copied")).catch(() => fallbackCopyText(txt));
+        });
+      }
+      const refStore = document.getElementById("refreshStorageBtn");
+      if (refStore) refStore.addEventListener("click", refreshStorageView);
+      const clrCook = document.getElementById("clearCookiesBtn");
+      if (clrCook) clrCook.addEventListener("click", clearDomainCookies);
+      if (state.tab === "storage") {
+        refreshStorageView();
+      }
+    }
+    function isCorsError(r) {
+      if (!r || r.type !== "fetch" && r.type !== "xhr") return false;
+      const errStr = String(r.error || "").toLowerCase();
+      if (errStr.includes("cors") || errStr.includes("access-control")) return true;
+      const origin = (() => {
+        try {
+          return new URL(r.url, state.tabUrl || void 0).origin;
+        } catch (_) {
+          return "";
+        }
+      })();
+      const pageOrigin = pageOriginOf();
+      if (!origin || !pageOrigin || origin === pageOrigin) return false;
+      if (r.mocked) return false;
+      if (r.statusCode === 0 && (errStr.includes("failed to fetch") || errStr.includes("network error"))) return true;
+      const acao = r.responseHeaders?.["access-control-allow-origin"];
+      if (r.statusCode && Object.keys(r.responseHeaders || {}).length && !acao && r.responseType !== "opaque") return true;
+      return false;
+    }
+    function buildCorsPanel(r) {
+      if (!isCorsError(r)) return "";
+      const acao = r.responseHeaders?.["access-control-allow-origin"];
+      const acam = r.responseHeaders?.["access-control-allow-methods"];
+      const acah = r.responseHeaders?.["access-control-allow-headers"];
+      const missing = [];
+      if (!acao) missing.push("Access-Control-Allow-Origin");
+      if (!acam) missing.push("Access-Control-Allow-Methods");
+      if (!acah) missing.push("Access-Control-Allow-Headers");
+      return `<div class="cors-panel">
     <h4>\u26A0\uFE0F CORS Issue Detected</h4>
-    ${i.length?`<p><strong>Missing response headers:</strong> ${i.map(c=>`<code>${c}</code>`).join(", ")}</p>`:""}
+    ${missing.length ? `<p><strong>Missing response headers:</strong> ${missing.map((h) => `<code>${h}</code>`).join(", ")}</p>` : ""}
     <p><strong>Fix (server-side):</strong></p>
     <pre class="cors-fix">Access-Control-Allow-Origin: *
 Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
 Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With</pre>
     <p style="font-size:11px;color:var(--text-2)">If you control the server, add these headers to your response (or to the OPTIONS preflight response). For development, consider a CORS proxy or browser extension.</p>
-  </div>`}async function Ts(){try{let e=await chrome.storage.local.get(["__annotations","__envVars","__sessions","__alertRules","__alertHistory","__pinned","__openapiSpec"]);e.__annotations&&(s.annotations=e.__annotations),e.__envVars&&(s.envVars=e.__envVars),Array.isArray(e.__sessions)&&(s.sessions=e.__sessions),Array.isArray(e.__alertRules)&&(s.alertRules=e.__alertRules),Array.isArray(e.__alertHistory)&&(s.alertHistory=e.__alertHistory),Array.isArray(e.__pinned)&&e.__pinned.forEach(t=>s.pinnedIds.add(String(t))),e.__openapiSpec&&(s.openapiSpec=e.__openapiSpec),s.listHash="",C(),M("persistedLoaded")}catch{}}function he(e){if(!e||typeof e!="string")return e;let t=s.envVars.envs?.[s.envVars.active]||{};return e.replace(/\{\{([^}]+)\}\}/g,(n,a)=>t[a.trim()]??`{{${a}}}`)}function Rt(){Je(),l("envModal")?.classList.remove("hidden")}function ye(){l("envModal")?.classList.add("hidden")}function Je(){let{active:e,envs:t}=s.envVars,n=l("envActiveSelect");n&&(n.innerHTML=Object.keys(t).map(a=>`<option${a===e?" selected":""}>${h(a)}</option>`).join(""),n.onchange=()=>{s.envVars.active=n.value,ge()}),ge()}function ge(){let e=l("envVarsBody");if(!e)return;let t=s.envVars.envs?.[s.envVars.active]||{},n=a=>/secret|token|key|password|passwd|auth|credential/i.test(a);e.innerHTML=Object.entries(t).map(([a,i])=>`
+  </div>`;
+    }
+    async function loadPersistedData() {
+      try {
+        const d = await chrome.storage.local.get(["__annotations", "__envVars", "__sessions", "__alertRules", "__alertHistory", "__pinned", "__openapiSpec"]);
+        if (d.__annotations) state.annotations = d.__annotations;
+        if (d.__envVars) state.envVars = d.__envVars;
+        if (Array.isArray(d.__sessions)) state.sessions = d.__sessions;
+        if (Array.isArray(d.__alertRules)) state.alertRules = d.__alertRules;
+        if (Array.isArray(d.__alertHistory)) state.alertHistory = d.__alertHistory;
+        if (Array.isArray(d.__pinned)) d.__pinned.forEach((id) => state.pinnedIds.add(String(id)));
+        if (d.__openapiSpec) state.openapiSpec = d.__openapiSpec;
+        state.listHash = "";
+        renderList();
+        emit("persistedLoaded");
+      } catch (_) {
+      }
+    }
+    function applyEnvVars(text) {
+      if (!text || typeof text !== "string") return text;
+      const vars = state.envVars.envs?.[state.envVars.active] || {};
+      return text.replace(/\{\{([^}]+)\}\}/g, (_, key) => vars[key.trim()] ?? `{{${key}}}`);
+    }
+    function openEnvModal() {
+      renderEnvModal();
+      $("envModal")?.classList.remove("hidden");
+    }
+    function closeEnvModal() {
+      $("envModal")?.classList.add("hidden");
+    }
+    function renderEnvModal() {
+      const { active, envs } = state.envVars;
+      const sel = $("envActiveSelect");
+      if (sel) {
+        sel.innerHTML = Object.keys(envs).map((e) => `<option${e === active ? " selected" : ""}>${escHtml(e)}</option>`).join("");
+        sel.onchange = () => {
+          state.envVars.active = sel.value;
+          renderEnvVarsTable();
+        };
+      }
+      renderEnvVarsTable();
+    }
+    function renderEnvVarsTable() {
+      const tbody = $("envVarsBody");
+      if (!tbody) return;
+      const vars = state.envVars.envs?.[state.envVars.active] || {};
+      const isSecret = (k) => /secret|token|key|password|passwd|auth|credential/i.test(k);
+      tbody.innerHTML = Object.entries(vars).map(([k, v]) => `
     <tr>
-      <td><input class="env-key-input field-input" type="text" value="${x(a)}" data-orig="${x(a)}" /></td>
-      <td><input class="env-val-input field-input" type="${n(a)?"password":"text"}" value="${x(i)}" title="${n(a)?"Secret \u2014 masked":""}" /></td>
-      <td><button class="btn danger env-del-btn" data-key="${x(a)}">\xD7</button></td>
-    </tr>`).join(""),e.querySelectorAll(".env-del-btn").forEach(a=>{a.onclick=()=>{delete s.envVars.envs[s.envVars.active][a.dataset.key],ge()}})}document.addEventListener("DOMContentLoaded",()=>{l("envModalClose")?.addEventListener("click",ye),l("envModalCancel")?.addEventListener("click",ye),l("envModal")?.addEventListener("click",e=>{e.target===l("envModal")&&ye()}),l("envAddBtn")?.addEventListener("click",()=>{let e=l("envNewName")?.value.trim();if(!e)return v("Enter environment name");s.envVars.envs[e]={},s.envVars.active=e,l("envNewName").value="",Je()}),l("envDeleteEnvBtn")?.addEventListener("click",()=>{let{active:e,envs:t}=s.envVars;if(Object.keys(t).length<=1)return v("Cannot delete the only environment");delete t[e],s.envVars.active=Object.keys(t)[0],Je()}),l("envAddVarBtn")?.addEventListener("click",()=>{s.envVars.envs[s.envVars.active]||(s.envVars.envs[s.envVars.active]={}),s.envVars.envs[s.envVars.active].new_variable="",ge()}),l("envSaveBtn")?.addEventListener("click",()=>{let e=l("envVarsBody"),t={};e?.querySelectorAll("tr").forEach(n=>{let a=n.querySelector(".env-key-input")?.value.trim(),i=n.querySelector(".env-val-input")?.value??"";a&&(t[a]=i)}),s.envVars.envs[s.envVars.active]=t,chrome.storage.local.set({__envVars:s.envVars}).catch(()=>{}),v("Environment saved"),ye()})});function Mt(){Fe(),l("sessionsModal")?.classList.remove("hidden")}function ve(){l("sessionsModal")?.classList.add("hidden")}function Fe(){let e=l("sessionsList");if(e){if(!s.sessions.length){e.innerHTML='<div class="empty" style="padding:20px;height:auto"><p>No saved sessions</p><small>Capture requests then click "Save Current"</small></div>';return}e.innerHTML=s.sessions.map((t,n)=>`
+      <td><input class="env-key-input field-input" type="text" value="${escAttr(k)}" data-orig="${escAttr(k)}" /></td>
+      <td><input class="env-val-input field-input" type="${isSecret(k) ? "password" : "text"}" value="${escAttr(v)}" title="${isSecret(k) ? "Secret \u2014 masked" : ""}" /></td>
+      <td><button class="btn danger env-del-btn" data-key="${escAttr(k)}">\xD7</button></td>
+    </tr>`).join("");
+      tbody.querySelectorAll(".env-del-btn").forEach((btn) => {
+        btn.onclick = () => {
+          delete state.envVars.envs[state.envVars.active][btn.dataset.key];
+          renderEnvVarsTable();
+        };
+      });
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+      $("envModalClose")?.addEventListener("click", closeEnvModal);
+      $("envModalCancel")?.addEventListener("click", closeEnvModal);
+      $("envModal")?.addEventListener("click", (e) => {
+        if (e.target === $("envModal")) closeEnvModal();
+      });
+      $("envAddBtn")?.addEventListener("click", () => {
+        const name = $("envNewName")?.value.trim();
+        if (!name) return showToast("Enter environment name");
+        state.envVars.envs[name] = {};
+        state.envVars.active = name;
+        $("envNewName").value = "";
+        renderEnvModal();
+      });
+      $("envDeleteEnvBtn")?.addEventListener("click", () => {
+        const { active, envs } = state.envVars;
+        if (Object.keys(envs).length <= 1) return showToast("Cannot delete the only environment");
+        delete envs[active];
+        state.envVars.active = Object.keys(envs)[0];
+        renderEnvModal();
+      });
+      $("envAddVarBtn")?.addEventListener("click", () => {
+        if (!state.envVars.envs[state.envVars.active]) state.envVars.envs[state.envVars.active] = {};
+        state.envVars.envs[state.envVars.active]["new_variable"] = "";
+        renderEnvVarsTable();
+      });
+      $("envSaveBtn")?.addEventListener("click", () => {
+        const tbody = $("envVarsBody");
+        const newVars = {};
+        tbody?.querySelectorAll("tr").forEach((tr) => {
+          const k = tr.querySelector(".env-key-input")?.value.trim();
+          const v = tr.querySelector(".env-val-input")?.value ?? "";
+          if (k) newVars[k] = v;
+        });
+        state.envVars.envs[state.envVars.active] = newVars;
+        chrome.storage.local.set({ __envVars: state.envVars }).catch(() => {
+        });
+        showToast("Environment saved");
+        closeEnvModal();
+      });
+    });
+    function openSessionsModal() {
+      renderSessionsList();
+      $("sessionsModal")?.classList.remove("hidden");
+    }
+    function closeSessionsModal() {
+      $("sessionsModal")?.classList.add("hidden");
+    }
+    function renderSessionsList() {
+      const container = $("sessionsList");
+      if (!container) return;
+      if (!state.sessions.length) {
+        container.innerHTML = `<div class="empty" style="padding:20px;height:auto"><p>No saved sessions</p><small>Capture requests then click "Save Current"</small></div>`;
+        return;
+      }
+      container.innerHTML = state.sessions.map((s, i) => `
     <div class="session-item">
       <div class="session-info">
-        <strong>${h(t.name)}</strong>
-        <span>${t.requests.length} req \xB7 ${new Date(t.timestamp).toLocaleString()}</span>
+        <strong>${escHtml(s.name)}</strong>
+        <span>${s.requests.length} req \xB7 ${new Date(s.timestamp).toLocaleString()}</span>
       </div>
       <div style="display:flex;gap:4px">
-        <button class="btn" data-session-load="${n}">Load</button>
-        <button class="btn" data-session-export="${n}" title="Download as JSON">\u2B07</button>
-        <button class="btn danger" data-session-del="${n}">\xD7</button>
+        <button class="btn" data-session-load="${i}">Load</button>
+        <button class="btn" data-session-export="${i}" title="Download as JSON">\u2B07</button>
+        <button class="btn danger" data-session-del="${i}">\xD7</button>
       </div>
-    </div>`).join(""),e.querySelectorAll("[data-session-load]").forEach(t=>{t.onclick=()=>{let n=parseInt(t.dataset.sessionLoad,10),a=s.sessions[n],i=s.all.length?confirm(`Replace the current ${s.all.length} captured requests with session "${a.name}"?
+    </div>`).join("");
+      container.querySelectorAll("[data-session-load]").forEach((btn) => {
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.sessionLoad, 10);
+          const sess = state.sessions[idx];
+          const replace = state.all.length ? confirm(`Replace the current ${state.all.length} captured requests with session "${sess.name}"?
 
-Cancel = merge instead.`):!0;Te(a.requests.map(c=>({...c,_seq:0})),i).then(()=>{v(`Loaded: ${a.name}`),ve()})}}),e.querySelectorAll("[data-session-export]").forEach(t=>{t.onclick=()=>{let n=s.sessions[parseInt(t.dataset.sessionExport,10)];O(new Blob([JSON.stringify({exportedAt:new Date().toISOString(),session:n.name,count:n.requests.length,requests:n.requests},null,2)],{type:"application/json"}),`session-${n.name.replace(/[^\w-]+/g,"_")}.json`)}}),e.querySelectorAll("[data-session-del]").forEach(t=>{t.onclick=()=>{let n=parseInt(t.dataset.sessionDel,10);s.sessions.splice(n,1),chrome.storage.local.set({__sessions:s.sessions}).catch(()=>{}),Fe(),v("Session deleted")}})}}document.addEventListener("DOMContentLoaded",()=>{l("sessionsModalClose")?.addEventListener("click",ve),l("sessionsModalClose2")?.addEventListener("click",ve),l("sessionsModal")?.addEventListener("click",e=>{e.target===l("sessionsModal")&&ve()}),l("saveSessionBtn")?.addEventListener("click",()=>{let e=l("sessionNameInput")?.value.trim()||`Session \u2013 ${new Date().toLocaleString()}`;if(!s.all.length)return v("Nothing to save \u2014 capture some requests first");let t={name:e,timestamp:Date.now(),pageUrl:s.tabUrl||"",env:s.envVars.active,requests:[...s.all]};s.sessions.unshift(t),s.sessions.length>20&&(s.sessions.length=20),chrome.storage.local.set({__sessions:s.sessions}).catch(()=>{}),l("sessionNameInput")&&(l("sessionNameInput").value=""),v(`Saved: ${e}`),Fe()})});function qt(){Ve(),l("alertRulesModal")?.classList.remove("hidden")}function be(){l("alertRulesModal")?.classList.add("hidden")}function Ve(){let e=l("alertRulesList");if(e){if(!s.alertRules.length){e.innerHTML='<div class="mocks-empty">No rules yet. Add one above.</div>';return}e.innerHTML=s.alertRules.map(t=>`
+Cancel = merge instead.`) : true;
+          importRequests(sess.requests.map((r) => ({ ...r, _seq: 0 })), replace).then(() => {
+            showToast(`Loaded: ${sess.name}`);
+            closeSessionsModal();
+          });
+        };
+      });
+      container.querySelectorAll("[data-session-export]").forEach((btn) => {
+        btn.onclick = () => {
+          const s = state.sessions[parseInt(btn.dataset.sessionExport, 10)];
+          dl(new Blob([JSON.stringify({ exportedAt: (/* @__PURE__ */ new Date()).toISOString(), session: s.name, count: s.requests.length, requests: s.requests }, null, 2)], { type: "application/json" }), `session-${s.name.replace(/[^\w-]+/g, "_")}.json`);
+        };
+      });
+      container.querySelectorAll("[data-session-del]").forEach((btn) => {
+        btn.onclick = () => {
+          const idx = parseInt(btn.dataset.sessionDel, 10);
+          state.sessions.splice(idx, 1);
+          chrome.storage.local.set({ __sessions: state.sessions }).catch(() => {
+          });
+          renderSessionsList();
+          showToast("Session deleted");
+        };
+      });
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+      $("sessionsModalClose")?.addEventListener("click", closeSessionsModal);
+      $("sessionsModalClose2")?.addEventListener("click", closeSessionsModal);
+      $("sessionsModal")?.addEventListener("click", (e) => {
+        if (e.target === $("sessionsModal")) closeSessionsModal();
+      });
+      $("saveSessionBtn")?.addEventListener("click", () => {
+        const name = $("sessionNameInput")?.value.trim() || `Session \u2013 ${(/* @__PURE__ */ new Date()).toLocaleString()}`;
+        if (!state.all.length) return showToast("Nothing to save \u2014 capture some requests first");
+        const session = { name, timestamp: Date.now(), pageUrl: state.tabUrl || "", env: state.envVars.active, requests: [...state.all] };
+        state.sessions.unshift(session);
+        if (state.sessions.length > 20) state.sessions.length = 20;
+        chrome.storage.local.set({ __sessions: state.sessions }).catch(() => {
+        });
+        if ($("sessionNameInput")) $("sessionNameInput").value = "";
+        showToast(`Saved: ${name}`);
+        renderSessionsList();
+      });
+    });
+    function openAlertRulesModal() {
+      renderAlertRulesList();
+      $("alertRulesModal")?.classList.remove("hidden");
+    }
+    function closeAlertRulesModal() {
+      $("alertRulesModal")?.classList.add("hidden");
+    }
+    function renderAlertRulesList() {
+      const container = $("alertRulesList");
+      if (!container) return;
+      if (!state.alertRules.length) {
+        container.innerHTML = `<div class="mocks-empty">No rules yet. Add one above.</div>`;
+        return;
+      }
+      container.innerHTML = state.alertRules.map((r) => `
     <div class="alert-rule-item">
-      <span class="sev sev-${t.severity||"medium"}">${t.severity||"medium"}</span>
+      <span class="sev sev-${r.severity || "medium"}">${r.severity || "medium"}</span>
       <div style="flex:1;min-width:0">
-        <strong>${t.condition}</strong>${t.urlContains?` \xB7 URL contains "${h(t.urlContains)}"`:""}
-        ${t.bodyText?` \xB7 body contains "${h(t.bodyText)}"`:""}
+        <strong>${r.condition}</strong>${r.urlContains ? ` \xB7 URL contains "${escHtml(r.urlContains)}"` : ""}
+        ${r.bodyText ? ` \xB7 body contains "${escHtml(r.bodyText)}"` : ""}
       </div>
-      <button class="btn danger" data-alert-del="${t.id}">\xD7</button>
-    </div>`).join(""),Es(),e.querySelectorAll("[data-alert-del]").forEach(t=>{t.onclick=()=>{s.alertRules=s.alertRules.filter(n=>n.id!==t.dataset.alertDel),chrome.storage.local.set({__alertRules:s.alertRules}).catch(()=>{}),Ve()}})}}document.addEventListener("DOMContentLoaded",()=>{l("alertRulesModalClose")?.addEventListener("click",be),l("alertRulesModalClose2")?.addEventListener("click",be),l("alertRulesModal")?.addEventListener("click",n=>{n.target===l("alertRulesModal")&&be()});let e=l("alertRuleCondition"),t=l("alertRuleBodyText");e?.addEventListener("change",()=>{t&&(t.style.display=e.value==="bodyContains"?"":"none")}),l("alertAddRuleBtn")?.addEventListener("click",()=>{let n=l("alertRuleUrl")?.value.trim()||"",a=l("alertRuleCondition")?.value||"4xx",i=a==="bodyContains"&&l("alertRuleBodyText")?.value.trim()||"",c=l("alertRuleSeverity")?.value||"medium",d={id:String(Date.now()),urlContains:n,condition:a,bodyText:i,severity:c};s.alertRules.push(d),chrome.storage.local.set({__alertRules:s.alertRules}).catch(()=>{}),l("alertRuleUrl")&&(l("alertRuleUrl").value=""),Ve(),v("Alert rule added")})});function Cs(e){if(s.alertRules.length){for(let t of e)if(!s.alertFiredIds.has(String(t.id)))for(let n of s.alertRules){if(n.urlContains&&!t.url?.toLowerCase().includes(n.urlContains.toLowerCase()))continue;let a=!1;if(n.condition==="4xx"?a=t.statusCode>=400&&t.statusCode<500:n.condition==="5xx"?a=t.statusCode>=500:n.condition==="slow"?a=t.responseTime>2e3:n.condition==="cors"?a=me(t):n.condition==="bodyContains"&&n.bodyText&&(a=(typeof t.responseBody=="string"?t.responseBody:JSON.stringify(t.responseBody||"")).toLowerCase().includes(n.bodyText.toLowerCase())),a){s.alertFiredIds.add(String(t.id));let i=(()=>{try{return new URL(t.url).pathname}catch{return t.url||""}})(),c=n.severity||"medium",d=`${n.condition.toUpperCase()} matched \u2014 ${i}`;At(`\u{1F514} [${c.toUpperCase()}] ${d}`,c),rt("alert",`\u{1F514} ${d}`,t.id),s.alertHistory.unshift({ts:Date.now(),severity:c,msg:d,requestId:String(t.id),url:t.url}),s.alertHistory.length>100&&(s.alertHistory.length=100),chrome.storage.local.set({__alertHistory:s.alertHistory}).catch(()=>{}),M("alert",s.alertHistory[0]);break}}}}function At(e,t="medium"){let n=l("alertBanner"),a=l("alertBannerText");!n||!a||(a.textContent=e,n.className="alert-banner sev-bg-"+t,clearTimeout(n._timer),n._timer=setTimeout(()=>n.classList.add("hidden"),t==="critical"?15e3:8e3))}function Es(){let e=l("alertHistoryList");if(e){if(!s.alertHistory.length){e.innerHTML='<div class="mocks-empty">No alerts fired yet.</div>';return}e.innerHTML=s.alertHistory.slice(0,40).map(t=>`<div class="alert-hist-item" data-req="${x(t.requestId||"")}"><span class="sev sev-${t.severity}">${t.severity}</span><span class="alert-hist-time">${new Date(t.ts).toLocaleTimeString()}</span><span class="alert-hist-msg" title="${x(t.url||"")}">${h(t.msg)}</span></div>`).join(""),e.querySelectorAll(".alert-hist-item").forEach(t=>{t.onclick=()=>{let n=t.dataset.req;n&&s.all.some(a=>String(a.id)===n)&&(s.selectedId=n,s.listHash="",be(),M("switchModule","network"),C(),I())}})}}function It(e){let t=e.requestBody&&!["GET","HEAD"].includes(e.method),n=t?typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody):"";return`$headers = @{
-${Object.entries(e.requestHeaders||{}).map(([i,c])=>`  "${i}" = "${c}"`).join(`
-`)}
+      <button class="btn danger" data-alert-del="${r.id}">\xD7</button>
+    </div>`).join("");
+      renderAlertHistory();
+      container.querySelectorAll("[data-alert-del]").forEach((btn) => {
+        btn.onclick = () => {
+          state.alertRules = state.alertRules.filter((r) => r.id !== btn.dataset.alertDel);
+          chrome.storage.local.set({ __alertRules: state.alertRules }).catch(() => {
+          });
+          renderAlertRulesList();
+        };
+      });
+    }
+    document.addEventListener("DOMContentLoaded", () => {
+      $("alertRulesModalClose")?.addEventListener("click", closeAlertRulesModal);
+      $("alertRulesModalClose2")?.addEventListener("click", closeAlertRulesModal);
+      $("alertRulesModal")?.addEventListener("click", (e) => {
+        if (e.target === $("alertRulesModal")) closeAlertRulesModal();
+      });
+      const condSel = $("alertRuleCondition");
+      const bodyInput = $("alertRuleBodyText");
+      condSel?.addEventListener("change", () => {
+        if (bodyInput) bodyInput.style.display = condSel.value === "bodyContains" ? "" : "none";
+      });
+      $("alertAddRuleBtn")?.addEventListener("click", () => {
+        const urlContains = $("alertRuleUrl")?.value.trim() || "";
+        const condition = $("alertRuleCondition")?.value || "4xx";
+        const bodyText = condition === "bodyContains" ? $("alertRuleBodyText")?.value.trim() || "" : "";
+        const severity = $("alertRuleSeverity")?.value || "medium";
+        const rule = { id: String(Date.now()), urlContains, condition, bodyText, severity };
+        state.alertRules.push(rule);
+        chrome.storage.local.set({ __alertRules: state.alertRules }).catch(() => {
+        });
+        if ($("alertRuleUrl")) $("alertRuleUrl").value = "";
+        renderAlertRulesList();
+        showToast("Alert rule added");
+      });
+    });
+    function checkAlertRules(requests) {
+      if (!state.alertRules.length) return;
+      for (const r of requests) {
+        if (state.alertFiredIds.has(String(r.id))) continue;
+        for (const rule of state.alertRules) {
+          if (rule.urlContains && !r.url?.toLowerCase().includes(rule.urlContains.toLowerCase())) continue;
+          let matched = false;
+          if (rule.condition === "4xx") matched = r.statusCode >= 400 && r.statusCode < 500;
+          else if (rule.condition === "5xx") matched = r.statusCode >= 500;
+          else if (rule.condition === "slow") matched = r.responseTime > 2e3;
+          else if (rule.condition === "cors") matched = isCorsError(r);
+          else if (rule.condition === "bodyContains" && rule.bodyText) {
+            const body = typeof r.responseBody === "string" ? r.responseBody : JSON.stringify(r.responseBody || "");
+            matched = body.toLowerCase().includes(rule.bodyText.toLowerCase());
+          }
+          if (matched) {
+            state.alertFiredIds.add(String(r.id));
+            const path = (() => {
+              try {
+                return new URL(r.url).pathname;
+              } catch (_) {
+                return r.url || "";
+              }
+            })();
+            const sev = rule.severity || "medium";
+            const msg = `${rule.condition.toUpperCase()} matched \u2014 ${path}`;
+            fireAlertBanner(`\u{1F514} [${sev.toUpperCase()}] ${msg}`, sev);
+            pushLiveHud("alert", `\u{1F514} ${msg}`, r.id);
+            state.alertHistory.unshift({ ts: Date.now(), severity: sev, msg, requestId: String(r.id), url: r.url });
+            if (state.alertHistory.length > 100) state.alertHistory.length = 100;
+            chrome.storage.local.set({ __alertHistory: state.alertHistory }).catch(() => {
+            });
+            emit("alert", state.alertHistory[0]);
+            break;
+          }
+        }
+      }
+    }
+    function fireAlertBanner(msg, severity = "medium") {
+      const banner = $("alertBanner");
+      const text = $("alertBannerText");
+      if (!banner || !text) return;
+      text.textContent = msg;
+      banner.className = "alert-banner sev-bg-" + severity;
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => banner.classList.add("hidden"), severity === "critical" ? 15e3 : 8e3);
+    }
+    function renderAlertHistory() {
+      const box = $("alertHistoryList");
+      if (!box) return;
+      if (!state.alertHistory.length) {
+        box.innerHTML = '<div class="mocks-empty">No alerts fired yet.</div>';
+        return;
+      }
+      box.innerHTML = state.alertHistory.slice(0, 40).map((h) => `<div class="alert-hist-item" data-req="${escAttr(h.requestId || "")}"><span class="sev sev-${h.severity}">${h.severity}</span><span class="alert-hist-time">${new Date(h.ts).toLocaleTimeString()}</span><span class="alert-hist-msg" title="${escAttr(h.url || "")}">${escHtml(h.msg)}</span></div>`).join("");
+      box.querySelectorAll(".alert-hist-item").forEach((el2) => {
+        el2.onclick = () => {
+          const id = el2.dataset.req;
+          if (id && state.all.some((r) => String(r.id) === id)) {
+            state.selectedId = id;
+            state.listHash = "";
+            closeAlertRulesModal();
+            emit("switchModule", "network");
+            renderList();
+            renderDetail();
+          }
+        };
+      });
+    }
+    function buildPowerShellCode(r) {
+      const hasBody = r.requestBody && !["GET", "HEAD"].includes(r.method);
+      const bodyStr = hasBody ? typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody) : "";
+      const headers = Object.entries(r.requestHeaders || {}).map(([k, v]) => `  "${k}" = "${v}"`).join("\n");
+      return `$headers = @{
+${headers}
 }
-${t?`$body = @'
-${n}
+${hasBody ? `$body = @'
+${bodyStr}
 '@
-`:""}$response = Invoke-RestMethod -Uri "${e.url}" \\
-  -Method ${e.method} \\
-  -Headers $headers${t?` \\
-  -Body $body -ContentType "application/json"`:""}
+` : ""}$response = Invoke-RestMethod -Uri "${r.url}" \\
+  -Method ${r.method} \\
+  -Headers $headers${hasBody ? ' \\\n  -Body $body -ContentType "application/json"' : ""}
 
-$response | ConvertTo-Json -Depth 10`}function Ht(e){let t=e.requestBody&&!["GET","HEAD"].includes(e.method),n=Object.entries(e.requestHeaders||{}).map(([i,c])=>`    "${i}": "${c}",`).join(`
-`),a=t?typeof e.requestBody=="string"?e.requestBody:JSON.stringify(e.requestBody,null,4):"";return`import httpx
+$response | ConvertTo-Json -Depth 10`;
+    }
+    function buildHttpxCode(r) {
+      const hasBody = r.requestBody && !["GET", "HEAD"].includes(r.method);
+      const headers = Object.entries(r.requestHeaders || {}).map(([k, v]) => `    "${k}": "${v}",`).join("\n");
+      const bodyStr = hasBody ? typeof r.requestBody === "string" ? r.requestBody : JSON.stringify(r.requestBody, null, 4) : "";
+      return `import httpx
 import asyncio
 
 async def main():
     headers = {
-${n}
+${headers}
     }
-    ${t?`payload = ${a}
-    `:""}async with httpx.AsyncClient() as client:
-        response = await client.${e.method.toLowerCase()}(
-            "${e.url}",
-            headers=headers,${t?`
-            json=payload,`:""}
+    ${hasBody ? `payload = ${bodyStr}
+    ` : ""}async with httpx.AsyncClient() as client:
+        response = await client.${r.method.toLowerCase()}(
+            "${r.url}",
+            headers=headers,${hasBody ? "\n            json=payload," : ""}
         )
         print(response.status_code)
         print(response.text)
 
-asyncio.run(main())`}window.TDM={state:s,els:o,$:l,on:ee,emit:M,showToast:v,renderList:C,renderDetail:I,refresh:se,scheduleRefresh:we,filterRequests:He,clearAll:xe,togglePause:Le,importRequests:Te,escHtml:h,escAttr:x,section:L,kvBlock:P,fmtBody:St,normUrl:V,tryUrl:pe,shortUrl:ae,statusClassOf:Pe,statusLabel:kt,maybeMask:_,applyEnvVars:he,dl:O,buildCurl:oe,buildFetch:$t,buildPythonCode:yt,buildNodeCode:gt,buildGoCode:vt,buildRustCode:bt,buildTypeScript:mt,buildPhp:ht,buildPowerShellCode:It,buildHttpxCode:Ht,generateTypeScript:pt,generateZodSchema:ft,decodeJwt:Z,isCorsError:me,redactHeaders:ue,prunePayloadForAi:Q,aiRequestData:dt,openEditModal:ne,openMocksModal:Re,mockFromRequest:at,openDiffModal:Ue,openEnvModal:Rt,openSessionsModal:Mt,openAlertRulesModal:qt,openAuditModal:Ct,openHeaderRulesModal:xt,exportJson:nt,exportHar:Ce,exportPostman:Ee,exportOpenApiSpec:Bt,exportSelection:Ye,selectedRequests:F,fireAlertBanner:At,renderMarkdown:tt,limitAiValue:Xe,updateMocksChip:G,selectRequest(e){s.selectedId=e==null?null:String(e),s.listHash="",C(),I();let t=o.list.querySelector(`.request-item[data-id="${CSS.escape(String(e))}"]`);t&&t.scrollIntoView({block:"nearest"})},setOpenApiSpec(e){s.openapiSpec=e||null,chrome.storage.local.set({__openapiSpec:e||null}).catch(()=>{}),X="",I()},setEnvVar(e,t){let n=s.envVars.envs[s.envVars.active]||(s.envVars.envs[s.envVars.active]={});n[e]=t,chrome.storage.local.set({__envVars:s.envVars}).catch(()=>{})},setInspectedTab(e,t=""){e&&(s.tabId=Number(e),t&&(s.tabUrl=String(t)),s.seq=0,s.all=[],s.selectedId=null,s.listHash="",se().then(()=>M("refresh")))},activeEnv(){return s.envVars.envs?.[s.envVars.active]||{}}}})();})();
+asyncio.run(main())`;
+    }
+    window.TDM = {
+      state,
+      els,
+      $,
+      on,
+      emit,
+      showToast,
+      renderList,
+      renderDetail,
+      refresh,
+      scheduleRefresh,
+      filterRequests,
+      clearAll,
+      togglePause,
+      importRequests,
+      escHtml,
+      escAttr,
+      section,
+      kvBlock,
+      fmtBody,
+      normUrl,
+      tryUrl,
+      shortUrl,
+      statusClassOf,
+      statusLabel,
+      maybeMask,
+      applyEnvVars,
+      dl,
+      buildCurl,
+      buildFetch,
+      buildPythonCode,
+      buildNodeCode,
+      buildGoCode,
+      buildRustCode,
+      buildTypeScript,
+      buildPhp,
+      buildPowerShellCode,
+      buildHttpxCode,
+      generateTypeScript,
+      generateZodSchema,
+      decodeJwt,
+      isCorsError,
+      redactHeaders,
+      prunePayloadForAi,
+      aiRequestData,
+      openEditModal,
+      openMocksModal,
+      mockFromRequest,
+      openDiffModal,
+      openEnvModal,
+      openSessionsModal,
+      openAlertRulesModal,
+      openAuditModal,
+      openHeaderRulesModal,
+      exportJson,
+      exportHar,
+      exportPostman,
+      exportOpenApiSpec,
+      exportSelection,
+      selectedRequests,
+      fireAlertBanner,
+      renderMarkdown,
+      limitAiValue,
+      updateMocksChip,
+      selectRequest(id) {
+        state.selectedId = id == null ? null : String(id);
+        state.listHash = "";
+        renderList();
+        renderDetail();
+        const item = els.list.querySelector(`.request-item[data-id="${CSS.escape(String(id))}"]`);
+        if (item) item.scrollIntoView({ block: "nearest" });
+      },
+      setOpenApiSpec(spec) {
+        state.openapiSpec = spec || null;
+        chrome.storage.local.set({ __openapiSpec: spec || null }).catch(() => {
+        });
+        _lastDetailKey = "";
+        renderDetail();
+      },
+      setEnvVar(key, value) {
+        const env = state.envVars.envs[state.envVars.active] || (state.envVars.envs[state.envVars.active] = {});
+        env[key] = value;
+        chrome.storage.local.set({ __envVars: state.envVars }).catch(() => {
+        });
+      },
+      setInspectedTab(tabId, tabUrl = "") {
+        if (!tabId) return;
+        state.tabId = Number(tabId);
+        if (tabUrl) state.tabUrl = String(tabUrl);
+        state.seq = 0;
+        state.all = [];
+        state.selectedId = null;
+        state.listHash = "";
+        refresh().then(() => emit("refresh"));
+      },
+      activeEnv() {
+        return state.envVars.envs?.[state.envVars.active] || {};
+      }
+    };
+  })();
+})();

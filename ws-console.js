@@ -1,8 +1,467 @@
-(()=>{function L(p){let i=String(p||""),c=[],t=i.replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/g,o=>{let n=c.length;return c.push(o),`STR${n}`});return t=t.replace(/^\s*(?:import|export)\s+type\s+[^;\n]+;?\s*$/gm,""),t=t.replace(/^\s*(?:export\s+)?interface\s+\w+(?:<[^>{]+>)?(?:\s+extends\s+[^{]+)?\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*;?/gm,""),t=t.replace(/^\s*(?:export\s+)?type\s+\w+(?:<[^>=\n]+>)?\s*=\s*[^;\n]+;?/gm,""),t=t.replace(/\b(function\s+\w+)\s*<[^>()\n]+>\s*\(/g,"$1("),t=t.replace(/\s+as\s+(?:const|[A-Za-z_$][\w$.]*(?:\s*<[^>\n]+>)?(?:\[\])*)/g,""),t=t.replace(/\b(const|let|var)\s+([A-Za-z_$][\w$]*)\s*:\s*[^=;\n]+(?=\s*=|\s*;|\s*$)/gm,"$1 $2"),t=t.replace(/\(([^()\n]*)\)/g,(o,n)=>n.includes(":")?`(${n.split(",").map(u=>{let h=u.indexOf("="),y=h>=0?u.slice(0,h):u,g=h>=0?u.slice(h):"",d=y.indexOf(":");return d<0?u:y.slice(0,d).replace(/\?$/,"")+g}).join(",")})`:`(${n})`),t=t.replace(/\)\s*:\s*[A-Za-z_$][\w$.|<>\[\]\s,&?]*?(?=\s*(?:\{|=>))/g,")"),t=t.replace(/\u0001STR(\d+)\u0001/g,(o,n)=>c[Number(n)]),t}var N=[{group:"DOM",label:"$$('button')",desc:"All buttons on page",code:"$$('button').map(b => ({ text: b.innerText.trim(), id: b.id, disabled: b.disabled }))"},{group:"DOM",label:"Dropdowns",desc:"List all <select> options",code:"$$('select').map(s => ({ name: s.name || s.id, options: [...s.options].map(o => o.text) }))"},{group:"DOM",label:"Forms & Inputs",desc:"Inspect form fields",code:"$$('input,textarea,select').map(el => ({ tag: el.tagName, type: el.type, name: el.name || el.id, value: el.type === 'password' ? '***' : el.value }))"},{group:"API",label:"$lastApi",desc:"Inspect last captured API",code:"console.log($lastApi); $lastApi"},{group:"API",label:"fetch() JSON",desc:"Run live fetch in page",code:"await fetch('/api/health').then(r => r.json())"},{group:"Debug",label:"console.table",desc:"Tabulate page links",code:"console.table($$('a').slice(0, 15).map(a => ({ text: a.textContent.trim().slice(0, 30), href: a.href })))"},{group:"Debug",label:"Storage Dump",desc:"Inspect localStorage keys",code:"Object.keys(localStorage).map(k => ({ key: k, len: (localStorage.getItem(k) || '').length }))"},{group:"Debug",label:"Perf Timing",desc:"Navigation timing metrics",code:"const nav = performance.getEntriesByType('navigation')[0]; ({ ttfb: Math.round(nav.responseStart), domReady: Math.round(nav.domContentLoadedEventEnd), load: Math.round(nav.loadEventEnd) })"},{group:"TS",label:"Typed Helper",desc:"TypeScript interface demo",code:`interface Item { title: string; href: string }
-const links: Item[] = $$('a').slice(0, 5).map(a => ({ title: a.textContent.trim(), href: a.href }));
-links`}],D=[{token:"$$(selector)",detail:"Array of matching elements"},{token:"$(selector)",detail:"First matching element"},{token:"$lastApi",detail:"Most recent captured API request/response"},{token:"copy(value)",detail:"Copy JSON/string to clipboard"},{token:"console.table(rows)",detail:"Log tabular data"},{token:"document.querySelectorAll(",detail:"Query DOM nodes"},{token:"fetch(url, opts)",detail:"Make HTTP request in page context"},{token:"localStorage.getItem(",detail:"Read localStorage key"},{token:"performance.now()",detail:"High-res timer in ms"}];function s(p,i={},c=[]){let t=document.createElement(p);for(let[o,n]of Object.entries(i||{}))if(!(n==null||n===!1))if(o==="className"||o==="class")t.className=String(n);else if(o==="textContent"||o==="text")t.textContent=String(n);else if(o==="dataset"&&typeof n=="object")for(let[k,u]of Object.entries(n))u!=null&&(t.dataset[k]=String(u));else o.startsWith("on")&&typeof n=="function"?t.addEventListener(o.slice(2).toLowerCase(),n):n===!0?t.setAttribute(o,""):t.setAttribute(o,String(n));for(let o of c||[])o!=null&&t.appendChild(typeof o=="string"?document.createTextNode(o):o);return t}function x(p){if(p)for(;p.firstChild;)p.removeChild(p.firstChild)}(function(){let p=window.TDMWS;if(!p)return;let i=[],c=-1,t="js",o=[],n=[],k=()=>new Promise(g=>{try{globalThis.chrome?.storage?.local?.get("tdm_console_snippets",d=>{n=Array.isArray(d?.tdm_console_snippets)?d.tdm_console_snippets:[],g(n)})}catch{g(n)}}),u=()=>{try{globalThis.chrome?.storage?.local?.set({tdm_console_snippets:n})}catch{}},h=g=>new Promise(d=>{try{globalThis.chrome.runtime.sendMessage(g,b=>d(b||{ok:!1,error:"No response"}))}catch(b){d({ok:!1,error:String(b)})}});function y(g){x(g);let d=window.TDM?.state||{},b=d.tabId,S=(d.all||[]).find(e=>e.type==="fetch"||e.type==="xhr")||null,T=s("select",{class:"filter",id:"conLangSelect","aria-label":"Console language",onChange:e=>{t=e.target.value}},[s("option",{value:"js",selected:t==="js",text:"JavaScript"}),s("option",{value:"ts",selected:t==="ts",text:"TypeScript"})]),I=s("input",{type:"text",class:"field-input",id:"conAiPrompt",placeholder:'Ask AI to generate JS/TS (e.g., "extract all table rows as JSON")\u2026',style:"flex:1;min-width:200px"}),a=s("textarea",{id:"conInput",class:"con-editor",rows:"4",spellcheck:"false",placeholder:"Write JavaScript or TypeScript\u2026 (Enter to run on controlled tab, Shift+Enter for newline, \u2191/\u2193 history)"}),f=s("div",{class:"con-suggest hidden",id:"conSuggest"}),C=s("div",{class:"con-log",id:"conLog"});async function E(){let e=a.value.trim();if(!e)return;i[i.length-1]!==e&&i.push(e),c=i.length;let l=t==="ts"?L(e):e,r=window.TDM?.state?.tabId;if(!r){o.push({id:Date.now(),code:e,lang:t,ok:!1,error:"No active browser tab attached. Pick a tab from the header."}),v();return}let m=S?{url:S.url,method:S.method,statusCode:S.statusCode,responseBody:S.responseBody??null}:null,w=await h({action:"execConsoleCode",tabId:r,code:l,lastApi:m});o.push({id:Date.now(),code:e,lang:t,ok:!!w?.ok,value:w?.value,logs:w?.logs||[],error:w?.error,elapsed:w?.elapsed}),v()}async function O(e){if(!e.trim())return;let l=await h({action:"aiCompletion",messages:[{role:"system",content:"Return ONLY executable JavaScript/TypeScript code (no markdown fences) for a browser page console. Built-in helpers available: $(sel), $$(sel), $lastApi, copy(val)."},{role:"user",content:e}],temperature:.2});if(l?.ok&&l.result?.reply){let r=String(l.result.reply).replace(/^```[\w]*\n?/,"").replace(/```$/,"").trim();a.value=r,a.focus()}else o.push({id:Date.now(),code:`// AI: ${e}`,lang:t,ok:!1,error:l?.error||"AI request failed. Configure an API key in STARAGENT settings."}),v()}function P(){let e=a.value,l=e.split(/[\s;({]+/).pop()||"";if(!l||l.length<1){f.classList.add("hidden");return}let r=D.filter(m=>m.token.toLowerCase().includes(l.toLowerCase())).slice(0,5);if(!r.length){f.classList.add("hidden");return}x(f);for(let m of r)f.appendChild(s("button",{type:"button",class:"con-suggest-item",onClick:()=>{a.value=e.slice(0,e.length-l.length)+m.token,f.classList.add("hidden"),a.focus()}},[s("code",{text:m.token}),s("span",{class:"ws-note",text:m.detail})]));f.classList.remove("hidden")}function v(){if(x(C),!o.length){C.appendChild(s("div",{class:"ws-empty",text:`Ready on tab ${b??"\u2014"}. Pick a snippet above or write JS/TS below.`}));return}for(let e of[...o].reverse()){let l=s("div",{class:`con-entry ${e.ok?"is-ok":"is-err"}`});if(l.appendChild(s("div",{class:"con-entry-head"},[s("span",{class:"badge",text:e.lang.toUpperCase()}),s("code",{class:"con-entry-code",text:e.code}),s("span",{class:"ws-note",text:e.elapsed!=null?`${e.elapsed}ms`:""})])),e.logs&&e.logs.length)for(let r of e.logs)l.appendChild(s("pre",{class:"con-out-log",text:`[${r.level}] ${typeof r.args=="string"?r.args:JSON.stringify(r.args,null,2)}`}));if(e.ok){let r=e.value===void 0?"undefined":typeof e.value=="string"?e.value:JSON.stringify(e.value,null,2);l.appendChild(s("pre",{class:"con-out-val",text:r}))}else{let r=s("div",{class:"con-err-row"},[s("pre",{class:"con-out-err",text:e.error||"Execution failed"}),s("button",{type:"button",class:"btn accent",text:"\u2728 Fix with AI",onClick:()=>O(`Fix this browser console error:
+(() => {
+  // src/console/ts-strip.js
+  function stripTypeScriptTypes(code) {
+    const src = String(code || "");
+    const strings = [];
+    let out = src.replace(
+      /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/g,
+      (m) => {
+        const idx = strings.length;
+        strings.push(m);
+        return `STR${idx}`;
+      }
+    );
+    out = out.replace(/^\s*(?:import|export)\s+type\s+[^;\n]+;?\s*$/gm, "");
+    out = out.replace(/^\s*(?:export\s+)?interface\s+\w+(?:<[^>{]+>)?(?:\s+extends\s+[^{]+)?\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*;?/gm, "");
+    out = out.replace(/^\s*(?:export\s+)?type\s+\w+(?:<[^>=\n]+>)?\s*=\s*[^;\n]+;?/gm, "");
+    out = out.replace(/\b(function\s+\w+)\s*<[^>()\n]+>\s*\(/g, "$1(");
+    out = out.replace(/\s+as\s+(?:const|[A-Za-z_$][\w$.]*(?:\s*<[^>\n]+>)?(?:\[\])*)/g, "");
+    out = out.replace(
+      /\b(const|let|var)\s+([A-Za-z_$][\w$]*)\s*:\s*[^=;\n]+(?=\s*=|\s*;|\s*$)/gm,
+      "$1 $2"
+    );
+    out = out.replace(/\(([^()\n]*)\)/g, (_m, params) => {
+      if (!params.includes(":")) return `(${params})`;
+      const cleaned = params.split(",").map((p) => {
+        const eqIdx = p.indexOf("=");
+        const left = eqIdx >= 0 ? p.slice(0, eqIdx) : p;
+        const right = eqIdx >= 0 ? p.slice(eqIdx) : "";
+        const colonIdx = left.indexOf(":");
+        if (colonIdx < 0) return p;
+        const namePart = left.slice(0, colonIdx).replace(/\?$/, "");
+        return namePart + right;
+      }).join(",");
+      return `(${cleaned})`;
+    });
+    out = out.replace(/\)\s*:\s*[A-Za-z_$][\w$.|<>\[\]\s,&?]*?(?=\s*(?:\{|=>))/g, ")");
+    out = out.replace(/\u0001STR(\d+)\u0001/g, (_m, i) => strings[Number(i)]);
+    return out;
+  }
+  var CONSOLE_SNIPPETS = [
+    { group: "DOM", label: "$$('button')", desc: "All buttons on page", code: "$$('button').map(b => ({ text: b.innerText.trim(), id: b.id, disabled: b.disabled }))" },
+    { group: "DOM", label: "Dropdowns", desc: "List all <select> options", code: "$$('select').map(s => ({ name: s.name || s.id, options: [...s.options].map(o => o.text) }))" },
+    { group: "DOM", label: "Forms & Inputs", desc: "Inspect form fields", code: "$$('input,textarea,select').map(el => ({ tag: el.tagName, type: el.type, name: el.name || el.id, value: el.type === 'password' ? '***' : el.value }))" },
+    { group: "API", label: "$lastApi", desc: "Inspect last captured API", code: "console.log($lastApi); $lastApi" },
+    { group: "API", label: "fetch() JSON", desc: "Run live fetch in page", code: "await fetch('/api/health').then(r => r.json())" },
+    { group: "Debug", label: "console.table", desc: "Tabulate page links", code: "console.table($$('a').slice(0, 15).map(a => ({ text: a.textContent.trim().slice(0, 30), href: a.href })))" },
+    { group: "Debug", label: "Storage Dump", desc: "Inspect localStorage keys", code: "Object.keys(localStorage).map(k => ({ key: k, len: (localStorage.getItem(k) || '').length }))" },
+    { group: "Debug", label: "Perf Timing", desc: "Navigation timing metrics", code: "const nav = performance.getEntriesByType('navigation')[0]; ({ ttfb: Math.round(nav.responseStart), domReady: Math.round(nav.domContentLoadedEventEnd), load: Math.round(nav.loadEventEnd) })" },
+    { group: "TS", label: "Typed Helper", desc: "TypeScript interface demo", code: "interface Item { title: string; href: string }\nconst links: Item[] = $$('a').slice(0, 5).map(a => ({ title: a.textContent.trim(), href: a.href }));\nlinks" }
+  ];
+  var CONSOLE_SUGGESTIONS = [
+    { token: "$$(selector)", detail: "Array of matching elements" },
+    { token: "$(selector)", detail: "First matching element" },
+    { token: "$lastApi", detail: "Most recent captured API request/response" },
+    { token: "copy(value)", detail: "Copy JSON/string to clipboard" },
+    { token: "console.table(rows)", detail: "Log tabular data" },
+    { token: "document.querySelectorAll(", detail: "Query DOM nodes" },
+    { token: "fetch(url, opts)", detail: "Make HTTP request in page context" },
+    { token: "localStorage.getItem(", detail: "Read localStorage key" },
+    { token: "performance.now()", detail: "High-res timer in ms" }
+  ];
+
+  // src/popup/dom.js
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "className" || k === "class") node.className = String(v);
+      else if (k === "textContent" || k === "text") node.textContent = String(v);
+      else if (k === "dataset" && typeof v === "object") {
+        for (const [dk, dv] of Object.entries(v)) {
+          if (dv != null) node.dataset[dk] = String(dv);
+        }
+      } else if (k.startsWith("on") && typeof v === "function") {
+        node.addEventListener(k.slice(2).toLowerCase(), v);
+      } else if (v === true) {
+        node.setAttribute(k, "");
+      } else {
+        node.setAttribute(k, String(v));
+      }
+    }
+    for (const child of children || []) {
+      if (child == null) continue;
+      node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+  function clearEl(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  // src/ws-console.js
+  (function() {
+    const WS = (
+      /** @type {any} */
+      window.TDMWS
+    );
+    if (!WS) return;
+    const history = [];
+    let histIdx = -1;
+    let lang = "js";
+    const entries = [];
+    let customSnippets = [];
+    const loadCustomSnippets = () => new Promise((resolve) => {
+      try {
+        globalThis.chrome?.storage?.local?.get("tdm_console_snippets", (d) => {
+          customSnippets = Array.isArray(d?.tdm_console_snippets) ? d.tdm_console_snippets : [];
+          resolve(customSnippets);
+        });
+      } catch (_) {
+        resolve(customSnippets);
+      }
+    });
+    const saveCustomSnippets = () => {
+      try {
+        globalThis.chrome?.storage?.local?.set({ tdm_console_snippets: customSnippets });
+      } catch (_) {
+      }
+    };
+    const sendBg = (msg) => new Promise((resolve) => {
+      try {
+        globalThis.chrome.runtime.sendMessage(
+          msg,
+          (r) => resolve(r || { ok: false, error: "No response" })
+        );
+      } catch (e) {
+        resolve({ ok: false, error: String(e) });
+      }
+    });
+    function renderConsole(host) {
+      clearEl(host);
+      const state = (
+        /** @type {any} */
+        window.TDM?.state || {}
+      );
+      const tabId = state.tabId;
+      const lastApi = (state.all || []).find((r) => r.type === "fetch" || r.type === "xhr") || null;
+      const langSelect = (
+        /** @type {HTMLSelectElement} */
+        el(
+          "select",
+          {
+            class: "filter",
+            id: "conLangSelect",
+            "aria-label": "Console language",
+            onChange: (e) => {
+              lang = /** @type {'js' | 'ts'} */
+              /** @type {HTMLSelectElement} */
+              e.target.value;
+            }
+          },
+          [
+            el("option", { value: "js", selected: lang === "js", text: "JavaScript" }),
+            el("option", { value: "ts", selected: lang === "ts", text: "TypeScript" })
+          ]
+        )
+      );
+      const aiPrompt = (
+        /** @type {HTMLInputElement} */
+        el("input", {
+          type: "text",
+          class: "field-input",
+          id: "conAiPrompt",
+          placeholder: 'Ask AI to generate JS/TS (e.g., "extract all table rows as JSON")\u2026',
+          style: "flex:1;min-width:200px"
+        })
+      );
+      const inputEl = (
+        /** @type {HTMLTextAreaElement} */
+        el("textarea", {
+          id: "conInput",
+          class: "con-editor",
+          rows: "4",
+          spellcheck: "false",
+          placeholder: "Write JavaScript or TypeScript\u2026 (Enter to run on controlled tab, Shift+Enter for newline, \u2191/\u2193 history)"
+        })
+      );
+      const suggestBox = el("div", { class: "con-suggest hidden", id: "conSuggest" });
+      const logEl = el("div", { class: "con-log", id: "conLog" });
+      async function runCode() {
+        const raw = inputEl.value.trim();
+        if (!raw) return;
+        if (history[history.length - 1] !== raw) history.push(raw);
+        histIdx = history.length;
+        const jsCode = lang === "ts" ? stripTypeScriptTypes(raw) : raw;
+        const targetTabId = (
+          /** @type {any} */
+          window.TDM?.state?.tabId
+        );
+        if (!targetTabId) {
+          entries.push({ id: Date.now(), code: raw, lang, ok: false, error: "No active browser tab attached. Pick a tab from the header." });
+          renderLog();
+          return;
+        }
+        const lastApiSummary = lastApi ? {
+          url: lastApi.url,
+          method: lastApi.method,
+          statusCode: lastApi.statusCode,
+          responseBody: lastApi.responseBody ?? null
+        } : null;
+        const res = await sendBg({
+          action: "execConsoleCode",
+          tabId: targetTabId,
+          code: jsCode,
+          lastApi: lastApiSummary
+        });
+        entries.push({
+          id: Date.now(),
+          code: raw,
+          lang,
+          ok: Boolean(res?.ok),
+          value: res?.value,
+          logs: res?.logs || [],
+          error: res?.error,
+          elapsed: res?.elapsed
+        });
+        renderLog();
+      }
+      async function askAiToGenerate(promptText) {
+        if (!promptText.trim()) return;
+        const res = await sendBg({
+          action: "aiCompletion",
+          messages: [
+            {
+              role: "system",
+              content: "Return ONLY executable JavaScript/TypeScript code (no markdown fences) for a browser page console. Built-in helpers available: $(sel), $$(sel), $lastApi, copy(val)."
+            },
+            { role: "user", content: promptText }
+          ],
+          temperature: 0.2
+        });
+        if (res?.ok && res.result?.reply) {
+          const cleaned = String(res.result.reply).replace(/^```[\w]*\n?/, "").replace(/```$/, "").trim();
+          inputEl.value = cleaned;
+          inputEl.focus();
+        } else {
+          entries.push({
+            id: Date.now(),
+            code: `// AI: ${promptText}`,
+            lang,
+            ok: false,
+            error: res?.error || "AI request failed. Configure an API key in STARAGENT settings."
+          });
+          renderLog();
+        }
+      }
+      function updateSuggestions() {
+        const val = inputEl.value;
+        const token = val.split(/[\s;({]+/).pop() || "";
+        if (!token || token.length < 1) {
+          suggestBox.classList.add("hidden");
+          return;
+        }
+        const matches = CONSOLE_SUGGESTIONS.filter(
+          (s) => s.token.toLowerCase().includes(token.toLowerCase())
+        ).slice(0, 5);
+        if (!matches.length) {
+          suggestBox.classList.add("hidden");
+          return;
+        }
+        clearEl(suggestBox);
+        for (const m of matches) {
+          suggestBox.appendChild(
+            el(
+              "button",
+              {
+                type: "button",
+                class: "con-suggest-item",
+                onClick: () => {
+                  inputEl.value = val.slice(0, val.length - token.length) + m.token;
+                  suggestBox.classList.add("hidden");
+                  inputEl.focus();
+                }
+              },
+              [el("code", { text: m.token }), el("span", { class: "ws-note", text: m.detail })]
+            )
+          );
+        }
+        suggestBox.classList.remove("hidden");
+      }
+      function renderLog() {
+        clearEl(logEl);
+        if (!entries.length) {
+          logEl.appendChild(
+            el("div", {
+              class: "ws-empty",
+              text: `Ready on tab ${tabId ?? "\u2014"}. Pick a snippet above or write JS/TS below.`
+            })
+          );
+          return;
+        }
+        for (const item of [...entries].reverse()) {
+          const card = el("div", { class: `con-entry ${item.ok ? "is-ok" : "is-err"}` });
+          card.appendChild(
+            el("div", { class: "con-entry-head" }, [
+              el("span", { class: "badge", text: item.lang.toUpperCase() }),
+              el("code", { class: "con-entry-code", text: item.code }),
+              el("span", {
+                class: "ws-note",
+                text: item.elapsed != null ? `${item.elapsed}ms` : ""
+              })
+            ])
+          );
+          if (item.logs && item.logs.length) {
+            for (const l of item.logs) {
+              card.appendChild(
+                el("pre", {
+                  class: "con-out-log",
+                  text: `[${l.level}] ${typeof l.args === "string" ? l.args : JSON.stringify(l.args, null, 2)}`
+                })
+              );
+            }
+          }
+          if (item.ok) {
+            const formatted = item.value === void 0 ? "undefined" : typeof item.value === "string" ? item.value : JSON.stringify(item.value, null, 2);
+            card.appendChild(el("pre", { class: "con-out-val", text: formatted }));
+          } else {
+            const errRow = el("div", { class: "con-err-row" }, [
+              el("pre", { class: "con-out-err", text: item.error || "Execution failed" }),
+              el("button", {
+                type: "button",
+                class: "btn accent",
+                text: "\u2728 Fix with AI",
+                onClick: () => askAiToGenerate(
+                  `Fix this browser console error:
 Code:
-${e.code}
+${item.code}
 Error:
-${e.error}`)})]);l.appendChild(r)}C.appendChild(l)}}a.addEventListener("input",P),a.addEventListener("keydown",e=>{e.key==="Enter"&&!e.shiftKey?(e.preventDefault(),f.classList.add("hidden"),E()):e.key==="ArrowUp"&&a.selectionStart===0&&i.length?(e.preventDefault(),c=Math.max(0,c-1),a.value=i[c]||""):e.key==="ArrowDown"&&c<i.length?(e.preventDefault(),c=Math.min(i.length,c+1),a.value=c===i.length?"":i[c]):e.key==="Escape"&&f.classList.add("hidden")});let $=s("div",{class:"con-snippets"}),A=()=>{x($);for(let e of N)$.appendChild(s("button",{type:"button",class:"btn con-snip-btn",title:e.desc,text:`${e.group}: ${e.label}`,onClick:()=>{e.group==="TS"&&(t="ts",T.value="ts"),a.value=e.code,a.focus()}}));for(let e of n)$.appendChild(s("span",{class:"con-custom-snip"},[s("button",{type:"button",class:"btn con-snip-btn",title:e.code.slice(0,80),text:`\u2605 ${e.name}`,onClick:()=>{t=e.lang||"js",T.value=t,a.value=e.code,a.focus()}}),s("button",{type:"button",class:"btn con-snip-btn",title:"Delete saved snippet",text:"\xD7",onClick:()=>{n=n.filter(l=>l.id!==e.id),u(),A()}})]))};A(),k().then(()=>A());let _=s("div",{class:"ws-toolbar"},[T,I,s("button",{type:"button",class:"btn accent",text:"\u2728 AI Code",onClick:()=>O(I.value)}),s("button",{type:"button",class:"btn",title:"Save current editor code as a reusable snippet",text:"\u{1F4BE} Save Snippet",onClick:()=>{let e=a.value.trim();if(!e)return;let l=(I.value.trim()||e.split(`
-`)[0]).slice(0,22);n.unshift({id:String(Date.now()),name:l,lang:t,code:e}),n=n.slice(0,20),u(),A()}}),s("button",{type:"button",class:"btn",text:"Clear",onClick:()=>{o.length=0,v()}})]),M=s("div",{class:"con-editor-wrap"},[a,f,s("div",{class:"con-run-bar"},[s("span",{class:"ws-note",text:"Helpers: $(sel), $$(sel), $lastApi, copy(val)"}),s("button",{type:"button",class:"btn accent",text:"\u25B6 Run on Tab",onClick:E})])]),j=s("div",{class:"ws con-wrap"},[_,$,M,C]);g.appendChild(j),v()}p.registerModule("console",{title:"JS/TS Console",render:y,onShow:y})})();})();
+${item.error}`
+                )
+              })
+            ]);
+            card.appendChild(errRow);
+          }
+          logEl.appendChild(card);
+        }
+      }
+      inputEl.addEventListener("input", updateSuggestions);
+      inputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          suggestBox.classList.add("hidden");
+          runCode();
+        } else if (e.key === "ArrowUp" && inputEl.selectionStart === 0 && history.length) {
+          e.preventDefault();
+          histIdx = Math.max(0, histIdx - 1);
+          inputEl.value = history[histIdx] || "";
+        } else if (e.key === "ArrowDown" && histIdx < history.length) {
+          e.preventDefault();
+          histIdx = Math.min(history.length, histIdx + 1);
+          inputEl.value = histIdx === history.length ? "" : history[histIdx];
+        } else if (e.key === "Escape") {
+          suggestBox.classList.add("hidden");
+        }
+      });
+      const snippetBar = el("div", { class: "con-snippets" });
+      const renderSnippets = () => {
+        clearEl(snippetBar);
+        for (const s of CONSOLE_SNIPPETS) {
+          snippetBar.appendChild(
+            el("button", {
+              type: "button",
+              class: "btn con-snip-btn",
+              title: s.desc,
+              text: `${s.group}: ${s.label}`,
+              onClick: () => {
+                if (s.group === "TS") {
+                  lang = "ts";
+                  langSelect.value = "ts";
+                }
+                inputEl.value = s.code;
+                inputEl.focus();
+              }
+            })
+          );
+        }
+        for (const cs of customSnippets) {
+          snippetBar.appendChild(
+            el("span", { class: "con-custom-snip" }, [
+              el("button", {
+                type: "button",
+                class: "btn con-snip-btn",
+                title: cs.code.slice(0, 80),
+                text: `\u2605 ${cs.name}`,
+                onClick: () => {
+                  lang = cs.lang || "js";
+                  langSelect.value = lang;
+                  inputEl.value = cs.code;
+                  inputEl.focus();
+                }
+              }),
+              el("button", {
+                type: "button",
+                class: "btn con-snip-btn",
+                title: "Delete saved snippet",
+                text: "\xD7",
+                onClick: () => {
+                  customSnippets = customSnippets.filter((x) => x.id !== cs.id);
+                  saveCustomSnippets();
+                  renderSnippets();
+                }
+              })
+            ])
+          );
+        }
+      };
+      renderSnippets();
+      loadCustomSnippets().then(() => renderSnippets());
+      const toolbar = el("div", { class: "ws-toolbar" }, [
+        langSelect,
+        aiPrompt,
+        el("button", {
+          type: "button",
+          class: "btn accent",
+          text: "\u2728 AI Code",
+          onClick: () => askAiToGenerate(aiPrompt.value)
+        }),
+        el("button", {
+          type: "button",
+          class: "btn",
+          title: "Save current editor code as a reusable snippet",
+          text: "\u{1F4BE} Save Snippet",
+          onClick: () => {
+            const code = inputEl.value.trim();
+            if (!code) return;
+            const name = (aiPrompt.value.trim() || code.split("\n")[0]).slice(0, 22);
+            customSnippets.unshift({ id: String(Date.now()), name, lang, code });
+            customSnippets = customSnippets.slice(0, 20);
+            saveCustomSnippets();
+            renderSnippets();
+          }
+        }),
+        el("button", {
+          type: "button",
+          class: "btn",
+          text: "Clear",
+          onClick: () => {
+            entries.length = 0;
+            renderLog();
+          }
+        })
+      ]);
+      const editorWrap = el("div", { class: "con-editor-wrap" }, [
+        inputEl,
+        suggestBox,
+        el("div", { class: "con-run-bar" }, [
+          el("span", { class: "ws-note", text: "Helpers: $(sel), $$(sel), $lastApi, copy(val)" }),
+          el("button", {
+            type: "button",
+            class: "btn accent",
+            text: "\u25B6 Run on Tab",
+            onClick: runCode
+          })
+        ])
+      ]);
+      const wrap = el("div", { class: "ws con-wrap" }, [toolbar, snippetBar, editorWrap, logEl]);
+      host.appendChild(wrap);
+      renderLog();
+    }
+    WS.registerModule("console", {
+      title: "JS/TS Console",
+      render: renderConsole,
+      onShow: renderConsole
+    });
+  })();
+})();

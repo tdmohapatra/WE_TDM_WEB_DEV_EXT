@@ -1,1 +1,1118 @@
-(()=>{(()=>{if(window.__tdmContentScript)return;window.__tdmContentScript=!0;let J=window.location.origin,x=window===window.top,tt=()=>location.origin+location.pathname,E=t=>new Promise(e=>setTimeout(e,t));function R(t){try{return CSS.escape(t)}catch{return String(t).replace(/([^\w-])/g,"\\$1")}}let _=t=>String(t).replace(/\\/g,"\\\\").replace(/"/g,'\\"');function O(t){return t?/^\d/.test(t)||/^(ember|react|mui|radix|headlessui|yui_|ext-|cdk-|mat-|ngb-|:|__)/i.test(t)||/\d{3,}/.test(t)||/^[a-f0-9-]{16,}$/i.test(t)||t.length>48:!0}function Yt(t){return[...t.classList||[]].filter(e=>e&&e.length<40&&!/^(active|hover|focus|focused|selected|open|opened|show|shown|visible|hidden|disabled|checked|expanded|collapsed|loading|ng-|css-|sc-|jsx-|svelte-|is-|has-|js-|_)/.test(e)&&!/\d{3,}/.test(e)&&!/__[A-Za-z0-9]{4,}$/.test(e)&&!/^[a-z]{1,3}-?[a-z0-9]{6,}$/i.test(e)).slice(0,2)}let j=t=>{let e=t.getRootNode?t.getRootNode():document;return e&&e.nodeType===11&&e.host?e:document};function ft(t){let e=[],n=t.getRootNode();for(;n&&n.nodeType===11&&n.host;)e.unshift(n.host),n=n.host.getRootNode();return e}function et(t,e){let n=[],r=t,o=i=>{try{return e.querySelectorAll(i).length===1}catch{return!1}};for(;r&&r.nodeType===1&&r!==e&&r.tagName!=="HTML";){let i=r.tagName.toLowerCase();if(r.id&&!O(r.id)&&o("#"+R(r.id))){n.unshift("#"+R(r.id));break}let c=Yt(r);c.length&&(i+="."+c.map(R).join("."));let a=r.parentNode,h=a&&a.children?[...a.children].filter(p=>p.tagName===r.tagName):[];h.length>1&&(i+=`:nth-of-type(${h.indexOf(r)+1})`),n.unshift(i);let u=n.join(" > ");if(o(u))return u;r=r.parentElement}return n.join(" > ")}function ht(t,e){e=e||j(t);let n=[],r=t;for(;r&&r.nodeType===1&&r!==e;){if(r.id&&!O(r.id)&&e===document){n.unshift(`//*[@id="${r.id}"]`);break}let o=1,i=r.previousElementSibling;for(;i;)i.tagName===r.tagName&&o++,i=i.previousElementSibling;n.unshift(`${r.tagName.toLowerCase()}[${o}]`),r=r.parentElement}return n[0]?.startsWith("//")?n.join("/"):(e===document?"/":"./")+n.join("/")}let m=t=>(t&&(t.innerText!=null?t.innerText:t.textContent)||"").replace(/\s+/g," ").trim();function H(t){try{if(t.labels&&t.labels.length)return m(t.labels[0]).slice(0,80);let e=t.getAttribute("aria-labelledby");if(e){let n=e.split(/\s+/).map(r=>m(document.getElementById(r))).filter(Boolean).join(" ");if(n)return n.slice(0,80)}}catch{}return""}function Y(t){let e=j(t),n=t.tagName.toLowerCase(),r=[],o=l=>{try{return e.querySelectorAll(l).length===1}catch{return!1}},i=l=>t.getAttribute(l);for(let l of["data-testid","data-test","data-cy","data-qa","data-test-id","data-automation-id","data-tid"]){let w=i(l);if(w){let T=`[${l}="${_(w)}"]`;o(T)&&r.push({k:"testid",v:T})}}t.id&&!O(t.id)&&o("#"+R(t.id))&&r.push({k:"id",v:"#"+R(t.id)});let c=i("name");if(c){let l=`${n}[name="${_(c)}"]`;if(o(l))r.push({k:"name",v:l});else{let w=t.form||t.closest("form"),T=w?w.id&&!O(w.id)?"#"+R(w.id):w.getAttribute("name")?`form[name="${_(w.getAttribute("name"))}"]`:null:null;T&&o(T+" "+l)&&r.push({k:"name",v:T+" "+l})}}let a=i("aria-label");if(a){let l=`${n}[aria-label="${_(a)}"]`;o(l)&&r.push({k:"aria",v:l})}let h=i("placeholder");if(h){let l=`${n}[placeholder="${_(h)}"]`;o(l)&&r.push({k:"placeholder",v:l})}let u=i("title");if(u&&u.length<80){let l=`${n}[title="${_(u)}"]`;o(l)&&r.push({k:"title",v:l})}let p=i("href");if(n==="a"&&p&&!/^(#|javascript:)/i.test(p)){let l=`a[href="${_(p)}"]`;o(l)&&r.push({k:"href",v:l})}let d=i("role"),g=i("type");n==="input"&&g&&c==null&&o(`input[type="${g}"]`)&&r.push({k:"type",v:`input[type="${g}"]`});let s=et(t,e);s&&r.push({k:"css",v:s});let y=H(t);y&&r.push({k:"label",v:y,tag:n});let S=m(t).slice(0,80);S&&S.length<=80&&(/^(a|button|label|option|li|td|th|span|div|p|h[1-6]|summary|legend|dt|dd|nav|section)$/.test(n)||d)&&r.push({k:"text",v:S,tag:n}),r.push({k:"xpath",v:ht(t,e)});try{let l=t.getBoundingClientRect();(l.width||l.height)&&r.push({k:"point",tag:n,x:Math.round(l.left+l.width/2+scrollX),y:Math.round(l.top+l.height/2+scrollY)})}catch{}return r}let qt=["testid","id","name","aria","placeholder","title","href","type","css"];function q(t){let e=t.find(n=>qt.includes(n.k));return e?e.v:t.find(n=>n.k==="xpath")?.v||""}function M(t){if(!t||t.nodeType!==1)return!1;try{if(typeof t.checkVisibility=="function")return t.checkVisibility({checkOpacity:!0,checkVisibilityCSS:!0})}catch{}let e=t.getBoundingClientRect(),n=getComputedStyle(t);return!!(e.width||e.height)&&n.visibility!=="hidden"&&n.display!=="none"&&n.opacity!=="0"}let B=t=>!!(t.disabled||t.getAttribute("aria-disabled")==="true"||t.closest?.("fieldset[disabled]"));function Bt(t,e){try{switch(t.k){case"text":{let n=t.tag||"*",r=[...e.querySelectorAll(n)],o=r.filter(i=>m(i)===t.v);return!o.length&&t.v.length>3&&(o=r.filter(i=>m(i).includes(t.v)&&m(i).length<t.v.length*3)),o}case"label":{let n=[];for(let r of e.querySelectorAll("label")){if(m(r)!==t.v)continue;let o=r.getAttribute("for"),i=r.control||(o&&typeof e.getElementById=="function"?e.getElementById(o):null)||r.querySelector("input,select,textarea,[contenteditable]");i&&n.push(i)}if(!n.length)for(let r of e.querySelectorAll("[aria-labelledby]"))H(r)===t.v&&n.push(r);return n}case"xpath":{let n=e===document?document:e,r=document.evaluate(t.v,n,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null),o=[];for(let i=0;i<r.snapshotLength;i++)o.push(r.snapshotItem(i));return o}case"point":{let n=t.y-innerHeight/2;Math.abs(scrollY-n)>innerHeight/2&&window.scrollTo(scrollX,Math.max(0,n));let r=e.elementFromPoint?e.elementFromPoint(t.x-scrollX,t.y-scrollY):document.elementFromPoint(t.x-scrollX,t.y-scrollY);for(;r&&r.shadowRoot&&e===document;){let o=r.shadowRoot.elementFromPoint(t.x-scrollX,t.y-scrollY);if(!o||o===r)break;r=o}return r&&(!t.tag||r.tagName.toLowerCase()===t.tag)?[r]:[]}default:return[...e.querySelectorAll(t.v)]}}catch{return[]}}function Ft(t){let e=document;for(let n of t.shadow||[]){let r=null;try{r=e.querySelector(n)}catch{}if(!r||!r.shadowRoot)return null;e=r.shadowRoot}return e}function pt(t){let e=t.selector?[{k:"selector",v:t.selector}]:[],n=(Array.isArray(t.locators)?t.locators:[]).filter(r=>r&&r.k&&!(r.v===t.selector&&r.k!=="text"&&r.k!=="label"));return[...e,...n]}function F(t){let e=Ft(t);if(!e)return{el:null,reason:"Shadow host not found: "+(t.shadow||[]).join(" >>> ")};let n=pt(t);if(!n.length)return{el:null,reason:"Step has no selector"};for(let r=0;r<n.length;r++){let o=n[r],i=Bt(o,e).filter(u=>u&&u.nodeType===1&&!u.hasAttribute("data-tdm-picker"));if(!i.length)continue;let c=i.filter(M),a=c.length?c:i,h=a[0];if(a.length>1){let u=t.text?a.find(d=>m(d)===t.text):null,p=t.tag?a.find(d=>d.tagName.toLowerCase()===t.tag):null;h=u||p||a[0]}return{el:h,strategy:o.k,locator:o,index:r,ambiguous:a.length>1?a.length:0,tried:r+1}}return{el:null,tried:n.length}}async function nt(t,e,n={}){let r=Date.now(),o=null;for(;;){let i=F(t);if(i.el){let c=M(i.el),a=B(i.el);if((!n.visible||c)&&(!n.enabled||!a))return{...i,waitedMs:Date.now()-r};o={...i,el:null,reason:!c&&n.visible?"Element found but not visible":"Element found but disabled",found:i}}else o=i;if(Date.now()-r>=e)return o||{el:null};await E(100)}}async function U(t,e){let n=Date.now();for(;;){try{if(t())return!0}catch{}if(Date.now()-n>=e)return!1;await E(100)}}function V(t,e){let n=pt(t),r=n[0]?n[0].k==="text"?`text "${n[0].v}"`:n[0].v:"(no selector)";return e&&e.reason?`${e.reason}: ${r}`:`Element not found: ${r}${n.length>1?` (tried ${n.length} locator strategies)`:""}`}function f(t,e,n={}){let r={bubbles:!/^(focus|blur|mouseenter|mouseleave|pointerenter|pointerleave)$/.test(e),cancelable:!0,composed:!0,view:window},o;return/^pointer/.test(e)?o=new PointerEvent(e,{...r,...n}):/^key/.test(e)?o=new KeyboardEvent(e,{...r,...n}):/^(mouse|click|dblclick|contextmenu)/.test(e)?o=new MouseEvent(e,{...r,...n}):/^(focus|blur)/.test(e)?o=new FocusEvent(e,{...r,...n}):/input$/.test(e)?o=new InputEvent(e,{...r,...n}):o=new Event(e,{...r,...n}),t.dispatchEvent(o)}function Ut(t){let e=t.getBoundingClientRect();return{clientX:Math.round(e.left+e.width/2),clientY:Math.round(e.top+e.height/2)}}function rt(t,e={}){let n=Ut(t);return{...n,screenX:n.clientX,screenY:n.clientY,button:0,buttons:1,pointerId:1,pointerType:"mouse",isPrimary:!0,...e}}async function mt(t){t.scrollIntoView({block:"center",inline:"nearest"}),await E(40);let e=rt(t,{buttons:0});f(t,"pointerover",e),f(t,"pointerenter",e),f(t,"mouseover",e),f(t,"mouseenter",e),f(t,"pointermove",e),f(t,"mousemove",e)}async function D(t,{count:e=1,button:n=0}={}){await mt(t);let r=rt(t,{button:n});for(let o=1;o<=e;o++){f(t,"pointerdown",{...r,detail:o})&&f(t,"mousedown",{...r,detail:o});try{document.activeElement!==t&&typeof t.focus=="function"&&t.focus({preventScroll:!0})}catch{}f(t,"pointerup",{...r,buttons:0,detail:o}),f(t,"mouseup",{...r,buttons:0,detail:o}),f(t,"click",{...r,buttons:0,detail:o})}e===2&&f(t,"dblclick",{...r,buttons:0,detail:2})}function X(t,e){let n=t instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:t instanceof HTMLSelectElement?HTMLSelectElement.prototype:t instanceof HTMLInputElement?HTMLInputElement.prototype:null,r=n&&Object.getOwnPropertyDescriptor(n,"value");r&&r.set?r.set.call(t,e):t.value=e}let gt={Enter:13,Tab:9,Escape:27,Backspace:8,Delete:46,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35,PageUp:33,PageDown:34," ":32},Vt=t=>gt[t]?t===" "?"Space":t:/^[a-z]$/i.test(t)?"Key"+t.toUpperCase():/^\d$/.test(t)?"Digit"+t:t;function yt(t,e={}){let n=gt[t]||(t.length===1?t.toUpperCase().charCodeAt(0):0);return{key:t,code:Vt(t),keyCode:n,which:n,ctrlKey:!!e.ctrlKey,shiftKey:!!e.shiftKey,altKey:!!e.altKey,metaKey:!!e.metaKey}}async function Xt(t,e,n){t.scrollIntoView({block:"center",inline:"nearest"}),await E(30);let r=rt(t);f(t,"pointerdown",r),f(t,"mousedown",r);try{t.focus({preventScroll:!0})}catch{}if(f(t,"pointerup",{...r,buttons:0}),f(t,"mouseup",{...r,buttons:0}),f(t,"click",{...r,buttons:0}),t.isContentEditable){let i=getSelection(),c=document.createRange();c.selectNodeContents(t),i.removeAllRanges(),i.addRange(c);let a=!1;try{a=document.execCommand("insertText",!1,e)}catch{}a||(t.textContent=e,f(t,"input",{inputType:"insertText",data:e}));return}if(!("value"in t))throw new Error("Element is not an editable field");try{typeof t.select=="function"&&t.select()}catch{}if(t.value&&(X(t,""),f(t,"input",{inputType:"deleteContentBackward"})),n==="fast"||e.length>300||/^(date|time|datetime-local|month|week|color|range|number|file)$/.test(t.type||""))X(t,e),f(t,"input",{inputType:"insertText",data:e});else for(let i of e){let c=yt(i);if(!f(t,"keydown",c)){f(t,"keyup",c);continue}f(t,"keypress",{...c,charCode:i.charCodeAt(0)}),f(t,"beforeinput",{inputType:"insertText",data:i})&&(X(t,(t.value||"")+i),f(t,"input",{inputType:"insertText",data:i})),f(t,"keyup",c),n==="human"&&await E(12)}f(t,"change")}async function zt(t,e){if(t instanceof HTMLSelectElement){let o=[...t.options],i=String(e??""),c=o.find(a=>a.value===i)||o.find(a=>m(a)===i)||o.find(a=>m(a).toLowerCase()===i.toLowerCase())||o.find(a=>m(a).toLowerCase().includes(i.toLowerCase()));if(!c)throw new Error(`No option "${i}" in select (${o.slice(0,8).map(a=>a.value||m(a)).join(", ")}${o.length>8?", \u2026":""})`);return t.focus({preventScroll:!0}),X(t,c.value),c.selected=!0,f(t,"input"),f(t,"change"),c.value}await D(t),await E(250);let n=String(e??"").toLowerCase(),r=[...document.querySelectorAll("[role=option],[role=menuitem],[role=menuitemradio],li,option,.option,.item")].filter(o=>M(o)&&m(o).toLowerCase()===n);if(!r.length)throw new Error(`Option "${e}" not found after opening the dropdown`);return await D(r[0]),e}function Wt(t,e){let n=[...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"]),[contenteditable=true]')].filter(i=>M(i)&&!B(i)),r=n.indexOf(t),o=n[(r+(e?-1:1)+n.length)%n.length];o&&o.focus()}async function Qt(t,e,n={}){let r=yt(e,n);if(f(t,"keydown",r))if((e.length===1||e==="Enter")&&f(t,"keypress",{...r,charCode:e==="Enter"?13:e.charCodeAt(0)}),e==="Enter")if(t.matches("input")&&t.form){let i=t.form.querySelector("button:not([type]),button[type=submit],input[type=submit]");i&&!B(i)?await D(i):typeof t.form.requestSubmit=="function"?t.form.requestSubmit():t.form.submit()}else t.matches("a,button,[role=button],[role=link],summary")&&await D(t);else e==="Tab"?Wt(t,!!n.shiftKey):e===" "&&t.matches("button,[role=button],input[type=checkbox],input[type=radio]")&&await D(t);f(t,"keyup",r)}function Zt(t){let e=t.closest?t.closest("a[href]"):null;if(e){let n=e.getAttribute("href")||"";if(/^(#|javascript:|mailto:|tel:)/i.test(n)||e.target&&e.target!=="_self"||e.hasAttribute("download"))return!1;try{let r=new URL(n,location.href);if(r.href.split("#")[0]===location.href.split("#")[0]&&r.hash)return!1}catch{}return!0}return!!(t.matches&&t.matches("button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]")&&t.form)}let $=!1;window.addEventListener("pagehide",()=>{$=!0},!0),window.addEventListener("beforeunload",()=>{$=!0},!0);async function Gt(){document.readyState==="loading"&&await new Promise(t=>document.addEventListener("DOMContentLoaded",t,{once:!0}))}function Jt(t,e=700){it();let n=t.getBoundingClientRect();Object.assign(b.style,{display:"block",left:n.left+"px",top:n.top+"px",width:n.width+"px",height:n.height+"px",borderColor:"#16a34a",background:"rgba(22,163,74,0.14)"}),clearTimeout(Q),Q=setTimeout(()=>{v||(b.style.display="none",b.style.borderColor="#7c3aed",b.style.background="rgba(124,58,237,0.12)")},e)}async function te(t,e={},n=()=>{}){let r=Date.now(),o=Math.max(500,Number(t.timeoutMs||e.timeoutMs||8e3)),i=e.vars||{},c=u=>typeof u=="string"?u.replace(/\{\{\s*([\w.-]+)\s*\}\}/g,(p,d)=>d in i?String(i[d]):p):u,a=(u={})=>({ok:!0,...u,ms:Date.now()-r,url:location.href}),h=(u,p={})=>({ok:!1,error:u,...p,ms:Date.now()-r,url:location.href});$=!1;try{switch(await Gt(),t.type){case"wait":return await E(Math.min(6e4,Number(t.delayMs)||1e3)),a();case"navigate":case"screenshot":return a();case"assertUrl":{let s=c(t.url||t.text||t.value||"");return await U(()=>location.href.includes(s),o)?a():h(`URL "${location.href}" does not contain "${s}"`)}case"assertText":case"assertNoText":{let s=c(t.text||""),y=()=>(((t.selector||t.locators?F(t).el:null)||document.body)?.innerText||"").includes(s);return(t.type==="assertText"?await U(y,o):await U(()=>!y(),o))?a():h(t.type==="assertText"?`Text not found on page: "${s}"`:`Text still present: "${s}"`)}case"assertSelector":case"waitFor":{let s=await nt(t,o,{visible:!0});return s.el?a({strategy:s.strategy,healed:s.index>0?s.locator:null,waitedMs:s.waitedMs}):h(V(t,s))}case"assertHidden":return await U(()=>{let y=F(t);return!y.el||!M(y.el)},o)?a():h("Element is still visible: "+(t.selector||""));case"scroll":{if(t.selector||t.locators){let s=await nt(t,o,{});return s.el?(s.el.scrollIntoView({block:"center",behavior:"instant"}),a({strategy:s.strategy})):h(V(t,s))}return window.scrollTo({top:Number(t.value??t.y??0)||0,left:Number(t.x)||0,behavior:"instant"}),await E(80),a()}}let u=/^(click|dblclick|input|select|keydown|check)$/.test(t.type),p=await nt(t,o,{visible:t.type!=="assertValue",enabled:u});if(!p.el)return h(V(t,p));let d=p.el,g={strategy:p.strategy,healed:p.index>0?p.locator:null,suggested:p.index>0?q(Y(d)):null,ambiguous:p.ambiguous||0,matched:`${d.tagName.toLowerCase()}${d.id?"#"+d.id:""} "${m(d).slice(0,40)}"`,waitedMs:p.waitedMs};switch(e.highlight!==!1&&Jt(d),t.type){case"hover":return await mt(d),a(g);case"click":case"dblclick":{if(t.checked!=null&&/^(checkbox|radio)$/.test(d.type||"")&&d.checked===!!t.checked)return a({...g,note:"already "+(t.checked?"checked":"unchecked")});let s=Zt(d);return s&&n(a({...g,navigating:!0})),await D(d,{count:t.type==="dblclick"?2:1}),s||$?a({...g,navigating:!0}):(await E(120),a({...g,navigating:$}))}case"input":return t.secret&&(!t.value||/^[•*]+$/.test(t.value))?h("Secret value is not stored \u2014 edit the step (\u270E) and enter it, or reference a run variable like {{password}}"):(await Xt(d,String(c(t.value??"")),e.typing||"natural"),a({...g,value:"value"in d?String(d.value).slice(0,80):void 0}));case"select":{let s=await zt(d,c(t.value??""));return a({...g,value:s})}case"keydown":{let s=t.key||"Enter";return s==="Enter"&&d.form&&d.matches("input")&&n(a({...g,navigating:!0})),await Qt(d,s,t),$?a({...g,navigating:!0}):(await E(t.key==="Enter"?200:60),a({...g,navigating:$}))}case"assertValue":{let s=String(c(t.value??"")),y="value"in d?String(d.value??""):m(d);return(t.contains?y.includes(s):y===s)?a(g):h(`Expected ${t.contains?"to contain":""} "${s}" but field has "${y.slice(0,80)}"`,g)}}return h("Unknown step type: "+t.type)}catch(u){return h(String(u?.message||u))}}function ee(t){let e=F(t);return e.el?{found:!0,strategy:e.strategy,healed:e.index>0,ambiguous:e.ambiguous||0,visible:M(e.el),disabled:B(e.el),matched:`${e.el.tagName.toLowerCase()}${e.el.id?"#"+e.el.id:""} "${m(e.el).slice(0,40)}"`,suggestedSelector:e.index>0?q(Y(e.el)):null}:{found:!1,reason:e.reason||V(t,e),tried:e.tried}}function bt(t){return t.frameUrl?tt()===t.frameUrl||location.href===t.frameUrl:x}function ot(t){let e=t.getBoundingClientRect(),n=getComputedStyle(t),r={};for(let s of t.attributes)r[s.name]=s.value.slice(0,300);let o=["display","position","width","height","margin","padding","color","background-color","font-size","font-family","font-weight","line-height","border","border-radius","z-index","opacity","flex","grid-template-columns","overflow","cursor","box-shadow","text-align"],i={};o.forEach(s=>{i[s]=n.getPropertyValue(s)});let c=s=>Math.round(parseFloat(n.getPropertyValue(s))||0),a={margin:["margin-top","margin-right","margin-bottom","margin-left"].map(c),border:["border-top-width","border-right-width","border-bottom-width","border-left-width"].map(c),padding:["padding-top","padding-right","padding-bottom","padding-left"].map(c),content:[Math.round(t.clientWidth-c("padding-left")-c("padding-right")),Math.round(t.clientHeight-c("padding-top")-c("padding-bottom"))]},h=[],u=t.parentElement;for(;u&&u.nodeType===1&&h.length<8;)h.unshift(u.tagName.toLowerCase()+(u.id?"#"+u.id:"")+(u.classList.length?"."+[...u.classList].slice(0,2).join("."):"")),u=u.parentElement;let p={};for(let[s,y]of Object.entries(t.dataset||{}))p[s]=String(y).slice(0,200);let d=Y(t),g=ft(t);return{box:a,ancestors:h,dataset:p,locators:d,shadow:g.length?g.map(s=>et(s,j(s))):void 0,frameUrl:x?void 0:tt(),visible:M(t),inViewport:e.bottom>0&&e.right>0&&e.top<innerHeight&&e.left<innerWidth,contrast:(()=>{try{let s=dt=>(dt.match(/\d+(\.\d+)?/g)||[]).slice(0,3).map(Number),y=dt=>{let[Ht,se,ce]=dt.map(G=>(G/=255,G<=.03928?G/12.92:Math.pow((G+.055)/1.055,2.4)));return .2126*Ht+.7152*se+.0722*ce},S=n.backgroundColor,l=t;for(;l&&/rgba\(0, 0, 0, 0\)|transparent/.test(S);)l=l.parentElement,S=l?getComputedStyle(l).backgroundColor:"rgb(255, 255, 255)";let w=y(s(n.color)),T=y(s(S));return+((Math.max(w,T)+.05)/(Math.min(w,T)+.05)).toFixed(2)}catch{return null}})(),tag:t.tagName.toLowerCase(),id:t.id||"",classes:[...t.classList],selector:q(d),xpath:ht(t),text:m(t).slice(0,200),attrs:r,rect:{x:Math.round(e.x),y:Math.round(e.y),w:Math.round(e.width),h:Math.round(e.height)},styles:i,outerHTML:t.outerHTML.slice(0,1500),children:t.children.length,parent:t.parentElement?t.parentElement.tagName.toLowerCase()+(t.parentElement.id?"#"+t.parentElement.id:""):"",accessibleName:t.getAttribute("aria-label")||t.getAttribute("alt")||t.getAttribute("title")||H(t)||"",role:t.getAttribute("role")||""}}let v=!1,b=null,L=null;function it(){b||(b=document.createElement("div"),b.setAttribute("data-tdm-picker","1"),Object.assign(b.style,{position:"fixed",pointerEvents:"none",zIndex:"2147483646",border:"2px solid #7c3aed",background:"rgba(124,58,237,0.12)",borderRadius:"3px",transition:"all 40ms linear",display:"none",boxSizing:"border-box"}),L=document.createElement("div"),L.setAttribute("data-tdm-picker","1"),Object.assign(L.style,{position:"fixed",pointerEvents:"none",zIndex:"2147483647",background:"#7c3aed",color:"#fff",font:"11px/1.4 ui-monospace, monospace",padding:"2px 6px",borderRadius:"3px",display:"none",maxWidth:"60vw",overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}),(document.documentElement||document.body).appendChild(b),(document.documentElement||document.body).appendChild(L))}function wt(t,e){let n=document.elementFromPoint(t,e);for(;n&&n.shadowRoot;){let r=n.shadowRoot.elementFromPoint(t,e);if(!r||r===n)break;n=r}return n}function vt(t){let e=wt(t.clientX,t.clientY);if(!e||e.hasAttribute("data-tdm-picker"))return;let n=e.getBoundingClientRect();Object.assign(b.style,{display:"block",left:n.left+"px",top:n.top+"px",width:n.width+"px",height:n.height+"px"}),L.textContent=`${e.tagName.toLowerCase()}${e.id?"#"+e.id:""}${e.classList.length?"."+[...e.classList].slice(0,2).join("."):""}  ${Math.round(n.width)}\xD7${Math.round(n.height)}`,Object.assign(L.style,{display:"block",left:Math.max(0,n.left)+"px",top:Math.max(0,n.top-20)+"px"})}function kt(t){t.preventDefault(),t.stopPropagation();let e=wt(t.clientX,t.clientY);at(),e&&ut("picked",ot(e))}function xt(t){t.key==="Escape"&&(at(),ut("pickCancelled",null))}function ne(){v||(it(),v=!0,document.addEventListener("mousemove",vt,!0),document.addEventListener("click",kt,!0),document.addEventListener("keydown",xt,!0),document.documentElement.style.cursor="crosshair")}function at(){v&&(v=!1,document.removeEventListener("mousemove",vt,!0),document.removeEventListener("click",kt,!0),document.removeEventListener("keydown",xt,!0),document.documentElement.style.cursor="",b&&(b.style.display="none"),L&&(L.style.display="none"))}let K=!1,Et={},Ct='a,button,input,select,textarea,label,summary,option,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=checkbox],[role=radio],[role=switch],[role=treeitem],[onclick],[contenteditable],[tabindex]:not([tabindex="-1"])',St="input:not([type]),input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=tel],input[type=url],textarea",C=new Map,z=null,W=null,st=location.href,ct=null,Tt=null,lt=scrollY;function k(t){ut("recordStep",{ts:Date.now(),url:location.href,...t})}function A(t){let n=(t.composedPath?t.composedPath():[]).find(r=>r&&r.nodeType===1)||t.target;return n&&n.nodeType===1?n:null}function Lt(t,e){let n=t;for(;n;){if(n.nodeType===1&&n.matches(e))return n;n=n.parentElement||n.parentNode&&n.parentNode.host||null}return null}function N(t,e){let n=Y(t),r={tag:t.tagName.toLowerCase(),text:m(t).slice(0,80),selector:q(n),locators:n,...e},o=ft(t);return o.length&&(r.shadow=o.map(i=>et(i,j(i)))),x||(r.frameUrl=tt()),r}function _t(t){return(t.getAttribute("aria-label")||m(t)||t.value||t.getAttribute("title")||t.getAttribute("alt")||t.name||t.id||t.tagName).toString().trim().slice(0,60)}function Mt(t){if(!t.isTrusted||v)return;let e=A(t);e&&(z={el:e,ts:Date.now()})}function $t(t){if(!t.isTrusted||v)return;let e=A(t);if(!e||e.hasAttribute("data-tdm-picker"))return;(e===document.documentElement||e===document.body)&&z&&Date.now()-z.ts<800&&(e=z.el);let n=Lt(e,Ct)||e;if(n.matches(St)||n.isContentEditable||n.matches("select,option,input[type=file]")||W&&W.el===n&&Date.now()-W.ts<80)return;W={el:n,ts:Date.now()};let r={type:"click",label:_t(n)};n.matches("input[type=checkbox],input[type=radio]")&&(r.checked=n.checked),k(N(n,r))}function At(t){if(!t.isTrusted||v)return;let e=A(t);if(!e)return;let n=Lt(e,Ct)||e;n.matches(St)||n.isContentEditable||k(N(n,{type:"dblclick",label:_t(n)}))}function P(t){let e=C.get(t);if(!e)return;clearTimeout(e.timer),C.delete(t);let n=t.type==="password",r=t.isContentEditable?m(t):t.value;k(N(t,{ts:e.ts,type:"input",value:n?"\u2022\u2022\u2022\u2022\u2022\u2022":r,secret:n,label:t.name||t.id||t.placeholder||H(t)||"input"}))}function Nt(t){if(!t.isTrusted||v)return;let e=A(t);if(!e||!(e.isContentEditable||e.matches("input,textarea"))||e.matches("input[type=checkbox],input[type=radio],input[type=file],input[type=submit],input[type=button]"))return;let r=C.get(e)||{ts:Date.now()};clearTimeout(r.timer),r.timer=setTimeout(()=>P(e),600),C.set(e,r)}function Rt(t){if(v)return;let e=A(t);if(e&&!(!t.isTrusted&&!e.matches("select"))){if(e.matches("select")){let n=e.options[e.selectedIndex];k(N(e,{type:"select",value:e.value,label:(n?m(n):e.value)||e.name||e.id||"select"}));return}if(e.matches("input[type=file]")){k(N(e,{type:"file",enabled:!1,files:[...e.files||[]].map(n=>n.name),label:"File upload (cannot be replayed automatically)"}));return}C.has(e)?P(e):e.matches("input")&&/^(date|time|datetime-local|month|week|color|range)$/.test(e.type)&&k(N(e,{type:"input",value:e.value,label:e.name||e.id||e.type}))}}function Dt(t){let e=A(t);e&&C.has(e)&&P(e)}let re=new Set(["Enter","Tab","Escape","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","PageUp","PageDown","Home","End"]);function Pt(t){if(!t.isTrusted||v)return;let e=A(t)||document.body,n=(t.ctrlKey||t.metaKey)&&t.key.length===1&&!/^[vxc]$/i.test(t.key);if(!re.has(t.key)&&!n||t.key==="Tab"&&!e.matches("input,textarea,select,[contenteditable]")||(C.has(e)&&P(e),t.key===" "||t.key==="Enter"&&e.matches("button,a,[role=button]")))return;let r={ctrlKey:t.ctrlKey,metaKey:t.metaKey,shiftKey:t.shiftKey,altKey:t.altKey},o=(t.ctrlKey?"Ctrl+":"")+(t.metaKey?"Meta+":"")+(t.altKey?"Alt+":"")+(t.shiftKey&&t.key.length>1?"Shift+":"")+t.key;k(N(e,{type:"keydown",key:t.key,...r,label:"Press "+o}))}function It(){Et.scroll&&(clearTimeout(Tt),Tt=setTimeout(()=>{Math.abs(scrollY-lt)>100&&(lt=scrollY,k({type:"scroll",value:Math.round(scrollY),x:Math.round(scrollX),label:`Scroll to ${Math.round(scrollY)}px`}))},500))}function Kt(){for(let t of[...C.keys()])P(t)}function oe(){location.href!==st&&(st=location.href,k({type:"navigate",url:location.href,implicit:!0,spa:!0,label:"Wait for "+location.href}))}function Ot(t,e){Et=t||{},!K&&(K=!0,document.addEventListener("pointerdown",Mt,!0),document.addEventListener("click",$t,!0),document.addEventListener("dblclick",At,!0),document.addEventListener("input",Nt,!0),document.addEventListener("change",Rt,!0),document.addEventListener("focusout",Dt,!0),document.addEventListener("keydown",Pt,!0),window.addEventListener("scroll",It,!0),window.addEventListener("pagehide",Kt,!0),x&&(st=location.href,lt=scrollY,ct=setInterval(oe,300),k(e?{type:"navigate",url:location.href,implicit:!0,label:"Wait for "+location.href}:{type:"navigate",url:location.href,label:"Open "+location.href})))}function ie(){if(K){K=!1;for(let t of[...C.keys()])P(t);document.removeEventListener("pointerdown",Mt,!0),document.removeEventListener("click",$t,!0),document.removeEventListener("dblclick",At,!0),document.removeEventListener("input",Nt,!0),document.removeEventListener("change",Rt,!0),document.removeEventListener("focusout",Dt,!0),document.removeEventListener("keydown",Pt,!0),window.removeEventListener("scroll",It,!0),window.removeEventListener("pagehide",Kt,!0),clearInterval(ct),ct=null}}function ut(t,e){try{chrome.runtime.sendMessage({action:"tdmPageEvent",event:t,payload:e},()=>{chrome.runtime.lastError})}catch{}}let Q=null;function ae(t){let e=null;try{e=document.querySelector(t)}catch{}if(!e)return{ok:!1,error:"No element matches "+t};it(),e.scrollIntoView({block:"center",behavior:"smooth"});let n=e.getBoundingClientRect();return Object.assign(b.style,{display:"block",left:n.left+"px",top:n.top+"px",width:n.width+"px",height:n.height+"px"}),clearTimeout(Q),Q=setTimeout(()=>{v||(b.style.display="none")},1800),{ok:!0,info:ot(e)}}chrome.runtime.onMessage.addListener((t,e,n)=>{if(!t||typeof t.action!="string")return!1;if(t.action==="getPageContext"){if(!x)return!1;let r=document.body?.innerText||document.documentElement?.innerText||"";return n({text:r.slice(0,15e3)}),!0}if(t.action==="recorderStart")return Ot(t.payload||{},!1),x&&n({ok:!0}),x;if(t.action==="recorderStop")return ie(),x&&n({ok:!0}),x;if(t.action==="playStep"){let r=t.payload?.step||{};if(!bt(r))return!1;let o=!1,i=c=>{if(!(o||!c)){o=!0;try{n(c)}catch{}}};return te(r,t.payload?.opts||{},i).then(i).catch(c=>i({ok:!1,error:String(c?.message||c)})),!0}if(t.action==="resolveStep"){let r=t.payload?.step||{};if(!bt(r))return!1;try{n({ok:!0,...ee(r)})}catch(o){n({ok:!1,error:String(o?.message||o)})}return!0}if(!x)return!1;switch(t.action){case"pickerStart":return ne(),n({ok:!0}),!0;case"pickerStop":return at(),n({ok:!0}),!0;case"recorderStatus":return n({ok:!0,recording:K}),!0;case"flashSelector":return n(ae(t.payload?.selector||"")),!0;case"querySelector":{try{let r=[...document.querySelectorAll(t.payload?.selector||"")].slice(0,50);n({ok:!0,count:document.querySelectorAll(t.payload?.selector||"").length,items:r.map(ot)})}catch(r){n({ok:!1,error:String(r?.message||r)})}return!0}default:return!1}});try{chrome.runtime.sendMessage({action:"recorderQuery"},t=>{chrome.runtime.lastError||!t||!t.recording||Ot(t.opts||{},!0)})}catch{}window.addEventListener("message",t=>{if(t.source!==window||t.origin!==J)return;let e=t.data;if(!(!e?.__apiInspector||!e.payload))try{chrome.runtime.sendMessage({action:"captureAPI",request:e.payload},()=>{chrome.runtime.lastError})}catch{}});let Z=typeof MessageChannel<"u"?new MessageChannel:null;if(Z)try{window.postMessage({__tdmRulePort:!0},J,[Z.port2])}catch{}function I(t){if(Z)try{Z.port1.postMessage(t);return}catch{}try{window.postMessage(t,J)}catch{}}try{chrome.runtime.sendMessage({action:"getMocks"},t=>{chrome.runtime.lastError||I({__apiMockRules:!0,mocks:t?.mocks||[]})})}catch{}function jt(t){let e=t||{};return{maxBodyBytes:e.maxBodyBytes,captureInitiator:e.captureInitiator!==!1,captureDomEvents:e.captureDomEvents!==!1,captureErrors:e.captureErrors!==!1}}try{chrome.storage&&chrome.storage.local&&chrome.storage.local.get(["headerRules","tdm_settings"],t=>{chrome.runtime.lastError||(I({__apiHeaderRules:!0,headerRules:t?.headerRules||[]}),t?.tdm_settings&&I({__apiCaptureCfg:!0,cfg:jt(t.tdm_settings)}))})}catch{}try{chrome.storage&&chrome.storage.onChanged&&chrome.storage.onChanged.addListener((t,e)=>{e==="local"&&(t.mocks&&I({__apiMockRules:!0,mocks:t.mocks.newValue||[]}),t.headerRules&&I({__apiHeaderRules:!0,headerRules:t.headerRules.newValue||[]}),t.tdm_settings&&I({__apiCaptureCfg:!0,cfg:jt(t.tdm_settings.newValue)}))})}catch{}})();})();
+(() => {
+  // src/content.js
+  (() => {
+    if (window.__tdmContentScript) return;
+    window.__tdmContentScript = true;
+    const pageOrigin = window.location.origin;
+    const isTopFrame = window === window.top;
+    const frameUrlOf = () => location.origin + location.pathname;
+    const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+    function cssEscape(s) {
+      try {
+        return CSS.escape(s);
+      } catch (_) {
+        return String(s).replace(/([^\w-])/g, "\\$1");
+      }
+    }
+    const escAttrVal = (v) => String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    function isDynamicId(id) {
+      if (!id) return true;
+      return /^\d/.test(id) || /^(ember|react|mui|radix|headlessui|yui_|ext-|cdk-|mat-|ngb-|:|__)/i.test(id) || /\d{3,}/.test(id) || /^[a-f0-9-]{16,}$/i.test(id) || id.length > 48;
+    }
+    function stableClasses(el) {
+      return [...el.classList || []].filter((c) => c && c.length < 40 && !/^(active|hover|focus|focused|selected|open|opened|show|shown|visible|hidden|disabled|checked|expanded|collapsed|loading|ng-|css-|sc-|jsx-|svelte-|is-|has-|js-|_)/.test(c) && !/\d{3,}/.test(c) && !/__[A-Za-z0-9]{4,}$/.test(c) && !/^[a-z]{1,3}-?[a-z0-9]{6,}$/i.test(c)).slice(0, 2);
+    }
+    const rootOf = (el) => {
+      const r = el.getRootNode ? el.getRootNode() : document;
+      return r && r.nodeType === 11 && r.host ? r : document;
+    };
+    function shadowChain(el) {
+      const hosts = [];
+      let r = el.getRootNode();
+      while (r && r.nodeType === 11 && r.host) {
+        hosts.unshift(r.host);
+        r = r.host.getRootNode();
+      }
+      return hosts;
+    }
+    function cssPath(el, root) {
+      const parts = [];
+      let node = el;
+      const uniq = (sel) => {
+        try {
+          return root.querySelectorAll(sel).length === 1;
+        } catch (_) {
+          return false;
+        }
+      };
+      while (node && node.nodeType === 1 && node !== root && node.tagName !== "HTML") {
+        let part = node.tagName.toLowerCase();
+        if (node.id && !isDynamicId(node.id) && uniq("#" + cssEscape(node.id))) {
+          parts.unshift("#" + cssEscape(node.id));
+          break;
+        }
+        const cls = stableClasses(node);
+        if (cls.length) part += "." + cls.map(cssEscape).join(".");
+        const pn = node.parentNode;
+        const siblings = pn && pn.children ? [...pn.children].filter((c) => c.tagName === node.tagName) : [];
+        if (siblings.length > 1) part += `:nth-of-type(${siblings.indexOf(node) + 1})`;
+        parts.unshift(part);
+        const cand = parts.join(" > ");
+        if (uniq(cand)) return cand;
+        node = node.parentElement;
+      }
+      return parts.join(" > ");
+    }
+    function xpathOf(el, root) {
+      root = root || rootOf(el);
+      const segs = [];
+      let node = el;
+      while (node && node.nodeType === 1 && node !== root) {
+        if (node.id && !isDynamicId(node.id) && root === document) {
+          segs.unshift(`//*[@id="${node.id}"]`);
+          break;
+        }
+        let i = 1;
+        let sib = node.previousElementSibling;
+        while (sib) {
+          if (sib.tagName === node.tagName) i++;
+          sib = sib.previousElementSibling;
+        }
+        segs.unshift(`${node.tagName.toLowerCase()}[${i}]`);
+        node = node.parentElement;
+      }
+      if (segs[0]?.startsWith("//")) return segs.join("/");
+      return (root === document ? "/" : "./") + segs.join("/");
+    }
+    const normText = (el) => (el && (el.innerText != null ? el.innerText : el.textContent) || "").replace(/\s+/g, " ").trim();
+    function labelTextOf(el) {
+      try {
+        if (el.labels && el.labels.length) return normText(el.labels[0]).slice(0, 80);
+        const lb = el.getAttribute("aria-labelledby");
+        if (lb) {
+          const t = lb.split(/\s+/).map((id) => normText(document.getElementById(id))).filter(Boolean).join(" ");
+          if (t) return t.slice(0, 80);
+        }
+      } catch (_) {
+      }
+      return "";
+    }
+    function buildLocators(el) {
+      const root = rootOf(el);
+      const tag = el.tagName.toLowerCase();
+      const L = [];
+      const uniq = (sel) => {
+        try {
+          return root.querySelectorAll(sel).length === 1;
+        } catch (_) {
+          return false;
+        }
+      };
+      const attr = (a) => el.getAttribute(a);
+      for (const a of ["data-testid", "data-test", "data-cy", "data-qa", "data-test-id", "data-automation-id", "data-tid"]) {
+        const v = attr(a);
+        if (v) {
+          const s = `[${a}="${escAttrVal(v)}"]`;
+          if (uniq(s)) L.push({ k: "testid", v: s });
+        }
+      }
+      if (el.id && !isDynamicId(el.id) && uniq("#" + cssEscape(el.id))) L.push({ k: "id", v: "#" + cssEscape(el.id) });
+      const name = attr("name");
+      if (name) {
+        const s = `${tag}[name="${escAttrVal(name)}"]`;
+        if (uniq(s)) L.push({ k: "name", v: s });
+        else {
+          const f = el.form || el.closest("form");
+          const fs = f ? f.id && !isDynamicId(f.id) ? "#" + cssEscape(f.id) : f.getAttribute("name") ? `form[name="${escAttrVal(f.getAttribute("name"))}"]` : null : null;
+          if (fs && uniq(fs + " " + s)) L.push({ k: "name", v: fs + " " + s });
+        }
+      }
+      const aria = attr("aria-label");
+      if (aria) {
+        const s = `${tag}[aria-label="${escAttrVal(aria)}"]`;
+        if (uniq(s)) L.push({ k: "aria", v: s });
+      }
+      const ph = attr("placeholder");
+      if (ph) {
+        const s = `${tag}[placeholder="${escAttrVal(ph)}"]`;
+        if (uniq(s)) L.push({ k: "placeholder", v: s });
+      }
+      const title = attr("title");
+      if (title && title.length < 80) {
+        const s = `${tag}[title="${escAttrVal(title)}"]`;
+        if (uniq(s)) L.push({ k: "title", v: s });
+      }
+      const href = attr("href");
+      if (tag === "a" && href && !/^(#|javascript:)/i.test(href)) {
+        const s = `a[href="${escAttrVal(href)}"]`;
+        if (uniq(s)) L.push({ k: "href", v: s });
+      }
+      const role = attr("role");
+      const type = attr("type");
+      if (tag === "input" && type && name == null && uniq(`input[type="${type}"]`)) L.push({ k: "type", v: `input[type="${type}"]` });
+      const path = cssPath(el, root);
+      if (path) L.push({ k: "css", v: path });
+      const lbl = labelTextOf(el);
+      if (lbl) L.push({ k: "label", v: lbl, tag });
+      const text = normText(el).slice(0, 80);
+      if (text && text.length <= 80 && (/^(a|button|label|option|li|td|th|span|div|p|h[1-6]|summary|legend|dt|dd|nav|section)$/.test(tag) || role)) L.push({ k: "text", v: text, tag });
+      L.push({ k: "xpath", v: xpathOf(el, root) });
+      try {
+        const r = el.getBoundingClientRect();
+        if (r.width || r.height) L.push({ k: "point", tag, x: Math.round(r.left + r.width / 2 + scrollX), y: Math.round(r.top + r.height / 2 + scrollY) });
+      } catch (_) {
+      }
+      return L;
+    }
+    const PRIMARY_KINDS = ["testid", "id", "name", "aria", "placeholder", "title", "href", "type", "css"];
+    function primarySelector(locs) {
+      const p = locs.find((l) => PRIMARY_KINDS.includes(l.k));
+      return p ? p.v : locs.find((l) => l.k === "xpath")?.v || "";
+    }
+    function isVisible(el) {
+      if (!el || el.nodeType !== 1) return false;
+      try {
+        if (typeof el.checkVisibility === "function") return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+      } catch (_) {
+      }
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return !!(r.width || r.height) && cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0";
+    }
+    const isDisabled = (el) => !!(el.disabled || el.getAttribute("aria-disabled") === "true" || el.closest?.("fieldset[disabled]"));
+    function findByLocator(loc, root) {
+      try {
+        switch (loc.k) {
+          case "text": {
+            const tag = loc.tag || "*";
+            const all = [...root.querySelectorAll(tag)];
+            let list = all.filter((e) => normText(e) === loc.v);
+            if (!list.length && loc.v.length > 3) list = all.filter((e) => normText(e).includes(loc.v) && normText(e).length < loc.v.length * 3);
+            return list;
+          }
+          case "label": {
+            const out = [];
+            for (const lb of root.querySelectorAll("label")) {
+              if (normText(lb) !== loc.v) continue;
+              const forId = lb.getAttribute("for");
+              const c = lb.control || (forId && typeof root.getElementById === "function" ? root.getElementById(forId) : null) || lb.querySelector("input,select,textarea,[contenteditable]");
+              if (c) out.push(c);
+            }
+            if (!out.length) for (const e of root.querySelectorAll("[aria-labelledby]")) {
+              if (labelTextOf(e) === loc.v) out.push(e);
+            }
+            return out;
+          }
+          case "xpath": {
+            const ctx = root === document ? document : root;
+            const res = document.evaluate(loc.v, ctx, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+            const out = [];
+            for (let i = 0; i < res.snapshotLength; i++) out.push(res.snapshotItem(i));
+            return out;
+          }
+          case "point": {
+            const targetY = loc.y - innerHeight / 2;
+            if (Math.abs(scrollY - targetY) > innerHeight / 2) window.scrollTo(scrollX, Math.max(0, targetY));
+            let e = root.elementFromPoint ? root.elementFromPoint(loc.x - scrollX, loc.y - scrollY) : document.elementFromPoint(loc.x - scrollX, loc.y - scrollY);
+            while (e && e.shadowRoot && root === document) {
+              const inner = e.shadowRoot.elementFromPoint(loc.x - scrollX, loc.y - scrollY);
+              if (!inner || inner === e) break;
+              e = inner;
+            }
+            return e && (!loc.tag || e.tagName.toLowerCase() === loc.tag) ? [e] : [];
+          }
+          default:
+            return [...root.querySelectorAll(loc.v)];
+        }
+      } catch (_) {
+        return [];
+      }
+    }
+    function resolveRoot(step) {
+      let root = document;
+      for (const hs of step.shadow || []) {
+        let h = null;
+        try {
+          h = root.querySelector(hs);
+        } catch (_) {
+        }
+        if (!h || !h.shadowRoot) return null;
+        root = h.shadowRoot;
+      }
+      return root;
+    }
+    function locatorsOf(step) {
+      const base = step.selector ? [{ k: "selector", v: step.selector }] : [];
+      const extra = (Array.isArray(step.locators) ? step.locators : []).filter((l) => l && l.k && !(l.v === step.selector && l.k !== "text" && l.k !== "label"));
+      return [...base, ...extra];
+    }
+    function resolveOnce(step) {
+      const root = resolveRoot(step);
+      if (!root) return { el: null, reason: "Shadow host not found: " + (step.shadow || []).join(" >>> ") };
+      const locs = locatorsOf(step);
+      if (!locs.length) return { el: null, reason: "Step has no selector" };
+      for (let i = 0; i < locs.length; i++) {
+        const loc = locs[i];
+        const list = findByLocator(loc, root).filter((e) => e && e.nodeType === 1 && !e.hasAttribute("data-tdm-picker"));
+        if (!list.length) continue;
+        const vis = list.filter(isVisible);
+        const pool = vis.length ? vis : list;
+        let el = pool[0];
+        if (pool.length > 1) {
+          const byText = step.text ? pool.find((e) => normText(e) === step.text) : null;
+          const byTag = step.tag ? pool.find((e) => e.tagName.toLowerCase() === step.tag) : null;
+          el = byText || byTag || pool[0];
+        }
+        return { el, strategy: loc.k, locator: loc, index: i, ambiguous: pool.length > 1 ? pool.length : 0, tried: i + 1 };
+      }
+      return { el: null, tried: locs.length };
+    }
+    async function waitForElement(step, timeout, need = {}) {
+      const t0 = Date.now();
+      let last = null;
+      while (true) {
+        const r = resolveOnce(step);
+        if (r.el) {
+          const vis = isVisible(r.el);
+          const dis = isDisabled(r.el);
+          if ((!need.visible || vis) && (!need.enabled || !dis)) return { ...r, waitedMs: Date.now() - t0 };
+          last = { ...r, el: null, reason: !vis && need.visible ? "Element found but not visible" : "Element found but disabled", found: r };
+        } else last = r;
+        if (Date.now() - t0 >= timeout) return last || { el: null };
+        await tick(100);
+      }
+    }
+    async function until(fn, timeout) {
+      const t0 = Date.now();
+      while (true) {
+        try {
+          if (fn()) return true;
+        } catch (_) {
+        }
+        if (Date.now() - t0 >= timeout) return false;
+        await tick(100);
+      }
+    }
+    function notFoundMessage(step, r) {
+      const locs = locatorsOf(step);
+      const first = locs[0] ? locs[0].k === "text" ? `text "${locs[0].v}"` : locs[0].v : "(no selector)";
+      if (r && r.reason) return `${r.reason}: ${first}`;
+      return `Element not found: ${first}${locs.length > 1 ? ` (tried ${locs.length} locator strategies)` : ""}`;
+    }
+    function fire(el, type, init = {}) {
+      const base = { bubbles: !/^(focus|blur|mouseenter|mouseleave|pointerenter|pointerleave)$/.test(type), cancelable: true, composed: true, view: window };
+      let ev;
+      if (/^pointer/.test(type)) ev = new PointerEvent(type, { ...base, ...init });
+      else if (/^key/.test(type)) ev = new KeyboardEvent(type, { ...base, ...init });
+      else if (/^(mouse|click|dblclick|contextmenu)/.test(type)) ev = new MouseEvent(type, { ...base, ...init });
+      else if (/^(focus|blur)/.test(type)) ev = new FocusEvent(type, { ...base, ...init });
+      else if (/input$/.test(type)) ev = new InputEvent(type, { ...base, ...init });
+      else ev = new Event(type, { ...base, ...init });
+      return el.dispatchEvent(ev);
+    }
+    function center(el) {
+      const r = el.getBoundingClientRect();
+      return { clientX: Math.round(r.left + r.width / 2), clientY: Math.round(r.top + r.height / 2) };
+    }
+    function mouseInit(el, extra = {}) {
+      const c = center(el);
+      return { ...c, screenX: c.clientX, screenY: c.clientY, button: 0, buttons: 1, pointerId: 1, pointerType: "mouse", isPrimary: true, ...extra };
+    }
+    async function realHover(el) {
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+      await tick(40);
+      const m = mouseInit(el, { buttons: 0 });
+      fire(el, "pointerover", m);
+      fire(el, "pointerenter", m);
+      fire(el, "mouseover", m);
+      fire(el, "mouseenter", m);
+      fire(el, "pointermove", m);
+      fire(el, "mousemove", m);
+    }
+    async function realClick(el, { count = 1, button = 0 } = {}) {
+      await realHover(el);
+      const m = mouseInit(el, { button });
+      for (let i = 1; i <= count; i++) {
+        const down = fire(el, "pointerdown", { ...m, detail: i });
+        if (down) fire(el, "mousedown", { ...m, detail: i });
+        try {
+          if (document.activeElement !== el && typeof el.focus === "function") el.focus({ preventScroll: true });
+        } catch (_) {
+        }
+        fire(el, "pointerup", { ...m, buttons: 0, detail: i });
+        fire(el, "mouseup", { ...m, buttons: 0, detail: i });
+        fire(el, "click", { ...m, buttons: 0, detail: i });
+      }
+      if (count === 2) fire(el, "dblclick", { ...m, buttons: 0, detail: 2 });
+    }
+    function nativeSet(el, v) {
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLInputElement ? HTMLInputElement.prototype : null;
+      const d = proto && Object.getOwnPropertyDescriptor(proto, "value");
+      if (d && d.set) d.set.call(el, v);
+      else el.value = v;
+    }
+    const KEYCODES = { Enter: 13, Tab: 9, Escape: 27, Backspace: 8, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, PageUp: 33, PageDown: 34, " ": 32 };
+    const codeFor = (key) => KEYCODES[key] ? key === " " ? "Space" : key : /^[a-z]$/i.test(key) ? "Key" + key.toUpperCase() : /^\d$/.test(key) ? "Digit" + key : key;
+    function keyInit(key, mods = {}) {
+      const kc = KEYCODES[key] || (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
+      return { key, code: codeFor(key), keyCode: kc, which: kc, ctrlKey: !!mods.ctrlKey, shiftKey: !!mods.shiftKey, altKey: !!mods.altKey, metaKey: !!mods.metaKey };
+    }
+    async function typeInto(el, value, mode) {
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+      await tick(30);
+      const m = mouseInit(el);
+      fire(el, "pointerdown", m);
+      fire(el, "mousedown", m);
+      try {
+        el.focus({ preventScroll: true });
+      } catch (_) {
+      }
+      fire(el, "pointerup", { ...m, buttons: 0 });
+      fire(el, "mouseup", { ...m, buttons: 0 });
+      fire(el, "click", { ...m, buttons: 0 });
+      if (el.isContentEditable) {
+        const sel = getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        let ok = false;
+        try {
+          ok = document.execCommand("insertText", false, value);
+        } catch (_) {
+        }
+        if (!ok) {
+          el.textContent = value;
+          fire(el, "input", { inputType: "insertText", data: value });
+        }
+        return;
+      }
+      if (!("value" in el)) throw new Error("Element is not an editable field");
+      try {
+        if (typeof el.select === "function") el.select();
+      } catch (_) {
+      }
+      if (el.value) {
+        nativeSet(el, "");
+        fire(el, "input", { inputType: "deleteContentBackward" });
+      }
+      const fast = mode === "fast" || value.length > 300 || /^(date|time|datetime-local|month|week|color|range|number|file)$/.test(el.type || "");
+      if (fast) {
+        nativeSet(el, value);
+        fire(el, "input", { inputType: "insertText", data: value });
+      } else {
+        for (const ch of value) {
+          const ki = keyInit(ch);
+          if (!fire(el, "keydown", ki)) {
+            fire(el, "keyup", ki);
+            continue;
+          }
+          fire(el, "keypress", { ...ki, charCode: ch.charCodeAt(0) });
+          if (fire(el, "beforeinput", { inputType: "insertText", data: ch })) {
+            nativeSet(el, (el.value || "") + ch);
+            fire(el, "input", { inputType: "insertText", data: ch });
+          }
+          fire(el, "keyup", ki);
+          if (mode === "human") await tick(12);
+        }
+      }
+      fire(el, "change");
+    }
+    async function selectOption(el, value) {
+      if (el instanceof HTMLSelectElement) {
+        const opts = [...el.options];
+        const want2 = String(value ?? "");
+        const opt = opts.find((o) => o.value === want2) || opts.find((o) => normText(o) === want2) || opts.find((o) => normText(o).toLowerCase() === want2.toLowerCase()) || opts.find((o) => normText(o).toLowerCase().includes(want2.toLowerCase()));
+        if (!opt) throw new Error(`No option "${want2}" in select (${opts.slice(0, 8).map((o) => o.value || normText(o)).join(", ")}${opts.length > 8 ? ", \u2026" : ""})`);
+        el.focus({ preventScroll: true });
+        nativeSet(el, opt.value);
+        opt.selected = true;
+        fire(el, "input");
+        fire(el, "change");
+        return opt.value;
+      }
+      await realClick(el);
+      await tick(250);
+      const want = String(value ?? "").toLowerCase();
+      const cands = [...document.querySelectorAll("[role=option],[role=menuitem],[role=menuitemradio],li,option,.option,.item")].filter((o) => isVisible(o) && normText(o).toLowerCase() === want);
+      if (!cands.length) throw new Error(`Option "${value}" not found after opening the dropdown`);
+      await realClick(cands[0]);
+      return value;
+    }
+    function focusNext(from, backwards) {
+      const f = [...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"]),[contenteditable=true]')].filter((e) => isVisible(e) && !isDisabled(e));
+      const i = f.indexOf(from);
+      const n = f[(i + (backwards ? -1 : 1) + f.length) % f.length];
+      if (n) n.focus();
+    }
+    async function pressKey(el, key, mods = {}) {
+      const ki = keyInit(key, mods);
+      const kd = fire(el, "keydown", ki);
+      if (kd) {
+        if (key.length === 1 || key === "Enter") fire(el, "keypress", { ...ki, charCode: key === "Enter" ? 13 : key.charCodeAt(0) });
+        if (key === "Enter") {
+          if (el.matches("input") && el.form) {
+            const submitter = el.form.querySelector("button:not([type]),button[type=submit],input[type=submit]");
+            if (submitter && !isDisabled(submitter)) await realClick(submitter);
+            else if (typeof el.form.requestSubmit === "function") el.form.requestSubmit();
+            else el.form.submit();
+          } else if (el.matches("a,button,[role=button],[role=link],summary")) await realClick(el);
+        } else if (key === "Tab") focusNext(el, !!mods.shiftKey);
+        else if (key === " " && el.matches("button,[role=button],input[type=checkbox],input[type=radio]")) await realClick(el);
+      }
+      fire(el, "keyup", ki);
+    }
+    function willNavigate(el) {
+      const a = el.closest ? el.closest("a[href]") : null;
+      if (a) {
+        const h = a.getAttribute("href") || "";
+        if (/^(#|javascript:|mailto:|tel:)/i.test(h)) return false;
+        if (a.target && a.target !== "_self") return false;
+        if (a.hasAttribute("download")) return false;
+        try {
+          const u = new URL(h, location.href);
+          if (u.href.split("#")[0] === location.href.split("#")[0] && u.hash) return false;
+        } catch (_) {
+        }
+        return true;
+      }
+      if (el.matches && el.matches("button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]") && el.form) return true;
+      return false;
+    }
+    let unloading = false;
+    window.addEventListener("pagehide", () => {
+      unloading = true;
+    }, true);
+    window.addEventListener("beforeunload", () => {
+      unloading = true;
+    }, true);
+    async function domReady() {
+      if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
+    }
+    function flashEl(el, ms = 700) {
+      ensurePickerUi();
+      const r = el.getBoundingClientRect();
+      Object.assign(pickerBox.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderColor: "#16a34a", background: "rgba(22,163,74,0.14)" });
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        if (!pickerActive) {
+          pickerBox.style.display = "none";
+          pickerBox.style.borderColor = "#7c3aed";
+          pickerBox.style.background = "rgba(124,58,237,0.12)";
+        }
+      }, ms);
+    }
+    async function playStep(step, opts = {}, early = () => {
+    }) {
+      const t0 = Date.now();
+      const timeout = Math.max(500, Number(step.timeoutMs || opts.timeoutMs || 8e3));
+      const vars = opts.vars || {};
+      const sub = (s) => typeof s === "string" ? s.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (m, k) => k in vars ? String(vars[k]) : m) : s;
+      const out = (o = {}) => ({ ok: true, ...o, ms: Date.now() - t0, url: location.href });
+      const fail = (error, extra = {}) => ({ ok: false, error, ...extra, ms: Date.now() - t0, url: location.href });
+      unloading = false;
+      try {
+        await domReady();
+        switch (step.type) {
+          case "wait":
+            await tick(Math.min(6e4, Number(step.delayMs) || 1e3));
+            return out();
+          case "navigate":
+          case "screenshot":
+            return out();
+          case "assertUrl": {
+            const want = sub(step.url || step.text || step.value || "");
+            return await until(() => location.href.includes(want), timeout) ? out() : fail(`URL "${location.href}" does not contain "${want}"`);
+          }
+          case "assertText":
+          case "assertNoText": {
+            const want = sub(step.text || "");
+            const has = () => {
+              const el2 = step.selector || step.locators ? resolveOnce(step).el : null;
+              return ((el2 || document.body)?.innerText || "").includes(want);
+            };
+            const ok = step.type === "assertText" ? await until(has, timeout) : await until(() => !has(), timeout);
+            return ok ? out() : fail(step.type === "assertText" ? `Text not found on page: "${want}"` : `Text still present: "${want}"`);
+          }
+          case "assertSelector":
+          case "waitFor": {
+            const r2 = await waitForElement(step, timeout, { visible: true });
+            return r2.el ? out({ strategy: r2.strategy, healed: r2.index > 0 ? r2.locator : null, waitedMs: r2.waitedMs }) : fail(notFoundMessage(step, r2));
+          }
+          case "assertHidden": {
+            const ok = await until(() => {
+              const r2 = resolveOnce(step);
+              return !r2.el || !isVisible(r2.el);
+            }, timeout);
+            return ok ? out() : fail("Element is still visible: " + (step.selector || ""));
+          }
+          case "scroll": {
+            if (step.selector || step.locators) {
+              const r2 = await waitForElement(step, timeout, {});
+              if (!r2.el) return fail(notFoundMessage(step, r2));
+              r2.el.scrollIntoView({ block: "center", behavior: "instant" });
+              return out({ strategy: r2.strategy });
+            }
+            window.scrollTo({ top: Number(step.value ?? step.y ?? 0) || 0, left: Number(step.x) || 0, behavior: "instant" });
+            await tick(80);
+            return out();
+          }
+        }
+        const actionable = /^(click|dblclick|input|select|keydown|check)$/.test(step.type);
+        const r = await waitForElement(step, timeout, { visible: step.type !== "assertValue", enabled: actionable });
+        if (!r.el) return fail(notFoundMessage(step, r));
+        const el = r.el;
+        const meta = { strategy: r.strategy, healed: r.index > 0 ? r.locator : null, suggested: r.index > 0 ? primarySelector(buildLocators(el)) : null, ambiguous: r.ambiguous || 0, matched: `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""} "${normText(el).slice(0, 40)}"`, waitedMs: r.waitedMs };
+        if (opts.highlight !== false) flashEl(el);
+        switch (step.type) {
+          case "hover":
+            await realHover(el);
+            return out(meta);
+          case "click":
+          case "dblclick": {
+            if (step.checked != null && /^(checkbox|radio)$/.test(el.type || "") && el.checked === !!step.checked) return out({ ...meta, note: "already " + (step.checked ? "checked" : "unchecked") });
+            const nav = willNavigate(el);
+            if (nav) early(out({ ...meta, navigating: true }));
+            await realClick(el, { count: step.type === "dblclick" ? 2 : 1 });
+            if (nav || unloading) return out({ ...meta, navigating: true });
+            await tick(120);
+            return out({ ...meta, navigating: unloading });
+          }
+          case "input": {
+            if (step.secret && (!step.value || /^[•*]+$/.test(step.value))) return fail("Secret value is not stored \u2014 edit the step (\u270E) and enter it, or reference a run variable like {{password}}");
+            await typeInto(el, String(sub(step.value ?? "")), opts.typing || "natural");
+            return out({ ...meta, value: "value" in el ? String(el.value).slice(0, 80) : void 0 });
+          }
+          case "select": {
+            const v = await selectOption(el, sub(step.value ?? ""));
+            return out({ ...meta, value: v });
+          }
+          case "keydown": {
+            const key = step.key || "Enter";
+            if (key === "Enter" && el.form && el.matches("input")) early(out({ ...meta, navigating: true }));
+            await pressKey(el, key, step);
+            if (unloading) return out({ ...meta, navigating: true });
+            await tick(step.key === "Enter" ? 200 : 60);
+            return out({ ...meta, navigating: unloading });
+          }
+          case "assertValue": {
+            const want = String(sub(step.value ?? ""));
+            const got = "value" in el ? String(el.value ?? "") : normText(el);
+            const ok = step.contains ? got.includes(want) : got === want;
+            return ok ? out(meta) : fail(`Expected ${step.contains ? "to contain" : ""} "${want}" but field has "${got.slice(0, 80)}"`, meta);
+          }
+        }
+        return fail("Unknown step type: " + step.type);
+      } catch (err) {
+        return fail(String(err?.message || err));
+      }
+    }
+    function resolveReport(step) {
+      const r = resolveOnce(step);
+      if (!r.el) return { found: false, reason: r.reason || notFoundMessage(step, r), tried: r.tried };
+      return { found: true, strategy: r.strategy, healed: r.index > 0, ambiguous: r.ambiguous || 0, visible: isVisible(r.el), disabled: isDisabled(r.el), matched: `${r.el.tagName.toLowerCase()}${r.el.id ? "#" + r.el.id : ""} "${normText(r.el).slice(0, 40)}"`, suggestedSelector: r.index > 0 ? primarySelector(buildLocators(r.el)) : null };
+    }
+    function stepFrameMatches(step) {
+      if (!step.frameUrl) return isTopFrame;
+      return frameUrlOf() === step.frameUrl || location.href === step.frameUrl;
+    }
+    function describeElement(el) {
+      const rect = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const attrs = {};
+      for (const a2 of el.attributes) attrs[a2.name] = a2.value.slice(0, 300);
+      const styleKeys = ["display", "position", "width", "height", "margin", "padding", "color", "background-color", "font-size", "font-family", "font-weight", "line-height", "border", "border-radius", "z-index", "opacity", "flex", "grid-template-columns", "overflow", "cursor", "box-shadow", "text-align"];
+      const styles = {};
+      styleKeys.forEach((k) => {
+        styles[k] = cs.getPropertyValue(k);
+      });
+      const px = (k) => Math.round(parseFloat(cs.getPropertyValue(k)) || 0);
+      const box = {
+        margin: ["margin-top", "margin-right", "margin-bottom", "margin-left"].map(px),
+        border: ["border-top-width", "border-right-width", "border-bottom-width", "border-left-width"].map(px),
+        padding: ["padding-top", "padding-right", "padding-bottom", "padding-left"].map(px),
+        content: [Math.round(el.clientWidth - px("padding-left") - px("padding-right")), Math.round(el.clientHeight - px("padding-top") - px("padding-bottom"))]
+      };
+      const ancestors = [];
+      let a = el.parentElement;
+      while (a && a.nodeType === 1 && ancestors.length < 8) {
+        ancestors.unshift(a.tagName.toLowerCase() + (a.id ? "#" + a.id : "") + (a.classList.length ? "." + [...a.classList].slice(0, 2).join(".") : ""));
+        a = a.parentElement;
+      }
+      const dataset = {};
+      for (const [k, v] of Object.entries(el.dataset || {})) dataset[k] = String(v).slice(0, 200);
+      const locators = buildLocators(el);
+      const sh = shadowChain(el);
+      return {
+        box,
+        ancestors,
+        dataset,
+        locators,
+        shadow: sh.length ? sh.map((h) => cssPath(h, rootOf(h))) : void 0,
+        frameUrl: isTopFrame ? void 0 : frameUrlOf(),
+        visible: isVisible(el),
+        inViewport: rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth,
+        contrast: (() => {
+          try {
+            const p = (s) => {
+              const m = s.match(/\d+(\.\d+)?/g) || [];
+              return m.slice(0, 3).map(Number);
+            };
+            const lum = (c) => {
+              const [r, g, b] = c.map((v) => {
+                v /= 255;
+                return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+              });
+              return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            let bg = cs.backgroundColor;
+            let n = el;
+            while (n && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) {
+              n = n.parentElement;
+              bg = n ? getComputedStyle(n).backgroundColor : "rgb(255, 255, 255)";
+            }
+            const l1 = lum(p(cs.color));
+            const l2 = lum(p(bg));
+            return +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2);
+          } catch (_) {
+            return null;
+          }
+        })(),
+        tag: el.tagName.toLowerCase(),
+        id: el.id || "",
+        classes: [...el.classList],
+        selector: primarySelector(locators),
+        xpath: xpathOf(el),
+        text: normText(el).slice(0, 200),
+        attrs,
+        rect: { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.width), h: Math.round(rect.height) },
+        styles,
+        outerHTML: el.outerHTML.slice(0, 1500),
+        children: el.children.length,
+        parent: el.parentElement ? el.parentElement.tagName.toLowerCase() + (el.parentElement.id ? "#" + el.parentElement.id : "") : "",
+        accessibleName: el.getAttribute("aria-label") || el.getAttribute("alt") || el.getAttribute("title") || labelTextOf(el) || "",
+        role: el.getAttribute("role") || ""
+      };
+    }
+    let pickerActive = false;
+    let pickerBox = null;
+    let pickerLabel = null;
+    function ensurePickerUi() {
+      if (pickerBox) return;
+      pickerBox = document.createElement("div");
+      pickerBox.setAttribute("data-tdm-picker", "1");
+      Object.assign(pickerBox.style, { position: "fixed", pointerEvents: "none", zIndex: "2147483646", border: "2px solid #7c3aed", background: "rgba(124,58,237,0.12)", borderRadius: "3px", transition: "all 40ms linear", display: "none", boxSizing: "border-box" });
+      pickerLabel = document.createElement("div");
+      pickerLabel.setAttribute("data-tdm-picker", "1");
+      Object.assign(pickerLabel.style, { position: "fixed", pointerEvents: "none", zIndex: "2147483647", background: "#7c3aed", color: "#fff", font: "11px/1.4 ui-monospace, monospace", padding: "2px 6px", borderRadius: "3px", display: "none", maxWidth: "60vw", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" });
+      (document.documentElement || document.body).appendChild(pickerBox);
+      (document.documentElement || document.body).appendChild(pickerLabel);
+    }
+    function deepElementFromPoint(x, y) {
+      let e = document.elementFromPoint(x, y);
+      while (e && e.shadowRoot) {
+        const inner = e.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === e) break;
+        e = inner;
+      }
+      return e;
+    }
+    function pickerMove(e) {
+      const el = deepElementFromPoint(e.clientX, e.clientY);
+      if (!el || el.hasAttribute("data-tdm-picker")) return;
+      const r = el.getBoundingClientRect();
+      Object.assign(pickerBox.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      pickerLabel.textContent = `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : ""}  ${Math.round(r.width)}\xD7${Math.round(r.height)}`;
+      Object.assign(pickerLabel.style, { display: "block", left: Math.max(0, r.left) + "px", top: Math.max(0, r.top - 20) + "px" });
+    }
+    function pickerClick(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const el = deepElementFromPoint(e.clientX, e.clientY);
+      stopPicker();
+      if (!el) return;
+      sendPageEvent("picked", describeElement(el));
+    }
+    function pickerKey(e) {
+      if (e.key === "Escape") {
+        stopPicker();
+        sendPageEvent("pickCancelled", null);
+      }
+    }
+    function startPicker() {
+      if (pickerActive) return;
+      ensurePickerUi();
+      pickerActive = true;
+      document.addEventListener("mousemove", pickerMove, true);
+      document.addEventListener("click", pickerClick, true);
+      document.addEventListener("keydown", pickerKey, true);
+      document.documentElement.style.cursor = "crosshair";
+    }
+    function stopPicker() {
+      if (!pickerActive) return;
+      pickerActive = false;
+      document.removeEventListener("mousemove", pickerMove, true);
+      document.removeEventListener("click", pickerClick, true);
+      document.removeEventListener("keydown", pickerKey, true);
+      document.documentElement.style.cursor = "";
+      if (pickerBox) pickerBox.style.display = "none";
+      if (pickerLabel) pickerLabel.style.display = "none";
+    }
+    let recording = false;
+    let recOpts = {};
+    const REC_INTERACTIVE = 'a,button,input,select,textarea,label,summary,option,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=checkbox],[role=radio],[role=switch],[role=treeitem],[onclick],[contenteditable],[tabindex]:not([tabindex="-1"])';
+    const TEXT_FIELD = "input:not([type]),input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=tel],input[type=url],textarea";
+    const pendingInput = /* @__PURE__ */ new Map();
+    let lastDown = null;
+    let lastClick = null;
+    let lastUrl = location.href;
+    let spaTimer = null;
+    let scrollTimer = null;
+    let lastScrollY = scrollY;
+    function recordStep(step) {
+      sendPageEvent("recordStep", { ts: Date.now(), url: location.href, ...step });
+    }
+    function deepTarget(e) {
+      const p = e.composedPath ? e.composedPath() : [];
+      const t = p.find((n) => n && n.nodeType === 1) || e.target;
+      return t && t.nodeType === 1 ? t : null;
+    }
+    function closestDeep(el, sel) {
+      let n = el;
+      while (n) {
+        if (n.nodeType === 1 && n.matches(sel)) return n;
+        n = n.parentElement || n.parentNode && n.parentNode.host || null;
+      }
+      return null;
+    }
+    function elementStep(el, extra) {
+      const locs = buildLocators(el);
+      const s = { tag: el.tagName.toLowerCase(), text: normText(el).slice(0, 80), selector: primarySelector(locs), locators: locs, ...extra };
+      const sh = shadowChain(el);
+      if (sh.length) s.shadow = sh.map((h) => cssPath(h, rootOf(h)));
+      if (!isTopFrame) s.frameUrl = frameUrlOf();
+      return s;
+    }
+    function labelFor(el) {
+      return (el.getAttribute("aria-label") || normText(el) || el.value || el.getAttribute("title") || el.getAttribute("alt") || el.name || el.id || el.tagName).toString().trim().slice(0, 60);
+    }
+    function recPointerDown(e) {
+      if (!e.isTrusted || pickerActive) return;
+      const t = deepTarget(e);
+      if (t) lastDown = { el: t, ts: Date.now() };
+    }
+    function recClick(e) {
+      if (!e.isTrusted || pickerActive) return;
+      let raw = deepTarget(e);
+      if (!raw || raw.hasAttribute("data-tdm-picker")) return;
+      if ((raw === document.documentElement || raw === document.body) && lastDown && Date.now() - lastDown.ts < 800) raw = lastDown.el;
+      const target = closestDeep(raw, REC_INTERACTIVE) || raw;
+      if (target.matches(TEXT_FIELD) || target.isContentEditable || target.matches("select,option,input[type=file]")) return;
+      if (lastClick && lastClick.el === target && Date.now() - lastClick.ts < 80) return;
+      lastClick = { el: target, ts: Date.now() };
+      const extra = { type: "click", label: labelFor(target) };
+      if (target.matches("input[type=checkbox],input[type=radio]")) extra.checked = target.checked;
+      recordStep(elementStep(target, extra));
+    }
+    function recDblClick(e) {
+      if (!e.isTrusted || pickerActive) return;
+      const raw = deepTarget(e);
+      if (!raw) return;
+      const target = closestDeep(raw, REC_INTERACTIVE) || raw;
+      if (target.matches(TEXT_FIELD) || target.isContentEditable) return;
+      recordStep(elementStep(target, { type: "dblclick", label: labelFor(target) }));
+    }
+    function flushInput(el) {
+      const p = pendingInput.get(el);
+      if (!p) return;
+      clearTimeout(p.timer);
+      pendingInput.delete(el);
+      const secret = el.type === "password";
+      const value = el.isContentEditable ? normText(el) : el.value;
+      recordStep(elementStep(el, { ts: p.ts, type: "input", value: secret ? "\u2022\u2022\u2022\u2022\u2022\u2022" : value, secret, label: el.name || el.id || el.placeholder || labelTextOf(el) || "input" }));
+    }
+    function recInput(e) {
+      if (!e.isTrusted || pickerActive) return;
+      const el = deepTarget(e);
+      if (!el) return;
+      const editable = el.isContentEditable || el.matches("input,textarea");
+      if (!editable || el.matches("input[type=checkbox],input[type=radio],input[type=file],input[type=submit],input[type=button]")) return;
+      const p = pendingInput.get(el) || { ts: Date.now() };
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => flushInput(el), 600);
+      pendingInput.set(el, p);
+    }
+    function recChange(e) {
+      if (pickerActive) return;
+      const el = deepTarget(e);
+      if (!el) return;
+      if (!e.isTrusted && !el.matches("select")) return;
+      if (el.matches("select")) {
+        const o = el.options[el.selectedIndex];
+        recordStep(elementStep(el, { type: "select", value: el.value, label: (o ? normText(o) : el.value) || el.name || el.id || "select" }));
+        return;
+      }
+      if (el.matches("input[type=file]")) {
+        recordStep(elementStep(el, { type: "file", enabled: false, files: [...el.files || []].map((f) => f.name), label: "File upload (cannot be replayed automatically)" }));
+        return;
+      }
+      if (pendingInput.has(el)) flushInput(el);
+      else if (el.matches("input") && /^(date|time|datetime-local|month|week|color|range)$/.test(el.type)) recordStep(elementStep(el, { type: "input", value: el.value, label: el.name || el.id || el.type }));
+    }
+    function recBlur(e) {
+      const el = deepTarget(e);
+      if (el && pendingInput.has(el)) flushInput(el);
+    }
+    const REC_KEYS = /* @__PURE__ */ new Set(["Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]);
+    function recKey(e) {
+      if (!e.isTrusted || pickerActive) return;
+      const el = deepTarget(e) || document.body;
+      const combo = (e.ctrlKey || e.metaKey) && e.key.length === 1 && !/^[vxc]$/i.test(e.key);
+      if (!REC_KEYS.has(e.key) && !combo) return;
+      if (e.key === "Tab" && !el.matches("input,textarea,select,[contenteditable]")) return;
+      if (pendingInput.has(el)) flushInput(el);
+      if (e.key === " " || e.key === "Enter" && el.matches("button,a,[role=button]")) return;
+      const mods = { ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey };
+      const name = (e.ctrlKey ? "Ctrl+" : "") + (e.metaKey ? "Meta+" : "") + (e.altKey ? "Alt+" : "") + (e.shiftKey && e.key.length > 1 ? "Shift+" : "") + e.key;
+      recordStep(elementStep(el, { type: "keydown", key: e.key, ...mods, label: "Press " + name }));
+    }
+    function recScroll() {
+      if (!recOpts.scroll) return;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        if (Math.abs(scrollY - lastScrollY) > 100) {
+          lastScrollY = scrollY;
+          recordStep({ type: "scroll", value: Math.round(scrollY), x: Math.round(scrollX), label: `Scroll to ${Math.round(scrollY)}px` });
+        }
+      }, 500);
+    }
+    function recPageHide() {
+      for (const el of [...pendingInput.keys()]) flushInput(el);
+    }
+    function spaCheck() {
+      if (location.href !== lastUrl) {
+        lastUrl = location.href;
+        recordStep({ type: "navigate", url: location.href, implicit: true, spa: true, label: "Wait for " + location.href });
+      }
+    }
+    function startRecorder(opts, resumed) {
+      recOpts = opts || {};
+      if (recording) return;
+      recording = true;
+      document.addEventListener("pointerdown", recPointerDown, true);
+      document.addEventListener("click", recClick, true);
+      document.addEventListener("dblclick", recDblClick, true);
+      document.addEventListener("input", recInput, true);
+      document.addEventListener("change", recChange, true);
+      document.addEventListener("focusout", recBlur, true);
+      document.addEventListener("keydown", recKey, true);
+      window.addEventListener("scroll", recScroll, true);
+      window.addEventListener("pagehide", recPageHide, true);
+      if (isTopFrame) {
+        lastUrl = location.href;
+        lastScrollY = scrollY;
+        spaTimer = setInterval(spaCheck, 300);
+        if (!resumed) recordStep({ type: "navigate", url: location.href, label: "Open " + location.href });
+        else recordStep({ type: "navigate", url: location.href, implicit: true, label: "Wait for " + location.href });
+      }
+    }
+    function stopRecorder() {
+      if (!recording) return;
+      recording = false;
+      for (const el of [...pendingInput.keys()]) flushInput(el);
+      document.removeEventListener("pointerdown", recPointerDown, true);
+      document.removeEventListener("click", recClick, true);
+      document.removeEventListener("dblclick", recDblClick, true);
+      document.removeEventListener("input", recInput, true);
+      document.removeEventListener("change", recChange, true);
+      document.removeEventListener("focusout", recBlur, true);
+      document.removeEventListener("keydown", recKey, true);
+      window.removeEventListener("scroll", recScroll, true);
+      window.removeEventListener("pagehide", recPageHide, true);
+      clearInterval(spaTimer);
+      spaTimer = null;
+    }
+    function sendPageEvent(event, payload) {
+      try {
+        chrome.runtime.sendMessage({ action: "tdmPageEvent", event, payload }, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch (_) {
+      }
+    }
+    let flashTimer = null;
+    function flashSelector(selector) {
+      let el = null;
+      try {
+        el = document.querySelector(selector);
+      } catch (_) {
+      }
+      if (!el) return { ok: false, error: "No element matches " + selector };
+      ensurePickerUi();
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      const r = el.getBoundingClientRect();
+      Object.assign(pickerBox.style, { display: "block", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        if (!pickerActive) pickerBox.style.display = "none";
+      }, 1800);
+      return { ok: true, info: describeElement(el) };
+    }
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      if (!msg || typeof msg.action !== "string") return false;
+      if (msg.action === "getPageContext") {
+        if (!isTopFrame) return false;
+        const raw = document.body?.innerText || document.documentElement?.innerText || "";
+        sendResponse({ text: raw.slice(0, 15e3) });
+        return true;
+      }
+      if (msg.action === "recorderStart") {
+        startRecorder(msg.payload || {}, false);
+        if (isTopFrame) sendResponse({ ok: true });
+        return isTopFrame;
+      }
+      if (msg.action === "recorderStop") {
+        stopRecorder();
+        if (isTopFrame) sendResponse({ ok: true });
+        return isTopFrame;
+      }
+      if (msg.action === "playStep") {
+        const step = msg.payload?.step || {};
+        if (!stepFrameMatches(step)) return false;
+        let responded = false;
+        const respond = (r) => {
+          if (responded || !r) return;
+          responded = true;
+          try {
+            sendResponse(r);
+          } catch (_) {
+          }
+        };
+        playStep(step, msg.payload?.opts || {}, respond).then(respond).catch((err) => respond({ ok: false, error: String(err?.message || err) }));
+        return true;
+      }
+      if (msg.action === "resolveStep") {
+        const step = msg.payload?.step || {};
+        if (!stepFrameMatches(step)) return false;
+        try {
+          sendResponse({ ok: true, ...resolveReport(step) });
+        } catch (err) {
+          sendResponse({ ok: false, error: String(err?.message || err) });
+        }
+        return true;
+      }
+      if (!isTopFrame) return false;
+      switch (msg.action) {
+        case "pickerStart":
+          startPicker();
+          sendResponse({ ok: true });
+          return true;
+        case "pickerStop":
+          stopPicker();
+          sendResponse({ ok: true });
+          return true;
+        case "recorderStatus":
+          sendResponse({ ok: true, recording });
+          return true;
+        case "flashSelector":
+          sendResponse(flashSelector(msg.payload?.selector || ""));
+          return true;
+        case "querySelector": {
+          try {
+            const list = [...document.querySelectorAll(msg.payload?.selector || "")].slice(0, 50);
+            sendResponse({ ok: true, count: document.querySelectorAll(msg.payload?.selector || "").length, items: list.map(describeElement) });
+          } catch (err) {
+            sendResponse({ ok: false, error: String(err?.message || err) });
+          }
+          return true;
+        }
+        default:
+          return false;
+      }
+    });
+    try {
+      chrome.runtime.sendMessage({ action: "recorderQuery" }, (r) => {
+        if (chrome.runtime.lastError || !r || !r.recording) return;
+        startRecorder(r.opts || {}, true);
+      });
+    } catch (_) {
+    }
+    window.addEventListener("message", (event) => {
+      if (event.source !== window) return;
+      if (event.origin !== pageOrigin) return;
+      const data = event.data;
+      if (!data?.__apiInspector || !data.payload) return;
+      try {
+        chrome.runtime.sendMessage({ action: "captureAPI", request: data.payload }, () => {
+          if (chrome.runtime.lastError) {
+          }
+        });
+      } catch (_) {
+      }
+    });
+    const _ruleChannel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
+    if (_ruleChannel) {
+      try {
+        window.postMessage({ __tdmRulePort: true }, pageOrigin, [_ruleChannel.port2]);
+      } catch (_) {
+      }
+    }
+    function postRuleToInjected(msg) {
+      if (_ruleChannel) {
+        try {
+          _ruleChannel.port1.postMessage(msg);
+          return;
+        } catch (_) {
+        }
+      }
+      try {
+        window.postMessage(msg, pageOrigin);
+      } catch (_) {
+      }
+    }
+    try {
+      chrome.runtime.sendMessage({ action: "getMocks" }, (res) => {
+        if (chrome.runtime.lastError) return;
+        postRuleToInjected({ __apiMockRules: true, mocks: res?.mocks || [] });
+      });
+    } catch (_) {
+    }
+    function captureCfgFrom(settings) {
+      const s = settings || {};
+      return {
+        maxBodyBytes: s.maxBodyBytes,
+        captureInitiator: s.captureInitiator !== false,
+        captureDomEvents: s.captureDomEvents !== false,
+        captureErrors: s.captureErrors !== false
+      };
+    }
+    try {
+      if (chrome.storage && chrome.storage.local) {
+        chrome.storage.local.get(["headerRules", "tdm_settings"], (res) => {
+          if (chrome.runtime.lastError) return;
+          postRuleToInjected({ __apiHeaderRules: true, headerRules: res?.headerRules || [] });
+          if (res?.tdm_settings) postRuleToInjected({ __apiCaptureCfg: true, cfg: captureCfgFrom(res.tdm_settings) });
+        });
+      }
+    } catch (_) {
+    }
+    try {
+      if (chrome.storage && chrome.storage.onChanged) {
+        chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === "local") {
+            if (changes.mocks) {
+              postRuleToInjected({ __apiMockRules: true, mocks: changes.mocks.newValue || [] });
+            }
+            if (changes.headerRules) {
+              postRuleToInjected({ __apiHeaderRules: true, headerRules: changes.headerRules.newValue || [] });
+            }
+            if (changes.tdm_settings) {
+              postRuleToInjected({ __apiCaptureCfg: true, cfg: captureCfgFrom(changes.tdm_settings.newValue) });
+            }
+          }
+        });
+      }
+    } catch (_) {
+    }
+  })();
+})();

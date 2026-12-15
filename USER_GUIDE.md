@@ -231,3 +231,14 @@ STARAGENT includes built-in temporal/location awareness and zero-key connectors 
 - CVE Vulnerabilities (`/cve`)
 - Hacker News (`/hn`)
 - Wikipedia (`/wiki`)
+
+
+npm run build
+npm run build:prod
+npm run watch
+npm run package
+
+npm run check      # Node syntax check on root .js files
+npm run lint       # ESLint on src/
+npm run typecheck  # TypeScript check (tsconfig.json)
+npm test           # Unit tests
