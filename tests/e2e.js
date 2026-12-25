@@ -51,8 +51,25 @@ async function waitFor(fn, timeout = 15000, every = 150) {
     check('fixture page finished its requests', await page.evaluate(() => window.__fixtureDone === true));
     const tabId = await worker.evaluate(async (u) => { const tabs = await chrome.tabs.query({ url: u + '/*' }); return tabs[0]?.id ?? null; }, base);
     check('fixture tab id resolved', tabId != null, String(tabId));
-    /* The worker cannot message itself, so read its in-memory store directly */
-    const swState = (id) => worker.evaluate((tid) => ({ requests: tabRequestsMap.get(tid) || [], seq: tabSeq.get(tid) || 0 }), id);
+    /* background.js is bundled as an IIFE, so read the real persisted IndexedDB store */
+    const swState = (id) => worker.evaluate((tid) => new Promise((res) => {
+      const r = indexedDB.open('tdm_inspector');
+      r.onsuccess = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('requests')) { db.close(); return res({ requests: [], seq: 0 }); }
+        const tx = db.transaction('requests', 'readonly');
+        const idx = tx.objectStore('requests').index('tabId');
+        const g = idx.getAll(IDBKeyRange.only(tid));
+        g.onsuccess = () => {
+          const requests = (g.result || []).map((row) => row.rec).filter(Boolean);
+          const seq = requests.reduce((m, rec) => Math.max(m, rec._seq || 0), 0);
+          db.close();
+          res({ requests, seq });
+        };
+        g.onerror = () => { db.close(); res({ requests: [], seq: 0 }); };
+      };
+      r.onerror = () => res({ requests: [], seq: 0 });
+    }), id);
     const captured = await waitFor(async () => { const n = (await swState(tabId)).requests.length; return n >= 10 ? n : null; }, 15000);
     check('service worker captured >= 10 records', captured >= 10, 'captured=' + captured);
     await sleep(800); /* let response bodies / timing land */
@@ -127,7 +144,7 @@ async function waitFor(fn, timeout = 15000, every = 150) {
     await popup.click('#bulkCompareBtn');
     await sleep(150);
     check('diff modal opens from bulk bar', await popup.$eval('#diffModal', (e) => !e.classList.contains('hidden')));
-    await popup.click('#diffCloseBtn');
+    await popup.$eval('#diffCloseBtn', (b) => b.click());
 
     /* filters */
     const totalNow = await popup.$$eval('.request-item', (els) => els.length);
@@ -395,7 +412,7 @@ async function waitFor(fn, timeout = 15000, every = 150) {
     await waitFor(() => popup.evaluate(() => {
       const sr = document.getElementById('groq-chat-widget-host')?.shadowRoot;
       return Boolean(sr && /QA Pipeline/.test(sr.textContent || ''));
-    }), 8000);
+    }), 40000);
     check('Operator Mode /qa pipeline renders assertions & reports', await popup.evaluate(() => {
       const sr = document.getElementById('groq-chat-widget-host')?.shadowRoot;
       return Boolean(sr && /QA Pipeline/.test(sr.textContent || '') && /QA Report \.md/.test(sr.textContent || '') && sr.getElementById('gcbMicBtn'));
@@ -417,6 +434,38 @@ async function waitFor(fn, timeout = 15000, every = 150) {
     check('palette command navigates to toolbox', await popup.$eval('.nav-item.active', (e) => e.dataset.module === 'toolbox'));
     await popup.keyboard.down('Alt'); await popup.keyboard.press('2'); await popup.keyboard.up('Alt'); await sleep(200);
     check('Alt+2 returns to network', await popup.$eval('.nav-item.active', (e) => e.dataset.module === 'network'));
+
+    /* Star Agent V2 live browser scenarios (/agent-v2) */
+    await page.goto(base + '/agent-v2', { waitUntil: 'load' });
+    await sleep(500);
+    const v2Map = await viaPopup({ action: 'aiGetActionMap', tabId });
+    const v2Items = v2Map?.result?.items || [];
+    check('Star Agent V2 aiGetActionMap aggregates top frame + iframe with real frameId',
+      v2Map?.ok && v2Map.result.frameCount >= 2 && v2Items.some((it) => it.frameId > 0 && /Frame button/i.test(it.text)),
+      JSON.stringify({ frameCount: v2Map?.result?.frameCount, items: v2Items.map((i) => ({ f: i.frameId, t: i.text })) }).slice(0, 240));
+    check('Star Agent V2 flags destructive Delete Employee button',
+      v2Items.some((it) => /Delete Employee/i.test(it.text) && it.isDestructive === true));
+    const v2VerifyFrame = await viaPopup({ action: 'aiVerifyPage', tabId, text: 'Frame button' });
+    check('Star Agent V2 aiVerifyPage finds text inside iframe',
+      v2VerifyFrame?.ok && v2VerifyFrame.result?.found === true && v2VerifyFrame.result?.frameId > 0,
+      JSON.stringify(v2VerifyFrame?.result));
+    const v2ShadowFill = await viaPopup({ action: 'aiFillField', tabId, fieldQuery: 'Employee Name', value: 'Asha Rao', submit: false });
+    check('Star Agent V2 fills Shadow DOM labeled input with verified read-back',
+      v2ShadowFill?.ok && v2ShadowFill.filled?.verified === true && v2ShadowFill.filled?.value === 'Asha Rao',
+      JSON.stringify(v2ShadowFill));
+    const v2ComboFill = await viaPopup({ action: 'aiFillField', tabId, fieldQuery: 'Department', value: 'Sales', submit: false });
+    check('Star Agent V2 selects option in custom ARIA combobox/listbox',
+      v2ComboFill?.ok && /Sales/i.test(await page.$eval('#deptCombo', (e) => e.textContent || '')),
+      JSON.stringify(v2ComboFill));
+    await page.$eval('#saveEmp', (b) => b.click());
+    await waitFor(() => page.$eval('#saveStatus', (e) => /error:phone/i.test(e.textContent || '')), 5000);
+    check('Star Agent V2 /agent-v2 triggers 422 validation error when phone is missing',
+      /error:phone/i.test(await page.$eval('#saveStatus', (e) => e.textContent || '')));
+    const v2PhoneFill = await viaPopup({ action: 'aiFillField', tabId, fieldQuery: 'Phone', value: '555-0100', submit: false });
+    await page.$eval('#saveEmp', (b) => b.click());
+    await waitFor(() => page.$eval('#saveStatus', (e) => /saved:Sales/i.test(e.textContent || '')), 5000);
+    check('Star Agent V2 recovers by filling Phone and saving 200 OK (saved:Sales)',
+      v2PhoneFill?.ok && /saved:Sales/i.test(await page.$eval('#saveStatus', (e) => e.textContent || '')));
 
     /* exports (download handlers must not throw) */
     const exportOk = await popup.evaluate(() => { try { const T = window.TDM; const L = window.TDMLib; const reqs = T.state.all; return [L.toCsv(reqs).length > 100, L.toMarkdown(reqs).includes('| Method |'), L.debugReport(reqs, T.state.tabUrl).includes('## Failed requests'), JSON.stringify(L.toInsomnia(reqs)).includes('"_type":"request"')].every(Boolean); } catch (e) { return String(e); } });

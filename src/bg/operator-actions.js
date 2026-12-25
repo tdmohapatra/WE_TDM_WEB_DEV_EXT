@@ -86,35 +86,35 @@ export async function pageExecConsole(code, lastApi) {
  * Traverses document, open shadowRoots, and same-origin iframes.
  * @param {string} kind
  */
-/**
- * Collect elements matching `sel` across `root`, open shadow roots, and same-origin iframes.
- * @param {Document | ShadowRoot} root
- * @param {string} sel
- * @returns {Element[]}
- */
-function collectDeep(root, sel) {
-  /** @type {Element[]} */
-  const out = [];
-  try {
-    out.push(...root.querySelectorAll(sel));
-    for (const el of root.querySelectorAll('*')) {
-      if (el.shadowRoot) out.push(...collectDeep(el.shadowRoot, sel));
-    }
-    if ('querySelectorAll' in root) {
-      for (const frame of root.querySelectorAll('iframe')) {
-        try {
-          if (frame.contentDocument) out.push(...collectDeep(frame.contentDocument, sel));
-        } catch (_) {
-          /* cross-origin iframe */
+/** @param {string} kind */
+export function pageQueryElements(kind) {
+  /**
+   * Collect elements matching `sel` across `root`, open shadow roots, and same-origin iframes.
+   * Must remain self-contained for `chrome.scripting.executeScript({ func })`.
+   * @param {Document | ShadowRoot} root
+   * @param {string} sel
+   * @returns {Element[]}
+   */
+  const collectAll = (root, sel) => {
+    /** @type {Element[]} */
+    const out = [];
+    try {
+      out.push(...root.querySelectorAll(sel));
+      for (const el of root.querySelectorAll('*')) {
+        if (el.shadowRoot) out.push(...collectAll(el.shadowRoot, sel));
+      }
+      if ('querySelectorAll' in root) {
+        for (const frame of root.querySelectorAll('iframe')) {
+          try {
+            if (frame.contentDocument) out.push(...collectAll(frame.contentDocument, sel));
+          } catch (_) {
+            /* cross-origin iframe */
+          }
         }
       }
-    }
-  } catch (_) {}
-  return out;
-}
-
-export function pageQueryElements(kind) {
-  const collectAll = collectDeep;
+    } catch (_) {}
+    return out;
+  };
 
   /** @param {Element} el */
   const cssSelector = (el) => {
@@ -157,8 +157,9 @@ export function pageQueryElements(kind) {
     const singleGrandLbl = grandParent && grandParent.querySelectorAll('input,select,textarea').length <= 1
       ? (grandParent.querySelector('label') || grandParent.querySelector('span, p, div, h1, h2, h3, h4'))
       : null;
+    const root = /** @type {Document | ShadowRoot} */ (el.getRootNode ? el.getRootNode() : document);
     const lbl =
-      (id && document.querySelector(`label[for="${CSS.escape(id)}"]`)) ||
+      (id && (root.querySelector?.(`label[for="${CSS.escape(id)}"]`) || document.querySelector(`label[for="${CSS.escape(id)}"]`))) ||
       el.closest('label') ||
       el.parentElement?.querySelector('label') ||
       prevLbl ||
@@ -570,8 +571,9 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
     const singleGrandLbl = grandParent && grandParent.querySelectorAll('input,select,textarea').length <= 1
       ? (grandParent.querySelector('label') || grandParent.querySelector('span, p, div, h1, h2, h3, h4'))
       : null;
+    const root = /** @type {Document | ShadowRoot} */ (el.getRootNode ? el.getRootNode() : document);
     const lbl =
-      (id && document.querySelector(`label[for="${CSS.escape(id)}"]`)) ||
+      (id && (root.querySelector?.(`label[for="${CSS.escape(id)}"]`) || document.querySelector(`label[for="${CSS.escape(id)}"]`))) ||
       el.closest('label') ||
       el.parentElement?.querySelector('label') ||
       prevLbl ||
@@ -615,12 +617,39 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
     return s;
   };
 
-  const collectInputsDeep = (root) => collectDeep(root, 'input, textarea, select');
+  /**
+   * Self-contained deep collector for `chrome.scripting.executeScript({ func })`.
+   * @param {Document | ShadowRoot} root
+   * @param {string} sel
+   * @returns {Element[]}
+   */
+  const collectDeepInPage = (root, sel) => {
+    /** @type {Element[]} */
+    const out = [];
+    try {
+      out.push(...root.querySelectorAll(sel));
+      for (const el of root.querySelectorAll('*')) {
+        if (el.shadowRoot) out.push(...collectDeepInPage(el.shadowRoot, sel));
+      }
+      if ('querySelectorAll' in root) {
+        for (const frame of root.querySelectorAll('iframe')) {
+          try {
+            if (frame.contentDocument) out.push(...collectDeepInPage(frame.contentDocument, sel));
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return out;
+  };
+  /** @param {Document | ShadowRoot} root */
+  const collectInputsDeep = (root) => collectDeepInPage(root, 'input, textarea, select, [role="combobox"], [role="listbox"]');
   const fields = collectInputsDeep(document).filter((el) => {
     const inp = /** @type {HTMLInputElement} */ (el);
-    if (inp.disabled) return false;
+    if (inp.disabled || inp.getAttribute?.('aria-disabled') === 'true') return false;
+    const rRole = (inp.getAttribute?.('role') || '').toLowerCase();
+    const isAriaPicker = rRole === 'combobox' || rRole === 'listbox';
     const t = (inp.type || '').toLowerCase();
-    if (t === 'hidden' || t === 'file' || t === 'submit' || t === 'button') return false;
+    if (!isAriaPicker && (t === 'hidden' || t === 'file' || t === 'submit' || t === 'button')) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   });
@@ -716,6 +745,7 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
   const isSecret = (best.type || '').toLowerCase() === 'password';
   let appliedValue = String(value ?? '');
 
+  const role = (best.getAttribute?.('role') || '').toLowerCase();
   if (tag === 'select') {
     const want = appliedValue.toLowerCase();
     const opt = Array.from(/** @type {HTMLSelectElement} */ (best).options).find(
@@ -729,6 +759,28 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
     appliedValue = opt.value;
     best.dispatchEvent(new Event('input', { bubbles: true }));
     best.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (role === 'combobox' || role === 'listbox') {
+    // Support custom ARIA combobox / listbox dropdowns
+    const want = appliedValue.toLowerCase();
+    const findOption = () => {
+      const ctrlId = best.getAttribute('aria-controls') || best.getAttribute('aria-owns') || '';
+      const root = /** @type {Document | ShadowRoot} */ (best.getRootNode ? best.getRootNode() : document);
+      const container = (ctrlId && (root.querySelector?.(`#${CSS.escape(ctrlId)}`) || document.getElementById(ctrlId))) || document;
+      const opts = collectDeepInPage(container === document ? document : /** @type {Document | ShadowRoot} */ (container), '[role="option"]');
+      return opts.find((o) => {
+        const txt = (o.textContent || '').trim().toLowerCase();
+        const val = (o.getAttribute('data-value') || o.getAttribute('value') || '').trim().toLowerCase();
+        return txt === want || val === want || txt.includes(want);
+      }) || null;
+    };
+    let opt = findOption();
+    if (!opt) {
+      try { best.click(); } catch (_) {}
+      opt = findOption();
+    }
+    if (!opt) return { ok: false, error: `Option "${value}" not found in ARIA ${role}` };
+    /** @type {HTMLElement} */ (opt).click();
+    appliedValue = (opt.textContent || appliedValue).trim();
   } else {
     const isNativeDate = (best.type || '').toLowerCase() === 'date';
     appliedValue =
@@ -760,8 +812,14 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
     if (wasReadOnly) best.readOnly = true;
   }
 
-  const readBack = String(best.value ?? '');
-  const verified = tag === 'select' ? readBack === appliedValue : readBack === appliedValue || (isSecret && Boolean(readBack));
+  const readBack = (role === 'combobox' || role === 'listbox')
+    ? String(best.value ?? best.getAttribute?.('aria-valuetext') ?? best.textContent ?? '').trim()
+    : String(best.value ?? '');
+  const verified = tag === 'select'
+    ? readBack === appliedValue
+    : (role === 'combobox' || role === 'listbox')
+    ? readBack.toLowerCase().includes(appliedValue.toLowerCase()) || Boolean(readBack)
+    : readBack === appliedValue || (isSecret && Boolean(readBack));
 
   if (shouldSubmit) {
     const form = best.form || best.closest('form');

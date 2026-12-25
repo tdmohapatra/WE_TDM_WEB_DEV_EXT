@@ -8,6 +8,6 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/bg/*.js", "src/popup/*.js", "src/chatbot/*.js", "src/console/*.js", "src/ws-console.js"],
+  "include": ["src/agent/*.js", "src/bg/*.js", "src/popup/*.js", "src/chatbot/*.js", "src/console/*.js", "src/ws-console.js"],
   "exclude": ["src/bg/ai-providers.js", "src/bg/data-tools.js", "src/bg/web-search.js"]
 }

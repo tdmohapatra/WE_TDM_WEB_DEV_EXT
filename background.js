@@ -838,7 +838,7 @@ ${textList}`
   }
 
   // src/bg/ai-providers.js
-  async function callAiCompletion({ provider = "gemini", apiKey, model, endpointUrl = "", messages, temperature = 0.7, webSearch = false, clientContext = null }) {
+  async function callAiCompletion({ provider = "gemini", apiKey, model, endpointUrl = "", messages, temperature = 0.7, webSearch = false, clientContext = null, jsonMode = false, responseSchema = null }) {
     if (provider !== "ollama" && provider !== "custom" && (!apiKey || !apiKey.trim())) {
       throw new Error(`API key for ${provider.toUpperCase()} is missing. Please set it in AI Settings.`);
     }
@@ -906,6 +906,10 @@ You are STARAGENT with live real-time internet search and zero-key API tools ena
       const payload = { contents };
       if (systemInstruction) payload.systemInstruction = systemInstruction;
       payload.generationConfig = { temperature };
+      if (responseSchema || jsonMode) {
+        payload.generationConfig.responseMimeType = "application/json";
+        if (responseSchema) payload.generationConfig.responseSchema = responseSchema;
+      }
       if (webSearch) {
         payload.tools = [{ googleSearch: {} }];
       }
@@ -914,8 +918,10 @@ You are STARAGENT with live real-time internet search and zero-key API tools ena
         headers: geminiHeaders,
         body: JSON.stringify(payload)
       });
-      if (!res2.ok && payload.tools) {
+      if (!res2.ok && (payload.tools || payload.generationConfig.responseMimeType)) {
         delete payload.tools;
+        delete payload.generationConfig.responseMimeType;
+        delete payload.generationConfig.responseSchema;
         res2 = await fetch(geminiUrl, {
           method: "POST",
           headers: geminiHeaders,
@@ -1004,16 +1010,33 @@ Use the verified web evidence above to answer accurately and cite sources with m
       if (authHeader) h["Authorization"] = authHeader;
       return h;
     })();
-    const res = await fetch(endpoint, {
+    const reqBody = {
+      model: activeModel,
+      messages: finalMessages,
+      temperature,
+      max_tokens: 4096
+    };
+    if (responseSchema) {
+      reqBody.response_format = {
+        type: "json_schema",
+        json_schema: { name: "tdm_operator_plan", schema: responseSchema, strict: false }
+      };
+    } else if (jsonMode) {
+      reqBody.response_format = { type: "json_object" };
+    }
+    let res = await fetch(endpoint, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        model: activeModel,
-        messages: finalMessages,
-        temperature,
-        max_tokens: 4096
-      })
+      body: JSON.stringify(reqBody)
     });
+    if (!res.ok && reqBody.response_format) {
+      delete reqBody.response_format;
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(reqBody)
+      });
+    }
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(errBody?.error?.message || `${provider.toUpperCase()} API error: HTTP ${res.status}`);
@@ -1425,27 +1448,26 @@ ${tail}
       Object.assign(console, orig);
     }
   }
-  function collectDeep(root, sel) {
-    const out = [];
-    try {
-      out.push(...root.querySelectorAll(sel));
-      for (const el of root.querySelectorAll("*")) {
-        if (el.shadowRoot) out.push(...collectDeep(el.shadowRoot, sel));
-      }
-      if ("querySelectorAll" in root) {
-        for (const frame of root.querySelectorAll("iframe")) {
-          try {
-            if (frame.contentDocument) out.push(...collectDeep(frame.contentDocument, sel));
-          } catch (_) {
+  function pageQueryElements(kind) {
+    const collectAll = (root, sel2) => {
+      const out = [];
+      try {
+        out.push(...root.querySelectorAll(sel2));
+        for (const el of root.querySelectorAll("*")) {
+          if (el.shadowRoot) out.push(...collectAll(el.shadowRoot, sel2));
+        }
+        if ("querySelectorAll" in root) {
+          for (const frame of root.querySelectorAll("iframe")) {
+            try {
+              if (frame.contentDocument) out.push(...collectAll(frame.contentDocument, sel2));
+            } catch (_) {
+            }
           }
         }
+      } catch (_) {
       }
-    } catch (_) {
-    }
-    return out;
-  }
-  function pageQueryElements(kind) {
-    const collectAll = collectDeep;
+      return out;
+    };
     const cssSelector = (el) => {
       if (el.id) return `#${CSS.escape(el.id)}`;
       const name = el.getAttribute("name");
@@ -1479,7 +1501,11 @@ ${tail}
       const prevLbl = el.parentElement?.previousElementSibling && /^(LABEL|SPAN|P|DIV|TH|H[1-6])$/.test(el.parentElement.previousElementSibling.tagName) ? el.parentElement.previousElementSibling : null;
       const grandParent = el.parentElement?.parentElement;
       const singleGrandLbl = grandParent && grandParent.querySelectorAll("input,select,textarea").length <= 1 ? grandParent.querySelector("label") || grandParent.querySelector("span, p, div, h1, h2, h3, h4") : null;
-      const lbl = id && document.querySelector(`label[for="${CSS.escape(id)}"]`) || el.closest("label") || el.parentElement?.querySelector("label") || prevLbl || singleGrandLbl;
+      const root = (
+        /** @type {Document | ShadowRoot} */
+        el.getRootNode ? el.getRootNode() : document
+      );
+      const lbl = id && (root.querySelector?.(`label[for="${CSS.escape(id)}"]`) || document.querySelector(`label[for="${CSS.escape(id)}"]`)) || el.closest("label") || el.parentElement?.querySelector("label") || prevLbl || singleGrandLbl;
       return (lbl?.textContent || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
     };
     if (kind === "images") {
@@ -1856,7 +1882,11 @@ ${tail}
       const prevLbl = el.parentElement?.previousElementSibling && /^(LABEL|SPAN|P|DIV|TH|H[1-6])$/.test(el.parentElement.previousElementSibling.tagName) ? el.parentElement.previousElementSibling : null;
       const grandParent = el.parentElement?.parentElement;
       const singleGrandLbl = grandParent && grandParent.querySelectorAll("input,select,textarea").length <= 1 ? grandParent.querySelector("label") || grandParent.querySelector("span, p, div, h1, h2, h3, h4") : null;
-      const lbl = id && document.querySelector(`label[for="${CSS.escape(id)}"]`) || el.closest("label") || el.parentElement?.querySelector("label") || prevLbl || singleGrandLbl;
+      const root = (
+        /** @type {Document | ShadowRoot} */
+        el.getRootNode ? el.getRootNode() : document
+      );
+      const lbl = id && (root.querySelector?.(`label[for="${CSS.escape(id)}"]`) || document.querySelector(`label[for="${CSS.escape(id)}"]`)) || el.closest("label") || el.parentElement?.querySelector("label") || prevLbl || singleGrandLbl;
       return [
         lbl?.textContent || "",
         el.getAttribute("aria-label") || "",
@@ -1886,15 +1916,36 @@ ${tail}
       }
       return s;
     };
-    const collectInputsDeep = (root) => collectDeep(root, "input, textarea, select");
+    const collectDeepInPage = (root, sel) => {
+      const out = [];
+      try {
+        out.push(...root.querySelectorAll(sel));
+        for (const el of root.querySelectorAll("*")) {
+          if (el.shadowRoot) out.push(...collectDeepInPage(el.shadowRoot, sel));
+        }
+        if ("querySelectorAll" in root) {
+          for (const frame of root.querySelectorAll("iframe")) {
+            try {
+              if (frame.contentDocument) out.push(...collectDeepInPage(frame.contentDocument, sel));
+            } catch (_) {
+            }
+          }
+        }
+      } catch (_) {
+      }
+      return out;
+    };
+    const collectInputsDeep = (root) => collectDeepInPage(root, 'input, textarea, select, [role="combobox"], [role="listbox"]');
     const fields = collectInputsDeep(document).filter((el) => {
       const inp = (
         /** @type {HTMLInputElement} */
         el
       );
-      if (inp.disabled) return false;
+      if (inp.disabled || inp.getAttribute?.("aria-disabled") === "true") return false;
+      const rRole = (inp.getAttribute?.("role") || "").toLowerCase();
+      const isAriaPicker = rRole === "combobox" || rRole === "listbox";
       const t = (inp.type || "").toLowerCase();
-      if (t === "hidden" || t === "file" || t === "submit" || t === "button") return false;
+      if (!isAriaPicker && (t === "hidden" || t === "file" || t === "submit" || t === "button")) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
@@ -1994,6 +2045,7 @@ ${tail}
     const tag = best.tagName.toLowerCase();
     const isSecret = (best.type || "").toLowerCase() === "password";
     let appliedValue = String(value ?? "");
+    const role = (best.getAttribute?.("role") || "").toLowerCase();
     if (tag === "select") {
       const want = appliedValue.toLowerCase();
       const opt = Array.from(
@@ -2010,6 +2062,36 @@ ${tail}
       appliedValue = opt.value;
       best.dispatchEvent(new Event("input", { bubbles: true }));
       best.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (role === "combobox" || role === "listbox") {
+      const want = appliedValue.toLowerCase();
+      const findOption = () => {
+        const ctrlId = best.getAttribute("aria-controls") || best.getAttribute("aria-owns") || "";
+        const root = (
+          /** @type {Document | ShadowRoot} */
+          best.getRootNode ? best.getRootNode() : document
+        );
+        const container = ctrlId && (root.querySelector?.(`#${CSS.escape(ctrlId)}`) || document.getElementById(ctrlId)) || document;
+        const opts = collectDeepInPage(container === document ? document : (
+          /** @type {Document | ShadowRoot} */
+          container
+        ), '[role="option"]');
+        return opts.find((o) => {
+          const txt = (o.textContent || "").trim().toLowerCase();
+          const val = (o.getAttribute("data-value") || o.getAttribute("value") || "").trim().toLowerCase();
+          return txt === want || val === want || txt.includes(want);
+        }) || null;
+      };
+      let opt = findOption();
+      if (!opt) {
+        try {
+          best.click();
+        } catch (_) {
+        }
+        opt = findOption();
+      }
+      if (!opt) return { ok: false, error: `Option "${value}" not found in ARIA ${role}` };
+      opt.click();
+      appliedValue = (opt.textContent || appliedValue).trim();
     } else {
       const isNativeDate = (best.type || "").toLowerCase() === "date";
       appliedValue = isNativeDate || /\d{1,2}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{4}/.test(appliedValue) || /\bin\s+cal[ae]nd[ae]r\b/i.test(appliedValue) ? normalizeDate(appliedValue, isNativeDate) : appliedValue;
@@ -2041,8 +2123,8 @@ ${tail}
       best.dispatchEvent(new Event("blur", { bubbles: true }));
       if (wasReadOnly) best.readOnly = true;
     }
-    const readBack = String(best.value ?? "");
-    const verified = tag === "select" ? readBack === appliedValue : readBack === appliedValue || isSecret && Boolean(readBack);
+    const readBack = role === "combobox" || role === "listbox" ? String(best.value ?? best.getAttribute?.("aria-valuetext") ?? best.textContent ?? "").trim() : String(best.value ?? "");
+    const verified = tag === "select" ? readBack === appliedValue : role === "combobox" || role === "listbox" ? readBack.toLowerCase().includes(appliedValue.toLowerCase()) || Boolean(readBack) : readBack === appliedValue || isSecret && Boolean(readBack);
     if (shouldSubmit) {
       const form = best.form || best.closest("form");
       const subBtn = form?.querySelector('button[type="submit"], input[type="submit"]');
@@ -2645,6 +2727,89 @@ ${tail}
         err?.message || err
       ), items: [] };
     }
+  }
+
+  // src/agent/policy-validator.js
+  var ALLOWED_ACTIONS = Object.freeze([
+    "observe",
+    "search",
+    "fill",
+    "select",
+    "click",
+    "clickText",
+    "clickSelector",
+    "scroll",
+    "extract",
+    "wait",
+    "verify",
+    "navigate",
+    "inspect_api",
+    "run_audit",
+    "replay_api",
+    "ask_user"
+  ]);
+  var ALLOWED_ACTION_SET = new Set(ALLOWED_ACTIONS);
+  var DESTRUCTIVE_RE = /\b(delete|remove|logout|log\s*out|sign\s*out|pay|checkout|purchase|unsubscribe|revoke|destroy|transfer|wire|refund|cancel\s+account|drop\s+table|truncate|submit\s+order|place\s+order|deactivate|terminate|reset\s+password|format|erase)\b/i;
+  function isDestructiveTarget(text = "", selector = "", href = "") {
+    return DESTRUCTIVE_RE.test(String(text || "")) || DESTRUCTIVE_RE.test(String(selector || "")) || DESTRUCTIVE_RE.test(String(href || ""));
+  }
+
+  // src/agent/semantic-observer.js
+  function mergeActionMapFrames(execResults, maxItems = 50) {
+    const list = Array.isArray(execResults) ? execResults : [];
+    const top = list.find((e) => e && e.frameId === 0 && e.result) || list.find((e) => e && e.result) || null;
+    const merged = [];
+    const summaries = [];
+    for (const entry of list) {
+      const res = entry?.result;
+      if (!res) continue;
+      const frameId = typeof entry.frameId === "number" ? entry.frameId : 0;
+      if (res.summary) {
+        summaries.push(frameId === 0 ? res.summary : `[iframe:${frameId}] ${res.summary.slice(0, 300)}`);
+      }
+      if (!Array.isArray(res.items)) continue;
+      for (const it of res.items) {
+        if (!it) continue;
+        merged.push({
+          ...it,
+          frameId,
+          isDestructive: Boolean(it.isDestructive) || isDestructiveTarget(it.text || "", it.selector || "", it.href || "")
+        });
+      }
+    }
+    merged.sort((a, b) => {
+      const aLink = a.tag === "a" || a.role === "link" ? 1 : 0;
+      const bLink = b.tag === "a" || b.role === "link" ? 1 : 0;
+      if (aLink !== bLink) return aLink - bLink;
+      return (a.frameId || 0) - (b.frameId || 0);
+    });
+    const items = merged.slice(0, maxItems).map((it, idx) => ({ ...it, idx: idx + 1 }));
+    return {
+      url: top?.result?.url || "",
+      title: top?.result?.title || "",
+      frameCount: list.filter((e) => e && e.result).length,
+      items,
+      summary: summaries.join("\n").slice(0, 1200)
+    };
+  }
+  function mergeVerifyFrames(execResults) {
+    const list = Array.isArray(execResults) ? execResults : [];
+    const hit = list.find((e) => e?.result?.found);
+    const top = list.find((e) => e?.frameId === 0 && e?.result) || list.find((e) => e?.result);
+    if (hit && hit.result) {
+      return {
+        found: true,
+        frameId: typeof hit.frameId === "number" ? hit.frameId : 0,
+        title: top?.result?.title || hit.result.title || "",
+        url: top?.result?.url || hit.result.url || ""
+      };
+    }
+    return {
+      found: false,
+      frameId: typeof top?.frameId === "number" ? top.frameId : 0,
+      title: top?.result?.title || "",
+      url: top?.result?.url || ""
+    };
   }
 
   // src/background.js
@@ -4161,7 +4326,7 @@ ${tail}
             },
             args: [msg.text || ""]
           });
-          sendResponse({ ok: true, tabId: targetTabId, result: exec?.[0]?.result || { found: false } });
+          sendResponse({ ok: true, tabId: targetTabId, result: mergeVerifyFrames(exec) });
         } catch (err) {
           sendResponse({ ok: false, error: err?.message || String(err) });
         }
@@ -4765,31 +4930,6 @@ ${tail}
       })();
       return true;
     }
-    if (msg.action === "aiGoForward") {
-      (async () => {
-        try {
-          let targetTabId = await resolveHttpTabId(msg.tabId || null);
-          if (!targetTabId) {
-            sendResponse({ ok: false, error: "No target tab available" });
-            return;
-          }
-          await chrome.tabs.goForward(targetTabId);
-          await new Promise((r) => setTimeout(r, 900));
-          const exec = await chrome.scripting.executeScript({
-            target: { tabId: targetTabId },
-            world: "ISOLATED",
-            func: () => ({
-              title: document.title || "",
-              url: location.href
-            })
-          });
-          sendResponse({ ok: true, tabId: targetTabId, result: exec?.[0]?.result || null });
-        } catch (err) {
-          sendResponse({ ok: false, error: err?.message || String(err) });
-        }
-      })();
-      return true;
-    }
     if (msg.action === "aiGetActionMap") {
       (async () => {
         try {
@@ -4855,7 +4995,7 @@ ${tail}
               return { url: location.href, title: document.title, items, summary: (document.body?.innerText || "").trim().slice(0, 900) };
             }
           });
-          sendResponse({ ok: true, tabId: targetTabId, result: exec?.[0]?.result || { items: [] } });
+          sendResponse({ ok: true, tabId: targetTabId, result: mergeActionMapFrames(exec, 50) });
         } catch (err) {
           sendResponse({ ok: false, error: err?.message || String(err) });
         }
@@ -5061,7 +5201,9 @@ ${tail}
             messages: msg.messages,
             temperature: msg.temperature,
             webSearch: Boolean(msg.webSearch),
-            clientContext: msg.clientContext || null
+            clientContext: msg.clientContext || null,
+            jsonMode: Boolean(msg.jsonMode),
+            responseSchema: msg.responseSchema || null
           });
           sendResponse({ ok: true, result });
         } catch (err) {

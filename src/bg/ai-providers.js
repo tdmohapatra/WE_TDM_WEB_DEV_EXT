@@ -2,7 +2,7 @@ import { performAgenticWebSearch } from './web-search.js';
 import { resolveCopilotRequestConfig, resolveCustomEndpointRequestConfig } from '../chatbot/providers.js';
 
 /* ── Multi-Provider AI Helpers ── */
-export async function callAiCompletion({ provider = 'gemini', apiKey, model, endpointUrl = '', messages, temperature = 0.7, webSearch = false, clientContext = null }) {
+export async function callAiCompletion({ provider = 'gemini', apiKey, model, endpointUrl = '', messages, temperature = 0.7, webSearch = false, clientContext = null, jsonMode = false, responseSchema = null }) {
   if (provider !== 'ollama' && provider !== 'custom' && (!apiKey || !apiKey.trim())) {
     throw new Error(`API key for ${provider.toUpperCase()} is missing. Please set it in AI Settings.`);
   }
@@ -77,6 +77,10 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
     const payload = { contents };
     if (systemInstruction) payload.systemInstruction = systemInstruction;
     payload.generationConfig = { temperature };
+    if (responseSchema || jsonMode) {
+      payload.generationConfig.responseMimeType = 'application/json';
+      if (responseSchema) payload.generationConfig.responseSchema = responseSchema;
+    }
     if (webSearch) {
       payload.tools = [{ googleSearch: {} }];
     }
@@ -87,9 +91,11 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
       body: JSON.stringify(payload),
     });
 
-    if (!res.ok && payload.tools) {
-      // Fallback: retry without tools if googleSearch tool was rejected by model
+    if (!res.ok && (payload.tools || payload.generationConfig.responseMimeType)) {
+      // Fallback: retry without tools / structured output if rejected by model
       delete payload.tools;
+      delete payload.generationConfig.responseMimeType;
+      delete payload.generationConfig.responseSchema;
       res = await fetch(geminiUrl, {
         method: 'POST',
         headers: geminiHeaders,
@@ -207,16 +213,36 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
         return h;
       })();
 
-  const res = await fetch(endpoint, {
+  const reqBody = {
+    model: activeModel,
+    messages: finalMessages,
+    temperature,
+    max_tokens: 4096,
+  };
+  if (responseSchema) {
+    reqBody.response_format = {
+      type: 'json_schema',
+      json_schema: { name: 'tdm_operator_plan', schema: responseSchema, strict: false },
+    };
+  } else if (jsonMode) {
+    reqBody.response_format = { type: 'json_object' };
+  }
+
+  let res = await fetch(endpoint, {
     method: 'POST',
     headers,
-    body: JSON.stringify({
-      model: activeModel,
-      messages: finalMessages,
-      temperature,
-      max_tokens: 4096,
-    }),
+    body: JSON.stringify(reqBody),
   });
+
+  if (!res.ok && reqBody.response_format) {
+    // Fallback for Ollama/custom OpenAI-compatible endpoints without response_format support
+    delete reqBody.response_format;
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(reqBody),
+    });
+  }
 
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));

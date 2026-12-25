@@ -3,9 +3,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const root = process.cwd();
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+const zipBase = String(manifest.version_name || `tdm-web-dev-ext-${manifest.version}`).replace(/[^A-Za-z0-9._-]+/g, '_');
 const distDir = path.join(root, 'dist');
 const stageDir = path.join(distDir, 'stage');
-const zipPath = path.join(distDir, 'tdm-web-dev-ext.zip');
+const zipPath = path.join(distDir, `${zipBase}.zip`);
 
 const INCLUDE = [
   'manifest.json',

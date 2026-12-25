@@ -4,6 +4,7 @@ import { callAiCompletion, callAiImageGeneration, streamAiCompletion } from './b
 import { DEFAULT_SETTINGS, hostOf } from './bg/settings.js';
 import { idbPutMany, idbDeleteKeys, idbClearTab, idbLoadTab, idbStats } from './bg/indexeddb.js';
 import { pageExecConsole, pageQueryElements, pageElementAction, pageAutoFillForms, pageFillField, pageRunFullAudit, pageAttachFile, pageInspectElementDetail, pageExtractWebData, pageFindTextElements } from './bg/operator-actions.js';
+import { mergeActionMapFrames, mergeVerifyFrames } from './agent/semantic-observer.js';
 
 /* ── Settings (persisted in chrome.storage.local under `tdm_settings`) ── */
 let settings = { ...DEFAULT_SETTINGS };
@@ -1460,7 +1461,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           },
           args: [msg.text || ''],
         });
-        sendResponse({ ok: true, tabId: targetTabId, result: exec?.[0]?.result || { found: false } });
+        sendResponse({ ok: true, tabId: targetTabId, result: mergeVerifyFrames(exec) });
       } catch (err) {
         sendResponse({ ok: false, error: err?.message || String(err) });
       }
@@ -2041,30 +2042,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
-  /* ── Navigate tab forward and extract compact summary ── */
-  if (msg.action === 'aiGoForward') {
-    (async () => {
-      try {
-        let targetTabId = await resolveHttpTabId(msg.tabId || null);
-        if (!targetTabId) { sendResponse({ ok: false, error: 'No target tab available' }); return; }
-        await chrome.tabs.goForward(targetTabId);
-        await new Promise((r) => setTimeout(r, 900));
-        const exec = await chrome.scripting.executeScript({
-          target: { tabId: targetTabId },
-          world: 'ISOLATED',
-          func: () => ({
-            title: document.title || '',
-            url: location.href,
-          }),
-        });
-        sendResponse({ ok: true, tabId: targetTabId, result: exec?.[0]?.result || null });
-      } catch (err) {
-        sendResponse({ ok: false, error: err?.message || String(err) });
-      }
-    })();
-    return true;
-  }
-
   /* ── Distilled interactive Action Map (~300 tokens) for AI planner ── */
   if (msg.action === 'aiGetActionMap') {
     (async () => {
@@ -2125,7 +2102,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             return { url: location.href, title: document.title, items, summary: (document.body?.innerText || '').trim().slice(0, 900) };
           },
         });
-        sendResponse({ ok: true, tabId: targetTabId, result: exec?.[0]?.result || { items: [] } });
+        sendResponse({ ok: true, tabId: targetTabId, result: mergeActionMapFrames(exec, 50) });
       } catch (err) {
         sendResponse({ ok: false, error: err?.message || String(err) });
       }
@@ -2287,6 +2264,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           temperature: msg.temperature,
           webSearch: Boolean(msg.webSearch),
           clientContext: msg.clientContext || null,
+          jsonMode: Boolean(msg.jsonMode),
+          responseSchema: msg.responseSchema || null,
         });
         sendResponse({ ok: true, result });
       } catch (err) {

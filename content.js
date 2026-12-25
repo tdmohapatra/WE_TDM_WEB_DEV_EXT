@@ -766,7 +766,6 @@
     let lastDown = null;
     let lastClick = null;
     let lastUrl = location.href;
-    let spaTimer = null;
     let scrollTimer = null;
     let lastScrollY = scrollY;
     function recordStep(step) {

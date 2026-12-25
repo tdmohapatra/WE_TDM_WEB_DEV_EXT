@@ -120,8 +120,9 @@ Source files live under `src/` and are bundled into root `.js` files by `esbuild
 | `src/workspace.js` -> `workspace.js` | Workspace shell, sub-tab switching, shared state | `src/ws-api.js`, `src/ws-automation.js`, `src/ws-console.js`, `src/ws-insights.js`, `src/ws-tools.js` |
 | `src/ws-console.js` -> `ws-console.js` | Live JS/TypeScript Console with `$` / `$$` / `$lastApi` / `copy` helpers & AI assist | `src/console/ts-strip.js` |
 | `src/chatbot-widget.js` -> `chatbot-widget.js` | STAR AGENT UI (Shadow DOM), Operator Mode, voice I/O, markdown renderer, docking/popout | `src/chatbot/config.js`, `src/chatbot/providers.js`, `src/chatbot/ui.js`, `src/chatbot/markdown.js`, `src/chatbot/operator-ui.js` |
-| `src/ai-operator.js` -> `ai-operator.js` | Shared UMD parser/planner library (command splitting, fill/query/filter/JSONPath/report helpers) | Synced verbatim to root `ai-operator.js` |
-| `src/tdm-lib.js` -> `tdm-lib.js` | Shared UMD utility library (HTML escaping, JSONPath, schema/contract validation, cURL/OpenAPI/Postman/Insomnia importers, CSV/MD/JUnit, security audit, diffing) | Synced verbatim to root `tdm-lib.js` |
+| `src/ai-operator.js` -> `ai-operator.js` | Shared UMD parser/planner library (command splitting, fill/query/filter/JSONPath/report helpers, playbooks) | Synced verbatim to root `ai-operator.js` |
+| `src/tdm-lib.js` -> `tdm-lib.js` | Shared UMD utility library (HTML escaping, JSONPath, schema/contract validation, cURL/OpenAPI/Postman/Insomnia/HAR 1.2 importers, CSV/MD/JUnit, security audit, diffing, request comparison) | Synced verbatim to root `tdm-lib.js` |
+| `src/agent/` (bundled into `background.js` / `chatbot-widget.js`) | Star Agent V2 orchestration layer: zero-dep policy/schema validation, semantic snapshot building, closed-loop execution & scoped session memory | `policy-validator.js`, `semantic-observer.js`, `agent-loop.js` |
 
 ---
 
@@ -161,6 +162,32 @@ Before calling any external LLM, `chatbot-widget.js` and `ai-operator.js` evalua
 ### 4.5 Resilient Messaging & Docking Persistence
 - `sendBg` in `src/chatbot-widget.js` checks `chrome.runtime?.id` upfront (detecting invalidated extension contexts after reloads) and retries transient MV3 service-worker wakeups (`150ms` / `350ms` backoff).
 - `dockedTabs` in `src/background.js` is persisted in `chrome.storage.session` (`tdmDockedTabs`), automatically re-attaching the docked chatbot when a docked tab reloads (`chrome.tabs.onUpdated`).
+
+### 4.6 Star Agent V2 — Hybrid Goal-Driven Architecture
+To keep offline routine actions instant (`0 tokens`) while making AI-planned multi-step goals reliable and safe, Star Agent layers three zero-dependency modules around the existing `ai-operator.js` parsers, `content.js` locators, and `operator-actions.js` DOM primitives:
+
+```mermaid
+flowchart LR
+    U["User Goal<br/>(Text / Voice / Playbook)"] --> L1["Level 1: Fast Offline Path<br/>(ai-operator.js)"]
+    U --> OBS["Semantic Observer<br/>(semantic-observer.js)<br/>All frames + Shadow DOM + API telemetry"]
+    OBS --> FRAME["Untrusted-Data Framing<br/>(&lt;untrusted_page_data&gt;)"]
+    FRAME --> PLAN["AI / Local Plan"]
+    PLAN --> POL["Policy Validator<br/>(policy-validator.js)<br/>Allowlist, Risk Tiers, Redaction"]
+    POL -->|"Low/Medium Risk"| EXEC["Execution Engine<br/>(agent-loop.js -> operator-actions.js)"]
+    POL -->|"High Risk / Destructive"| APPROVE["User Approval Card<br/>(pendingClickConfirm)"]
+    APPROVE --> EXEC
+    EXEC --> WAIT["waitForTabReady<br/>(fetch idle + DOM settle)"]
+    WAIT --> VER["Two-Level Verification<br/>(DOM read-back + API status)"]
+    VER -->|"Fail & replans left"| PLAN
+    VER -->|"Goal met"| DONE["Complete + Session Memory<br/>(chrome.storage.session)"]
+```
+
+Key design choices tailored to this MV3 extension:
+- **Zero runtime dependencies:** Uses a compact validator in `src/agent/policy-validator.js` instead of external schema libraries (e.g., Zod), keeping IIFE bundles small.
+- **Dev/QA-aware verification:** Combines DOM state (`aiVerifyPage`, `pageFillField` read-back) with captured network status/error records (`tabRequestsMap`) to verify persistence and detect `4xx`/`5xx` validation errors.
+- **Prompt-injection & secret protection:** Wraps page text inside `<untrusted_page_data>` delimiters, redacts password/token/Authorization fields before sending observations to LLMs, and enforces destructive-action checks on **every** click path (`click`, `clickText`, and `clickSelector`).
+- **MV3 durability:** Persists active task state and scoped entity memory (`selectedEntity`, `lastFailedApi`, `lastAction`) via `chrome.storage.session` rather than relying on volatile service-worker globals.
+- **All-frame fidelity:** Aggregates `executeScript({ allFrames: true })` results across frames with real `frameId` tracking in `aiGetActionMap` and `aiVerifyPage`.
 
 ---
 

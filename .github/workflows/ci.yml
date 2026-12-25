@@ -3,27 +3,115 @@ name: CI
 on:
   push:
     branches: [main, master]
+    tags: ["v*", "TDM-*"]
   pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   verify:
+    name: Build, Lint, Typecheck & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: TDM_WEB_DEV_EXT_ADV_V1_W/package-lock.json
-      - working-directory: TDM_WEB_DEV_EXT_ADV_V1_W
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
         run: npm ci
-      - working-directory: TDM_WEB_DEV_EXT_ADV_V1_W
+
+      - name: Build extension bundles
         run: npm run build
-      - working-directory: TDM_WEB_DEV_EXT_ADV_V1_W
+
+      - name: Syntax check root bundles
         run: npm run check
-      - working-directory: TDM_WEB_DEV_EXT_ADV_V1_W
+
+      - name: Validate manifest.json (MV3)
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const m = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+            if (m.manifest_version !== 3) throw new Error('manifest_version must be 3');
+            if (!/^\d+(\.\d+){0,3}$/.test(m.version)) throw new Error('Invalid MV3 version: ' + m.version);
+            for (const p of Object.values(m.icons || {})) {
+              if (!fs.existsSync(p)) throw new Error('Missing icon: ' + p);
+            }
+            console.log('Manifest OK:', m.name, m.version, '(' + (m.version_name || 'no version_name') + ')');
+          "
+
+      - name: Lint src/
         run: npm run lint
-      - working-directory: TDM_WEB_DEV_EXT_ADV_V1_W
+
+      - name: Typecheck JSDoc types
         run: npm run typecheck
-      - working-directory: TDM_WEB_DEV_EXT_ADV_V1_W
+
+      - name: Run unit test suite
         run: npm test
+
+  package:
+    name: Package Extension ZIP
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install zip utility (if missing)
+        run: |
+          command -v zip >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y --no-install-recommends zip)
+
+      - name: Build production bundle & package zip
+        run: npm run package
+
+      - name: Upload extension package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-package
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged extension
+        uses: actions/download-artifact@v4
+        with:
+          name: extension-package
+          path: dist
+
+      - name: Create GitHub Release with ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true

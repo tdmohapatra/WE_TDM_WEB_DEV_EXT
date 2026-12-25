@@ -42,3 +42,27 @@
 - [x] **TypeScript Support & Autocomplete:** Added `stripTypeScriptTypes` (`src/console/ts-strip.js`) + inline syntax suggestions (`$`, `$$`, `$lastApi`, `copy()`, `console.table()`, `fetch`)
 - [x] **Daily-Used Snippet Bar:** One-click templates for DOM, API (`$lastApi`), Debug (`console.table`, `localStorage`, `performance`), and TS
 - [x] **AI Console Integration:** Natural-language-to-code generator (`✨ AI Code`) and one-click **`✨ Fix with AI`** on runtime errors
+
+## 9. Star Agent V2 — Goal-Driven Architecture (Observe → Validate → Act → Verify → Replan)
+### Phase 1: Safety & Bug Fixes (Immediate)
+- [x] Add zero-dependency `src/agent/policy-validator.js` (strict action allowlist, risk tiers `low`/`medium`/`high`, destructive-action detection, secret redaction, untrusted-data framing)
+- [x] Fix `clickSelector` in `src/chatbot-widget.js` to enforce destructive-action confirmation before clicking (closes bypass where only `click`/`clickText` checked `isDestructive`)
+- [x] Fix `allFrames: true` aggregation in `aiGetActionMap` and `aiVerifyPage` (`src/background.js`) and preserve real `frameId`
+- [x] Fix `labelOf()` in `src/bg/operator-actions.js` to query `el.getRootNode()` (supports labels inside open Shadow DOMs)
+- [x] Remove duplicate unreachable `aiGoForward` handler in `src/background.js`
+- [x] Frame captured page text as `<untrusted_page_data>` in Operator Mode prompts (prompt-injection hardening)
+
+### Phase 2: Semantic Observer & Closed-Loop Runner
+- [x] Add `src/agent/semantic-observer.js` (snapshot-versioned semantic elements, roles, accessible names, form/validation states, redacted secret values, real `frameId`, plus recent failed API/console telemetry)
+- [x] Add `src/agent/agent-loop.js` (stateful Observe → Validate → Act → Wait → Verify via DOM + API status → Replan loop with `MAX_STEPS`, `MAX_REPLANS`, Abort/Cancel support, and `chrome.storage.session` task persistence)
+- [x] Wire closed-loop `runAgentLoop` directly inside `src/chatbot-widget.js` with live step progress bar & Stop button (`AbortController`)
+
+### Phase 3: Memory, Custom Controls & Provider Structured Output
+- [x] Add scoped session memory helpers (`selectedEntity`, `lastFailedApi`, `lastAction`, tab/origin scoping) inside `src/agent/agent-loop.js` (`createSessionMemory`)
+- [x] Extend `pageFillField` (`src/bg/operator-actions.js`) for custom ARIA `[role="combobox"]` / `[role="listbox"]` dropdowns
+- [x] Add confidence-ranked element grounding (`src/agent/element-grounder.js`) mirroring `src/content.js` locator strategies (`testid`, `id`, `aria`, `label`, `name`, `placeholder`, `text`, `css`)
+- [x] Add optional JSON-schema structured-output mode in `src/bg/ai-providers.js` (and `aiCompletion` handler in `src/background.js`) with fallback to strict validated parsing for Ollama/custom endpoints
+
+### Phase 4: Verification Suite
+- [x] Add unit tests for `policy-validator.js`, `semantic-observer.js`, `agent-loop.js`, `element-grounder.js`, ARIA combobox support, and structured JSON mode (`tests/agent-v2.test.js`)
+- [x] Add deterministic `/agent-v2` fixture endpoint in `tests/fixture-server.js` (shadow DOM label, ARIA combobox, destructive button, iframe, 422 → 200 API recovery flow) and verify via automated test suite

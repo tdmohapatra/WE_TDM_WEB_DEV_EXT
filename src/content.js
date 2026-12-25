@@ -549,7 +549,7 @@ let recOpts = {};
 const REC_INTERACTIVE = 'a,button,input,select,textarea,label,summary,option,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=checkbox],[role=radio],[role=switch],[role=treeitem],[onclick],[contenteditable],[tabindex]:not([tabindex="-1"])';
 const TEXT_FIELD = 'input:not([type]),input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=tel],input[type=url],textarea';
 const pendingInput = new Map();
-let lastDown = null; let lastClick = null; let lastUrl = location.href; let spaTimer = null; let scrollTimer = null; let lastScrollY = scrollY;
+let lastDown = null; let lastClick = null; let lastUrl = location.href; let scrollTimer = null; let lastScrollY = scrollY;
 
 function recordStep(step) { sendPageEvent('recordStep', { ts: Date.now(), url: location.href, ...step }); }
 function deepTarget(e) {

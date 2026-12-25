@@ -6,7 +6,7 @@
     const L = window.TDMLib;
     const WS = window.TDMWS;
     if (!T || !L || !WS) return;
-    const { state, escHtml, escAttr, showToast } = T;
+    const { state, escHtml, escAttr, showToast, on } = T;
     const { table, download, fmtMs, storageGet, storageSet, send, confirmBox } = WS;
     let collections = [];
     let ui = { tab: "collections", colId: null, reqId: null, runMode: "sequential", inTab: true, results: [], running: false, runtimeVars: {}, lastResult: null, mockFilter: "" };
