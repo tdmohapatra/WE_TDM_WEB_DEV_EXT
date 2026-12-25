@@ -1797,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-25T17:13:16.331Z",
-    builtShort: "22:43:16"
+    builtAt: "2026-12-25T17:25:00.447Z",
+    builtShort: "22:55:00"
   };
 
   // src/agent/policy-validator.js

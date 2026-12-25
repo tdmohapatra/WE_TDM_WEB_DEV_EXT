@@ -131,6 +131,10 @@ Like any Chrome MV3 extension, Star Agent cannot inspect or control:
 
 ## 📚 Additional Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Detailed MV3 topology, flows, and Star Agent V2 design
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Setup, MV3 rules, format/build/verify workflow & release process
+- [CHANGELOG.md](CHANGELOG.md) — Release history and `TDM-WEB_DEV_EXT_V.1.0` notes
+- [docs/STAR_AGENT.md](docs/STAR_AGENT.md) — Deep dive into Star Agent V2 safety, grounding & auto-replanning
+- [docs/COMMANDS.md](docs/COMMANDS.md) — Quick-reference cheatsheet for npm scripts, E2E flags & shortcuts
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Detailed MV3 topology, flows, and HLD diagrams
 - [USER_GUIDE.md](USER_GUIDE.md) — End-user guide
 - [todo.md](todo.md) — Completed milestones and optional V1.1 backlog
