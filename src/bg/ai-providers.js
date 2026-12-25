@@ -478,3 +478,88 @@ export async function streamAiCompletion({ provider = 'gemini', apiKey, model, e
   if (!contentChars) throw new Error(`Empty streamed response from ${provider.toUpperCase()} API.`);
   return { usage };
 }
+
+/* ── Speech-to-Text (STT) API Transcription: Groq Whisper / OpenAI Whisper / Gemini / Custom ── */
+export async function callAiTranscribe({
+  provider = 'groq',
+  apiKey = '',
+  model = '',
+  endpointUrl = '',
+  audioBase64 = '',
+  mimeType = 'audio/webm',
+  language = '',
+}) {
+  if (!audioBase64) throw new Error('Missing audio payload for transcription.');
+  const prov = String(provider || 'groq').toLowerCase();
+  const key = String(apiKey || '').trim();
+  if (prov !== 'custom' && !key) {
+    throw new Error(`API key for ${prov.toUpperCase()} STT is missing. Set it in Voice / STT Settings or in AI Provider keys.`);
+  }
+
+  // Convert base64 string to Blob for multipart / binary APIs
+  const binary = atob(audioBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const safeMime = String(mimeType || 'audio/webm').split(';')[0] || 'audio/webm';
+  const ext = safeMime.includes('mp4') ? 'm4a' : safeMime.includes('ogg') ? 'ogg' : safeMime.includes('wav') ? 'wav' : 'webm';
+
+  if (prov === 'gemini') {
+    const gModel = model || 'gemini-2.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`;
+    const langHint = language ? ` Language hint: ${language}.` : '';
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: `Transcribe this speech accurately into plain text only. Output only the spoken words with no quotes or commentary.${langHint}` },
+            { inline_data: { mime_type: safeMime, data: audioBase64 } },
+          ],
+        }],
+        generationConfig: { temperature: 0 },
+      }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson?.error?.message || `Gemini STT HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const text = (data.candidates?.[0]?.content?.parts || [])
+      .map((p) => (p && typeof p.text === 'string' ? p.text : ''))
+      .join('')
+      .trim();
+    return { text, provider: 'gemini', model: gModel };
+  }
+
+  // OpenAI-compatible multipart Whisper endpoint (Groq / OpenAI / Custom)
+  let targetUrl = 'https://api.groq.com/openai/v1/audio/transcriptions';
+  let activeModel = model || 'whisper-large-v3-turbo';
+  if (prov === 'openai') {
+    targetUrl = 'https://api.openai.com/v1/audio/transcriptions';
+    activeModel = model || 'whisper-1';
+  } else if (prov === 'custom') {
+    const raw = String(endpointUrl || '').trim().replace(/\/+$/, '');
+    if (!raw) throw new Error('Custom STT Endpoint URL is missing. Set it in Voice / STT Settings.');
+    targetUrl = /\/audio\/transcriptions$/i.test(raw) ? raw : `${raw}/audio/transcriptions`;
+    activeModel = model || 'whisper-1';
+  }
+
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: safeMime }), `voice.${ext}`);
+  form.append('model', activeModel);
+  if (language) form.append('language', String(language).split('-')[0].toLowerCase());
+
+  /** @type {Record<string, string>} */
+  const headers = {};
+  if (key) headers['Authorization'] = `Bearer ${key}`;
+
+  const res = await fetch(targetUrl, { method: 'POST', headers, body: form });
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error(errJson?.error?.message || `${prov.toUpperCase()} STT HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return { text: String(data?.text || '').trim(), provider: prov, model: activeModel };
+}

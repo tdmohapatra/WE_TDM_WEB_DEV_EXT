@@ -15,6 +15,8 @@ import { isDestructiveTarget, redactSecretValue, validateActionPlan, wrapUntrust
 import { createSessionMemory, runAgentLoop } from './agent/agent-loop.js';
 import { buildSemanticSnapshot, formatSnapshotForPrompt } from './agent/semantic-observer.js';
 import { groundTargetElement } from './agent/element-grounder.js';
+import { routeLocalIntent } from './agent/local-intent-router.js';
+import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-router.js';
 
 (function () {
     "use strict";
@@ -139,7 +141,16 @@ import { groundTargetElement } from './agent/element-grounder.js';
         systemPrompt: "You are STARAGENT, an expert assistant equipped with live real-time internet search, zero-key data connectors (Gold, Currency FX, Crypto, Weather, Air Quality, Earthquakes, Holidays, openFDA, Research, npm, PyPI, CISA CVEs, World Bank, Wikipedia), and a Document Vault RAG store. Answer accurately using verified real-time data, citing sources with markdown links [Title](URL). Never claim to lack real-time or internet access.",
         rateLimitPerMin: 20,
         dailyLimit: 2000,
-        voicePauseSec: 0.7
+        voicePauseSec: 0.7,
+        executionMode: "hybrid",
+        stt: {
+            mode: "auto",
+            provider: "groq",
+            model: "",
+            apiKey: "",
+            endpointUrl: "",
+            lang: ""
+        }
     };
 
     /* ---------------------------------------------------------
@@ -2085,6 +2096,11 @@ import { groundTargetElement } from './agent/element-grounder.js';
                 <select class="gcb-font-select" id="gcbFontSizeSelect" title="Adjust chat font size" aria-label="Adjust chat font size">
                     ${Object.entries(FONT_SIZE_PRESETS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}
                 </select>
+                <select class="gcb-font-select" id="gcbExecModeSelect" title="Execution mode: Auto (Hybrid), Offline Only (0 tokens), or AI Assisted" aria-label="Execution mode">
+                    <option value="hybrid">⚡ Auto</option>
+                    <option value="offline">🔒 Offline</option>
+                    <option value="ai">🧠 AI</option>
+                </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local · 0 tok</span>
                 <button class="gcb-usage-pill" id="gcbBuildPill" type="button" title="Build ${BUILD_INFO.builtAt} — Click to reload extension" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">↻ ${BUILD_INFO.builtShort}</button>
                 <span class="gcb-usage-pill" id="gcbBarTok">🔒 LOCAL</span>
@@ -2400,6 +2416,43 @@ import { groundTargetElement } from './agent/element-grounder.js';
                             <input type="password" id="gcbFredKey" placeholder="Free key from stlouisfed.org..." />
                         </div>
                     </div>
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                        <label style="color:var(--gcb-accent); font-weight:700;">🎙️ Voice / Speech-to-Text (STT)</label>
+                        <div class="gcb-info" style="margin-bottom:6px;">Choose built-in browser speech, API transcription (works in Brave/Chromium/Chrome), or Auto fallback on network errors.</div>
+                        <div style="margin-top:4px;">
+                            <label>STT Engine Mode</label>
+                            <select id="gcbSttMode">
+                                <option value="auto">Auto (Browser first, API fallback)</option>
+                                <option value="browser">Built-in Browser / System</option>
+                                <option value="api">API Transcription (Whisper / Gemini)</option>
+                            </select>
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>API STT Provider</label>
+                            <select id="gcbSttProvider">
+                                <option value="groq">Groq Whisper (whisper-large-v3-turbo)</option>
+                                <option value="openai">OpenAI Whisper (whisper-1)</option>
+                                <option value="gemini">Google Gemini Audio (gemini-2.5-flash)</option>
+                                <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+                            </select>
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>STT Model Override (optional)</label>
+                            <input type="text" id="gcbSttModel" placeholder="Leave blank for default model" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Dedicated STT API Key (optional)</label>
+                            <input type="password" id="gcbSttApiKey" placeholder="Leave blank to reuse provider key above" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Custom STT Endpoint URL (for Custom provider)</label>
+                            <input type="text" id="gcbSttEndpointUrl" placeholder="https://your-host/v1/audio/transcriptions" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Language Code (optional)</label>
+                            <input type="text" id="gcbSttLang" placeholder="e.g. en-US, hi-IN (blank = browser default)" />
+                        </div>
+                    </div>
                     <div>
                         <label>System Prompt</label>
                         <textarea id="gcbSystemPrompt" rows="3"></textarea>
@@ -2482,6 +2535,21 @@ import { groundTargetElement } from './agent/element-grounder.js';
     const dockBtn = $("gcbDockBtn");
     const buildPillBtn = $("gcbBuildPill");
     const fontSelect = $("gcbFontSizeSelect");
+    const execModeSelect = $("gcbExecModeSelect");
+    if (execModeSelect) {
+        execModeSelect.value = normalizeExecMode(config.executionMode);
+        execModeSelect.addEventListener("change", () => {
+            config.executionMode = normalizeExecMode(execModeSelect.value);
+            saveConfig();
+            const label = config.executionMode === "offline"
+                ? "Offline Only · 0 tok"
+                : config.executionMode === "ai"
+                ? "AI Assisted"
+                : "Auto · Hybrid";
+            setAiIndicator(config.executionMode === "ai" ? "ai" : "local", label);
+            showToast(`Execution mode: ${label}`);
+        });
+    }
     buildPillBtn?.addEventListener("click", async () => {
         showToast("↻ Reloading extension bundle…");
         await sendBg({ action: "reloadExtension" });
@@ -3105,6 +3173,20 @@ import { groundTargetElement } from './agent/element-grounder.js';
         if (newsApiKeyInput) newsApiKeyInput.value = config.connectorKeys.newsApi || "";
         if (fredKeyInput) fredKeyInput.value = config.connectorKeys.fred || "";
 
+        if (!config.stt) config.stt = { ...DEFAULT_CONFIG.stt };
+        const sttModeEl = $("gcbSttMode");
+        const sttProvEl = $("gcbSttProvider");
+        const sttModelEl = $("gcbSttModel");
+        const sttKeyEl = $("gcbSttApiKey");
+        const sttUrlEl = $("gcbSttEndpointUrl");
+        const sttLangEl = $("gcbSttLang");
+        if (sttModeEl) sttModeEl.value = config.stt.mode || "auto";
+        if (sttProvEl) sttProvEl.value = config.stt.provider || "groq";
+        if (sttModelEl) sttModelEl.value = config.stt.model || "";
+        if (sttKeyEl) sttKeyEl.value = config.stt.apiKey || "";
+        if (sttUrlEl) sttUrlEl.value = config.stt.endpointUrl || "";
+        if (sttLangEl) sttLangEl.value = config.stt.lang || "";
+
         const testResEl = $("gcbTestConnectResult");
         if (testResEl) { testResEl.style.display = "none"; testResEl.textContent = ""; }
         settingsForm.style.display = "flex";
@@ -3165,6 +3247,20 @@ import { groundTargetElement } from './agent/element-grounder.js';
         if (alphaVantageKeyInput) config.connectorKeys.alphaVantage = alphaVantageKeyInput.value.trim();
         if (newsApiKeyInput) config.connectorKeys.newsApi = newsApiKeyInput.value.trim();
         if (fredKeyInput) config.connectorKeys.fred = fredKeyInput.value.trim();
+
+        if (!config.stt) config.stt = { ...DEFAULT_CONFIG.stt };
+        const sttModeEl = $("gcbSttMode");
+        const sttProvEl = $("gcbSttProvider");
+        const sttModelEl = $("gcbSttModel");
+        const sttKeyEl = $("gcbSttApiKey");
+        const sttUrlEl = $("gcbSttEndpointUrl");
+        const sttLangEl = $("gcbSttLang");
+        if (sttModeEl) config.stt.mode = sttModeEl.value || "auto";
+        if (sttProvEl) config.stt.provider = sttProvEl.value || "groq";
+        if (sttModelEl) config.stt.model = sttModelEl.value.trim();
+        if (sttKeyEl) config.stt.apiKey = sttKeyEl.value.trim();
+        if (sttUrlEl) config.stt.endpointUrl = sttUrlEl.value.trim();
+        if (sttLangEl) config.stt.lang = sttLangEl.value.trim();
 
         await saveConfig();
         updateModelBadge();
@@ -4298,6 +4394,63 @@ import { groundTargetElement } from './agent/element-grounder.js';
             return;
         }
 
+        // Scored Local Intent Router (Auto/Hybrid default | Offline Only | AI Assisted)
+        const userExecMode = normalizeExecMode(config.executionMode);
+        if (execModeSelect && execModeSelect.value !== userExecMode) execModeSelect.value = userExecMode;
+        const intentDecision = !bypassTokenWarn && !pendingClickConfirm?.choices?.length
+            ? routeLocalIntent(rawMsg, { mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false })
+            : null;
+        if (intentDecision?.negated) {
+            userInput.value = "";
+            addMsg("user", rawMsg);
+            addMsg("assistant", `🛡️ **Skipped execution:** detected negation (*"${rawMsg}"*). Clarify what you'd like me to do instead. *(🖥️ Local · 0 tok)*`);
+            return;
+        }
+        // In explicit AI Assisted mode, skip local non-exact waterfall so AI plans/reasons directly
+        const skipLocalWaterfall = userExecMode === "ai" && intentDecision?.source !== "exact";
+        if (!skipLocalWaterfall && intentDecision?.intent === "security_audit" && intentDecision.action === "execute_local") {
+            const tabId = getOperatorTabId();
+            const apiFilter = String(intentDecision.entities?.apiFilter || "").toLowerCase();
+            userInput.value = "";
+            setAiIndicator("local", "Local Security Audit · 0 tok");
+            addMsg("user", rawMsg);
+            showProcessHud("SEC", apiFilter ? `Scanning captured "${apiFilter}" traffic…` : "Running passive security audit…");
+            const apiRes = await sendBg({ action: "getAPIs", tabId, sinceSeq: 0 }).catch(() => null);
+            const allReqs = apiRes?.ok && Array.isArray(apiRes.requests) ? apiRes.requests : [];
+            const filtered = apiFilter
+                ? allReqs.filter((r) => `${r.url || ""} ${r.method || ""} ${JSON.stringify(r.requestBody || "")}`.toLowerCase().includes(apiFilter))
+                : allReqs;
+            const targetReqs = filtered.length ? filtered : allReqs;
+            let pageFindings = "";
+            if (intentDecision.entities?.includePageAudit) {
+                const aRes = await sendBg({ action: "aiAuditPage", tabId }).catch(() => null);
+                if (aRes?.ok && aRes.audit) {
+                    const secIssues = aRes.audit.security?.issues || [];
+                    if (secIssues.length) {
+                        pageFindings = `\n\n**Page-Level Observations (${secIssues.length}):**\n` +
+                            secIssues.slice(0, 6).map((i) => `- **[${String(i.severity || "info").toUpperCase()}]** ${i.title || i.message || i}`).join("\n");
+                    }
+                }
+            }
+            clearProcessHud();
+            const lib = typeof window !== "undefined" ? window.TDMLib : null;
+            if (!targetReqs.length) {
+                addMsg("assistant", `🛡️ **Security Audit (Local · 0 tok):** No captured network requests found for this tab yet. Reload or interact with the page (e.g. login) to capture traffic first.${pageFindings}`);
+                return;
+            }
+            const audit = lib?.securityAudit ? lib.securityAudit(targetReqs) : null;
+            const findings = audit?.findings || [];
+            const filterNote = apiFilter
+                ? (filtered.length ? `Filtered to **${filtered.length}** request(s) matching \`${apiFilter}\`` : `No request explicitly matched \`${apiFilter}\`; audited all **${allReqs.length}** captured request(s)`)
+                : `Audited **${allReqs.length}** captured request(s)`;
+            const header = `🛡️ **Passive Security Audit** *(🖥️ Local · 0 tok · Score: ${audit?.score ?? "N/A"}/100)*\n${filterNote}. *Note: passive traffic analysis flags potential weaknesses that should be verified before treating as confirmed vulnerabilities.*\n`;
+            const body = findings.length
+                ? findings.slice(0, 12).map((f) => `- **[${String(f.severity || "info").toUpperCase()}]** ${f.title || f.rule || "Finding"}${f.url ? ` — \`${String(f.url).slice(0, 80)}\`` : ""}${f.evidence ? ` *(evidence: \`${String(f.evidence).slice(0, 60)}\`)*` : ""}`).join("\n")
+                : "✅ No obvious passive issues flagged in the analyzed traffic.";
+            addMsg("assistant", `${header}\n${body}${pageFindings}`);
+            return;
+        }
+
         // Handle pending click confirmation via text ("yes", "1", "2", "3" / "no")
         if (pendingClickConfirm?.choices?.length) {
             const numM = rawMsg.match(/^([1-3])$/);
@@ -4356,7 +4509,7 @@ import { groundTargetElement } from './agent/element-grounder.js';
         }
 
         // One-click Auto-Fill Entire Form ("auto-fill form", "fill entire form")
-        if (!bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
+        if (!skipLocalWaterfall && !bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
             userInput.value = "";
             setAiIndicator("local", "Local Auto-Fill · 0 tok");
             addMsg("user", rawMsg);
@@ -4844,8 +4997,16 @@ import { groundTargetElement } from './agent/element-grounder.js';
         }
 
         // Checkbox / Radio / Switch toggle ("check Remember me", "uncheck Newsletter")
-        const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
-        if (chkM && !/^(?:for|that)\b/i.test(chkM[2])) {
+        // Avoid hijacking natural-language inspection questions like "Check the security issue for the login apis".
+        const chkExplicitRe = /^(?:check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox|check\s*box|radio|box|switch|option)\b/i;
+        const chkQuestionRe = /\b(?:security|issue|issues|bug|bugs|error|errors|api|apis|status|perf|performance|latency|headers?|cookies?|tokens?|jwt|auth|login|page|site|url|links?|images?|broken|tables?|forms?|network|traffic|console|logs?|response|request|requests|code|accessibility|a11y|seo|vulnerabilit(?:y|ies)|xss|csrf|sqli?|cors|ssl|tls|health|speed|audit|data|info|details?|why|how|what|when|where|who|whether|if|all|any|out)\b/i;
+        const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+        const isCheckboxIntent = chkM && (
+            chkM[1].toLowerCase() !== "check" ||
+            chkExplicitRe.test(rawMsg) ||
+            (!/^(?:for|that|this|if|whether|why|how|what|it|my|our|the\s+security)\b/i.test(chkM[2]) && !chkQuestionRe.test(chkM[2]))
+        );
+        if (isCheckboxIntent) {
             const verb = chkM[1].toLowerCase();
             const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
             userInput.value = "";
@@ -5449,6 +5610,24 @@ import { groundTargetElement } from './agent/element-grounder.js';
 
         const prov = config.activeProvider || "gemini";
         const apiKey = config.keys[prov] || "";
+        const aiAvailable = prov === "ollama" || prov === "custom" ? Boolean(prov === "ollama" || config.endpoints?.custom) : Boolean(apiKey && apiKey.trim());
+        const execRoute = selectExecutionMode({
+            userMode: userExecMode,
+            localIntent: intentDecision,
+            aiAvailable,
+            hasSensitiveData: false,
+        });
+        if (!execRoute.allowExternalAi) {
+            userInput.value = "";
+            setAiIndicator("local", userExecMode === "offline" ? "Offline Only · 0 tok" : "Local · 0 tok");
+            addMsg("user", rawMsg);
+            if (execRoute.path === "unavailable") {
+                addMsg("assistant", `⚠️ **AI Assisted mode:** No API key or endpoint configured for **${prov.toUpperCase()}**. Configure it in **⚙️ Settings** or switch the mode selector to **⚡ Auto** / **🔒 Offline**.`);
+            } else {
+                addMsg("assistant", `🔒 **Offline Only mode (0 tokens):** No external AI was called.\nTry a supported local command, e.g.:\n- \`Check security issues for login APIs\`\n- \`Show failed APIs\` / \`Find broken images\` / \`Audit this page\`\n- \`Fill email with test@example.com\` / \`Check remember me\`\n- \`Extract tables\` / \`Take screenshot\` / \`/qa\`\n\nOr switch the mode selector to **⚡ Auto** for AI assistance.`);
+            }
+            return;
+        }
         const model = config.models[prov] || PROVIDER_MODELS[prov]?.[0]?.id || (prov === "groq" ? "qwen/qwen3.8-27b" : prov === "copilot" ? "gpt-4o" : "gemini-2.5-flash");
 
         const detectZeroKeyTool = (txt) => {
@@ -5735,7 +5914,7 @@ import { groundTargetElement } from './agent/element-grounder.js';
                 memory: agentMemory,
                 signal: abortCtrl.signal,
                 maxSteps: Math.min(plan.length + 6, 15),
-                maxReplans: 2,
+                maxReplans: normalizeExecMode(config.executionMode) === "offline" ? 0 : 2,
                 observe: async () => {
                     const [m, inp] = await Promise.all([
                         sendBg({ action: "aiGetActionMap", tabId: opTid }).catch(() => null),
@@ -6231,6 +6410,127 @@ import { groundTargetElement } from './agent/element-grounder.js';
     let voiceConsumedIdx = 0;
     let voiceLatestTotal = 0;
     let voiceConsecErrs = 0;
+    let voiceLastErr = "";
+    let voiceUseContinuous = true;
+    let apiMediaRecorder = null;
+    let apiMediaStream = null;
+    let apiAudioChunks = [];
+    let isApiVoiceRecording = false;
+
+    function getSttCfg() {
+        const s = config.stt || DEFAULT_CONFIG.stt;
+        const prov = String(s.provider || "groq").toLowerCase();
+        const key = String(s.apiKey || config.keys?.[prov] || "").trim();
+        const url = String(s.endpointUrl || config.endpoints?.[prov] || "").trim();
+        return {
+            mode: String(s.mode || "auto").toLowerCase(),
+            provider: prov,
+            model: String(s.model || "").trim(),
+            apiKey: key,
+            endpointUrl: url,
+            lang: String(s.lang || "").trim(),
+            hasApiCreds: prov === "custom" ? Boolean(url) : Boolean(key),
+        };
+    }
+
+    function stopApiVoiceRecording(transcribe = true) {
+        if (!apiMediaRecorder) {
+            isApiVoiceRecording = false;
+            return;
+        }
+        const mr = apiMediaRecorder;
+        mr.dataset_shouldTranscribe = transcribe ? "1" : "0";
+        try { if (mr.state !== "inactive") mr.stop(); } catch (_) {}
+    }
+
+    async function startApiVoiceSession() {
+        if (isApiVoiceRecording) {
+            stopApiVoiceRecording(true);
+            return;
+        }
+        const stt = getSttCfg();
+        if (!stt.hasApiCreds) {
+            showErr(`🎙️ Configure an API key for ${stt.provider.toUpperCase()} in Settings → Voice / STT (or switch to Built-in Browser STT).`);
+            return;
+        }
+        if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+            showErr("🎙️ Audio recording (MediaRecorder) is not supported in this browser.");
+            return;
+        }
+        try {
+            apiMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (micErr) {
+            showErr(`🎙️ Microphone permission blocked or unavailable (${micErr?.name || "Allow mic access"}).`);
+            return;
+        }
+        apiAudioChunks = [];
+        const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : (MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "");
+        const mr = preferredMime ? new MediaRecorder(apiMediaStream, { mimeType: preferredMime }) : new MediaRecorder(apiMediaStream);
+        apiMediaRecorder = mr;
+        isApiVoiceRecording = true;
+        isVoiceListening = true;
+        updateVoiceHintUI(true);
+        showToast(`🎙️ Recording (${stt.provider.toUpperCase()} STT) — click mic again to send`);
+
+        mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) apiAudioChunks.push(ev.data); };
+        mr.onstop = async () => {
+            const shouldTranscribe = mr.dataset_shouldTranscribe !== "0";
+            apiMediaRecorder = null;
+            isApiVoiceRecording = false;
+            isVoiceListening = false;
+            updateVoiceHintUI(false);
+            try { apiMediaStream?.getTracks().forEach((t) => t.stop()); } catch (_) {}
+            apiMediaStream = null;
+
+            if (!shouldTranscribe || !apiAudioChunks.length) {
+                apiAudioChunks = [];
+                return;
+            }
+            const blob = new Blob(apiAudioChunks, { type: mr.mimeType || "audio/webm" });
+            apiAudioChunks = [];
+            showToast(`⏳ Transcribing via ${stt.provider.toUpperCase()}…`);
+            try {
+                const audioBase64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const s = String(reader.result || "");
+                        resolve(s.includes(",") ? s.split(",")[1] : s);
+                    };
+                    reader.onerror = () => reject(reader.error || new Error("Failed to read audio"));
+                    reader.readAsDataURL(blob);
+                });
+                const res = await sendBg({
+                    action: "aiTranscribe",
+                    provider: stt.provider,
+                    apiKey: stt.apiKey,
+                    model: stt.model,
+                    endpointUrl: stt.endpointUrl,
+                    audioBase64,
+                    mimeType: blob.type || "audio/webm",
+                    language: stt.lang,
+                });
+                if (!res?.ok || !res.result?.text) {
+                    showErr(`🎙️ STT error (${stt.provider.toUpperCase()}): ${res?.error || "Empty transcript"}`);
+                    return;
+                }
+                const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+                const transcript = aiOp?.normalizeVoiceCommand
+                    ? aiOp.normalizeVoiceCommand(res.result.text)
+                    : res.result.text;
+                if (userInput) {
+                    userInput.value = transcript;
+                    userInput.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                showToast(`✅ Transcribed via ${stt.provider.toUpperCase()}`);
+                await sendMessage();
+            } catch (err) {
+                showErr(`🎙️ STT failed: ${err?.message || err}`);
+            }
+        };
+        mr.start();
+    }
 
     function getVoicePauseConfig(isInterim = false) {
         const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
@@ -6333,12 +6633,17 @@ import { groundTargetElement } from './agent/element-grounder.js';
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) return;
         const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            stopVoiceInput(true);
+            showErr("🎙️ Offline: Chrome Speech Recognition needs an internet connection. Type commands instead.");
+            return;
+        }
         try {
             const rec = new SpeechRec();
             voiceRec = rec;
             voiceConsumedIdx = 0;
             voiceLatestTotal = 0;
-            rec.continuous = true;
+            rec.continuous = voiceUseContinuous;
             rec.interimResults = true;
             rec.maxAlternatives = 3;
             rec.lang = navigator.language || "en-US";
@@ -6347,6 +6652,7 @@ import { groundTargetElement } from './agent/element-grounder.js';
                 if (!isVoiceListening || userStoppedVoice) return;
                 if (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking) return;
                 voiceConsecErrs = 0;
+                voiceLastErr = "";
                 voiceLatestTotal = ev.results.length;
 
                 const finalParts = [];
@@ -6397,9 +6703,23 @@ import { groundTargetElement } from './agent/element-grounder.js';
                 }
                 if (code !== "no-speech" && code !== "aborted") {
                     voiceConsecErrs++;
-                    if (voiceConsecErrs >= 4) {
+                    voiceLastErr = code;
+                    // On first network error, fall back from persistent continuous stream to single-utterance mode
+                    if (code === "network" && voiceUseContinuous) {
+                        voiceUseContinuous = false;
+                    }
+                    const maxErrs = code === "network" ? 3 : 4;
+                    if (voiceConsecErrs >= maxErrs) {
                         stopVoiceInput(true);
-                        showErr(`🎙️ Voice stopped after repeated errors: ${code}`);
+                        const stt = getSttCfg();
+                        if (code === "network" && stt.mode === "auto" && stt.hasApiCreds) {
+                            showToast(`🔄 Browser STT unreachable — switching to ${stt.provider.toUpperCase()} API STT`);
+                            startApiVoiceSession();
+                        } else if (code === "network") {
+                            showErr("🎙️ Voice network error: Chrome's speech service could not be reached. Configure API STT in Settings (Groq/OpenAI/Gemini) for Brave/Chromium/VPN, or type your command.");
+                        } else {
+                            showErr(`🎙️ Voice stopped after repeated errors: ${code}`);
+                        }
                     }
                 }
             };
@@ -6407,9 +6727,12 @@ import { groundTargetElement } from './agent/element-grounder.js';
             rec.onend = () => {
                 voiceRec = null;
                 if (isVoiceListening && !userStoppedVoice) {
+                    const retryDelay = voiceLastErr === "network"
+                        ? Math.min(4800, 1200 * Math.pow(2, Math.max(0, voiceConsecErrs - 1)))
+                        : 220;
                     voiceRestartTimer = setTimeout(() => {
                         if (isVoiceListening && !userStoppedVoice) startContinuousVoiceSession();
-                    }, 220);
+                    }, retryDelay);
                 } else {
                     updateVoiceHintUI(false);
                 }
@@ -6429,13 +6752,26 @@ import { groundTargetElement } from './agent/element-grounder.js';
     }
 
     micBtn?.addEventListener("click", async () => {
+        if (isApiVoiceRecording) {
+            stopApiVoiceRecording(true);
+            return;
+        }
         if (isVoiceListening) {
             stopVoiceInput();
             return;
         }
+        const stt = getSttCfg();
+        if (stt.mode === "api") {
+            await startApiVoiceSession();
+            return;
+        }
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
-            showErr("🎙️ Speech Recognition is not supported in this browser.");
+            if (stt.mode === "auto" && stt.hasApiCreds) {
+                await startApiVoiceSession();
+                return;
+            }
+            showErr("🎙️ Speech Recognition is not supported in this browser. Switch STT Mode to API in Settings.");
             return;
         }
         try {
@@ -6450,6 +6786,8 @@ import { groundTargetElement } from './agent/element-grounder.js';
         userStoppedVoice = false;
         isVoiceListening = true;
         voiceConsecErrs = 0;
+        voiceLastErr = "";
+        voiceUseContinuous = true;
         updateVoiceHintUI(true);
         showToast("🎙️ Live Voice ON — speak commands freely (auto-fetches on pause)");
         startContinuousVoiceSession();

@@ -1,6 +1,6 @@
 import { fetchWebPageContent, performAgenticWebSearch } from './bg/web-search.js';
 import { runZeroKeyDataTool } from './bg/data-tools.js';
-import { callAiCompletion, callAiImageGeneration, streamAiCompletion } from './bg/ai-providers.js';
+import { callAiCompletion, callAiImageGeneration, callAiTranscribe, streamAiCompletion } from './bg/ai-providers.js';
 import { DEFAULT_SETTINGS, hostOf } from './bg/settings.js';
 import { idbPutMany, idbDeleteKeys, idbClearTab, idbLoadTab, idbStats } from './bg/indexeddb.js';
 import { pageExecConsole, pageQueryElements, pageElementAction, pageAutoFillForms, pageFillField, pageRunFullAudit, pageAttachFile, pageInspectElementDetail, pageExtractWebData, pageFindTextElements } from './bg/operator-actions.js';
@@ -2272,6 +2272,35 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: String(err?.message || err) });
       } finally {
         _aiCallInFlight = false;
+      }
+    })();
+    return true;
+  }
+
+  /* ── Speech-to-Text API Transcription (Groq Whisper / OpenAI Whisper / Gemini / Custom) ── */
+  if (msg.action === 'aiTranscribe') {
+    (async () => {
+      try {
+        const cfg = await new Promise((r) => chrome.storage.local.get('app_ai_config_v3', (d) => r(d?.app_ai_config_v3 || null)));
+        const sttCfg = cfg?.stt || {};
+        const provider = String(msg.provider || sttCfg.provider || 'groq').toLowerCase();
+        const apiKey = String(msg.apiKey || sttCfg.apiKey || cfg?.keys?.[provider] || '').trim();
+        const model = String(msg.model || sttCfg.model || '').trim();
+        const endpointUrl = String(msg.endpointUrl || sttCfg.endpointUrl || cfg?.endpoints?.[provider] || '').trim();
+        const language = String(msg.language || sttCfg.lang || '').trim();
+
+        const result = await callAiTranscribe({
+          provider,
+          apiKey,
+          model,
+          endpointUrl,
+          audioBase64: msg.audioBase64 || '',
+          mimeType: msg.mimeType || 'audio/webm',
+          language,
+        });
+        sendResponse({ ok: true, result });
+      } catch (err) {
+        sendResponse({ ok: false, error: String(err?.message || err) });
       }
     })();
     return true;

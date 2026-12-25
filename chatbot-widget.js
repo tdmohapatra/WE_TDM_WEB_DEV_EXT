@@ -1797,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-25T17:25:00.447Z",
-    builtShort: "22:55:00"
+    builtAt: "2026-12-25T18:15:01.019Z",
+    builtShort: "23:45:01"
   };
 
   // src/agent/policy-validator.js
@@ -2438,6 +2438,257 @@ ${lines.join("\n")}`);
     return { decision: "clarify", best, candidates: top, reason: `Low match confidence (${best.confidence}) for "${query}"` };
   }
 
+  // src/agent/local-intent-router.js
+  var EXACT_CMD_RE = /^(?:\/(?:clear|qa|upload|help|audit|crawl|diff|export|playbooks?)\b|clear\s+(?:this\s+|current\s+)?chat$)/i;
+  var NEGATION_RE = /^(?:please\s+)?(?:don'?t|do\s+not|never|avoid|skip|stop\s+before)\s+(?:click(?:ing)?|press(?:ing)?|tap(?:ping)?|submit(?:ting)?|delet(?:e|ing)|remov(?:e|ing)|check(?:ing)?|uncheck(?:ing)?|toggl(?:e|ing)|fill(?:ing)?|set(?:ting)?|open(?:ing)?|navigat(?:e|ing)|run(?:ning)?|send(?:ing)?)\b/i;
+  var CHECKBOX_EXPLICIT_RE = /\b(?:checkbox|check\s*box|radio|switch|tick\s*box|option)\b/i;
+  var SECURITY_RE = /\b(?:security|securty|vulnerabilit(?:y|ies)|vulnerabilty|vuln|owasp|xss|csrf|sqli?|sql\s+injection|cors|csp|hsts|headers?|cookie\s+flags?|jwt|exposed|secret|secrets|leak|leaked|token\s+leak|pii|insecure|weakness(?:es)?|risks?|pen\s*test)\b/i;
+  var SECURITY_ISSUE_RE = /\b(?:security\s+issue|security\s+issues|security\s+check|security\s+audit|security\s+scan|security\s+risk|for\s+vulnerabilit)/i;
+  var NETWORK_RE = /\b(?:api|apis|endpoint|endpoints|request|requests|traffic|network|fetch|xhr|websocket|ws|sse|4xx|5xx|400|401|403|404|422|500|502|503|failed|failing|slow|latency|status\s*code|errors?)\b/i;
+  var VERIFY_RE = /\b(?:whether|verify|assert|confirm\s+that|test\s+if|make\s+sure|works?|working|is\s+visible|appears?|exists?|loaded|succeeded?)\b/i;
+  var PAGE_AUDIT_RE = /\b(?:audit\s+(?:this|the)\s+(?:page|site|app|tab)|full\s+(?:extension\s+)?audit|page\s+audit|run\s+audit|health\s+check)\b/i;
+  var NAV_RE = /^(?:please\s+)?(?:re?fresh|re?load|go\s+back|back|previous\s+page|go\s+forward|forward|next\s+page|open|visit|go\s+to|navigate\s+to)\b/i;
+  var FILL_RE = /\b(?:fill|set|update|change|modify|type|enter|write|input)\b/i;
+  var EXTRACT_RE = /\b(?:extract|export|dump|grab|scrape|download|copy)\s+(?:all\s+)?(?:the\s+)?(?:tables?|links?|images?|contacts?|text|data|json|csv|har|cookies?|storage)\b/i;
+  var SCREENSHOT_RE = /\b(?:take\s+(?:a\s+)?)?(?:screenshot|screen\s*shot|capture\s+(?:tab|page|screen|full\s*page))\b/i;
+  var BROKEN_IMG_RE = /\bbroken\s+(?:images?|imgs?|pictures?)\b/i;
+  var STORAGE_RE = /\b(?:local\s*storage|session\s*storage|indexed\s*db|cookies?|storage)\b/i;
+  function normalizeCommand(raw) {
+    const original = String(raw ?? "").trim();
+    if (!original) return { raw: "", normalized: "", tokens: [], preserved: [] };
+    const preserved = [];
+    const masked = original.replace(
+      /("[^"]*"|'[^']*'|https?:\/\/[^\s]+|#[A-Za-z_][\w-]*|\[[^\]]+\])/g,
+      (m) => {
+        const idx = preserved.push(m) - 1;
+        return `__KEEP_${idx}__`;
+      }
+    );
+    let cleaned = masked.toLowerCase().replace(/^(?:please|pls|plz|can\s+you|could\s+you|now|hey|ok(?:ay)?)\s+/i, "").replace(/\bchech\b/g, "check").replace(/\bsecurty\b/g, "security").replace(/\bvulnerabilty\b/g, "vulnerability").replace(/\bisues?\b/g, (m) => m.endsWith("s") ? "issues" : "issue").replace(/\breqests?\b/g, (m) => m.endsWith("s") ? "requests" : "request").replace(/\s+/g, " ").trim();
+    cleaned = cleaned.replace(/__keep_(\d+)__/gi, (_, i) => preserved[Number(i)] ?? "");
+    const tokens = cleaned.toLowerCase().replace(/[^\w\s/-]/g, " ").split(/\s+/).filter(Boolean);
+    return { raw: original, normalized: cleaned, tokens, preserved };
+  }
+  function extractEntities(normalized, original) {
+    const lower = normalized.toLowerCase();
+    const entities = {};
+    const statusMatches = lower.match(/\b(?:[2-5]xx|[2-5]\d\d)\b/g);
+    if (statusMatches?.length) entities.statusCodes = [...new Set(statusMatches)];
+    const apiTopicM = lower.match(/\b(?:for|on|of|with|in|about)\s+(?:the\s+)?([a-z0-9._/-]+)(?:\s+(?:api|apis|endpoint|endpoints|requests?|calls?|flow))?\b/i);
+    const preApiM = lower.match(/\b([a-z0-9._/-]+)\s+(?:api|apis|endpoint|endpoints|requests?|calls?)\b/i);
+    const stopWords = /* @__PURE__ */ new Set(["the", "this", "that", "my", "our", "all", "any", "me", "a", "an", "and", "or", "is", "are", "to", "failed", "failing", "slow", "error", "errors", "security", "issue", "issues", "captured", "recent", "last", "some", "page", "site", "tab", "app"]);
+    const candA = apiTopicM?.[1] || "";
+    const candB = preApiM?.[1] || "";
+    if (candB && !stopWords.has(candB)) entities.apiFilter = candB;
+    else if (candA && !stopWords.has(candA)) entities.apiFilter = candA;
+    if (/\b(?:failed|failing|error|errors|4xx|5xx|broken)\b/.test(lower)) entities.errorsOnly = true;
+    if (/\b(?:slow|latency|timeout|p95|p99)\b/.test(lower)) entities.slowOnly = true;
+    if (/\b(?:page|site|app|tab|headers?|cookies?)\b/.test(lower)) entities.includePageAudit = true;
+    const chkVerbM = original.match(/^(?:please\s+)?(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+    if (chkVerbM) {
+      entities.checkboxVerb = chkVerbM[1].toLowerCase();
+      entities.checkboxDesired = chkVerbM[1].toLowerCase() === "check" ? true : chkVerbM[1].toLowerCase() === "uncheck" ? false : null;
+      entities.target = chkVerbM[2].trim();
+    }
+    const urlM = original.match(/https?:\/\/[^\s]+/i);
+    if (urlM) entities.url = urlM[0];
+    return entities;
+  }
+  function routeLocalIntent(raw, opts = {}) {
+    const mode = opts.mode === "offline" ? "offline" : "hybrid";
+    const norm2 = normalizeCommand(raw);
+    const original = norm2.raw;
+    const text = norm2.normalized;
+    const entities = extractEntities(text, original);
+    if (!original) {
+      return {
+        intent: "empty",
+        confidence: 0,
+        action: "clarify",
+        source: "exact",
+        mode,
+        negated: false,
+        entities,
+        candidates: []
+      };
+    }
+    if (opts.hasPendingConfirm && /^(?:yes|y|no|n|ok|cancel|stop|confirm|[1-9])$/i.test(original)) {
+      return {
+        intent: "confirm_response",
+        confidence: 1,
+        action: "execute_local",
+        source: "exact",
+        mode,
+        negated: false,
+        entities,
+        candidates: [{ intent: "confirm_response", score: 1 }]
+      };
+    }
+    if (EXACT_CMD_RE.test(original)) {
+      return {
+        intent: "exact_command",
+        confidence: 1,
+        action: "execute_local",
+        source: "exact",
+        mode,
+        negated: false,
+        entities,
+        candidates: [{ intent: "exact_command", score: 1 }]
+      };
+    }
+    if (NEGATION_RE.test(text)) {
+      return {
+        intent: "negated_action",
+        confidence: 0.95,
+        action: "clarify",
+        source: "policy",
+        mode,
+        negated: true,
+        reason: "Command contains negation \u2014 skipping automatic execution.",
+        entities,
+        candidates: [{ intent: "negated_action", score: 0.95 }]
+      };
+    }
+    const candidates = [];
+    const add = (intent, score) => {
+      const clamped = Math.max(0, Math.min(0.99, Math.round(score * 100) / 100));
+      if (clamped > 0) candidates.push({ intent, score: clamped });
+    };
+    const hasSecurity = SECURITY_RE.test(text);
+    const hasSecurityPhrase = SECURITY_ISSUE_RE.test(text);
+    const hasNetwork = NETWORK_RE.test(text);
+    const hasVerify = VERIFY_RE.test(text);
+    const hasPageAudit = PAGE_AUDIT_RE.test(text);
+    const hasCheckboxExplicit = CHECKBOX_EXPLICIT_RE.test(text);
+    const hasFill = FILL_RE.test(text);
+    const hasNav = NAV_RE.test(text);
+    const hasExtract = EXTRACT_RE.test(text);
+    const hasScreenshot = SCREENSHOT_RE.test(text);
+    const hasBrokenImg = BROKEN_IMG_RE.test(text);
+    const hasStorage = STORAGE_RE.test(text);
+    if (hasSecurity || hasSecurityPhrase) {
+      let s = 0.78;
+      if (hasSecurityPhrase) s += 0.14;
+      if (hasNetwork) s += 0.06;
+      if (entities.apiFilter) s += 0.04;
+      if (/^(?:check|scan|find|audit|inspect|analyze|review|show|list)\b/.test(text)) s += 0.04;
+      add("security_audit", s);
+    }
+    if (hasNetwork && !hasSecurity && !hasSecurityPhrase) {
+      let s = 0.72;
+      if (entities.errorsOnly || entities.slowOnly || entities.statusCodes?.length) s += 0.16;
+      if (/^(?:show|get|list|find|check|inspect|filter|see)\b/.test(text)) s += 0.08;
+      if (hasVerify) s -= 0.18;
+      add("network_inspection", s);
+    }
+    if (hasVerify) {
+      let s = 0.76;
+      if (/^(?:check\s+whether|check\s+if|verify|assert|confirm\s+that|test\s+if|make\s+sure)\b/.test(text)) s += 0.16;
+      add("functional_verification", s);
+    }
+    if (hasPageAudit && !hasSecurityPhrase) {
+      add("page_audit", 0.92);
+    }
+    if (entities.checkboxVerb) {
+      if (entities.checkboxVerb === "uncheck" || entities.checkboxVerb === "toggle") {
+        add("toggle_check", 0.94);
+      } else if (hasCheckboxExplicit) {
+        add("toggle_check", 0.95);
+      } else {
+        let s = 0.88;
+        if (hasSecurity || hasSecurityPhrase) s -= 0.75;
+        if (hasNetwork) s -= 0.65;
+        if (hasVerify) s -= 0.7;
+        if (hasPageAudit || hasBrokenImg || hasStorage) s -= 0.6;
+        if (/^(?:for|that|this|if|whether|why|how|what|when|where|who|out|all)\b/i.test(entities.target || "")) s -= 0.7;
+        if ((entities.target || "").split(/\s+/).length > 4) s -= 0.3;
+        add("toggle_check", s);
+      }
+    }
+    if (hasBrokenImg) add("broken_images", 0.93);
+    if (hasScreenshot) add("screenshot", 0.93);
+    if (hasStorage && !hasSecurity) add("storage_inspection", 0.89);
+    if (hasExtract) add("extraction", 0.9);
+    if (hasFill && !hasSecurity) {
+      add("form_fill", /\b(?:with|to|as|into|in)\b/.test(text) ? 0.9 : 0.72);
+    }
+    if (hasNav && !hasFill) {
+      add("navigation", /^(?:re?fresh|re?load|go\s+back|back|go\s+forward|forward)\b/.test(text) || Boolean(entities.url) ? 0.91 : 0.75);
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    const top = candidates[0] || { intent: "unknown", score: 0 };
+    const runnerUp = candidates[1] || null;
+    const ambiguous = runnerUp !== null && top.score - runnerUp.score < 0.12 && runnerUp.score >= 0.65;
+    let action;
+    if (ambiguous) {
+      action = mode === "offline" ? "clarify" : "ai_fallback";
+    } else if (top.score >= 0.85) {
+      action = "execute_local";
+    } else if (top.score >= 0.65) {
+      action = mode === "offline" ? "clarify" : "ai_fallback";
+    } else {
+      action = mode === "offline" ? "clarify" : "ai_fallback";
+    }
+    return {
+      intent: top.intent,
+      confidence: top.score,
+      action,
+      source: "scored",
+      mode,
+      negated: false,
+      ambiguous,
+      entities,
+      candidates: candidates.slice(0, 5),
+      normalized: text
+    };
+  }
+
+  // src/agent/intelligence-router.js
+  function normalizeExecMode(raw) {
+    const s = String(raw || "").trim().toLowerCase();
+    if (s === "offline" || s === "local" || s === "offline_only") return "offline";
+    if (s === "ai" || s === "ai_only" || s === "ai_assisted") return "ai";
+    return "hybrid";
+  }
+  function selectExecutionMode(ctx = {}) {
+    const mode = normalizeExecMode(ctx.userMode);
+    const li = ctx.localIntent || null;
+    const aiAvailable = Boolean(ctx.aiAvailable);
+    const conf = Number(li?.confidence ?? 0);
+    if (li?.source === "exact" && li?.action === "execute_local") {
+      return { path: "offline", reason: "Exact local command", allowExternalAi: false };
+    }
+    if (li?.negated) {
+      return { path: "clarify", reason: "Negated command requires clarification", allowExternalAi: false };
+    }
+    if (mode === "offline") {
+      if (li?.action === "execute_local" && conf >= 0.85 && !li?.ambiguous) {
+        return { path: "offline", reason: "Supported offline intent", allowExternalAi: false };
+      }
+      return { path: "clarify", reason: "Offline Only mode \u2014 no supported local intent matched", allowExternalAi: false };
+    }
+    if (mode === "ai") {
+      if (!aiAvailable) {
+        return { path: "unavailable", reason: "AI Assisted mode selected, but no AI provider is configured", allowExternalAi: false };
+      }
+      return { path: "ai", reason: "AI Assisted mode selected by user", allowExternalAi: true };
+    }
+    if (li?.action === "execute_local" && conf >= 0.85 && !li?.ambiguous) {
+      return { path: "offline", reason: `High-confidence local intent (${li.intent || "local"})`, allowExternalAi: false };
+    }
+    if (ctx.hasSensitiveData) {
+      return { path: "clarify", reason: "Sensitive data detected \u2014 keeping processing local", allowExternalAi: false };
+    }
+    if (aiAvailable) {
+      return { path: "ai", reason: li?.ambiguous ? "Ambiguous command \u2014 escalating to AI" : "Escalating to AI assistance", allowExternalAi: true };
+    }
+    return {
+      path: li?.action === "execute_local" ? "offline_fallback" : "clarify",
+      reason: "AI unavailable \u2014 staying in local mode",
+      allowExternalAi: false
+    };
+  }
+
   // src/chatbot-widget.js
   (function() {
     "use strict";
@@ -2557,7 +2808,16 @@ ${lines.join("\n")}`);
       systemPrompt: "You are STARAGENT, an expert assistant equipped with live real-time internet search, zero-key data connectors (Gold, Currency FX, Crypto, Weather, Air Quality, Earthquakes, Holidays, openFDA, Research, npm, PyPI, CISA CVEs, World Bank, Wikipedia), and a Document Vault RAG store. Answer accurately using verified real-time data, citing sources with markdown links [Title](URL). Never claim to lack real-time or internet access.",
       rateLimitPerMin: 20,
       dailyLimit: 2e3,
-      voicePauseSec: 0.7
+      voicePauseSec: 0.7,
+      executionMode: "hybrid",
+      stt: {
+        mode: "auto",
+        provider: "groq",
+        model: "",
+        apiKey: "",
+        endpointUrl: "",
+        lang: ""
+      }
     };
     function storageGet(key) {
       return new Promise((resolve) => {
@@ -4525,6 +4785,11 @@ ${lines.join("\n")}`);
                 <select class="gcb-font-select" id="gcbFontSizeSelect" title="Adjust chat font size" aria-label="Adjust chat font size">
                     ${Object.entries(FONT_SIZE_PRESETS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("")}
                 </select>
+                <select class="gcb-font-select" id="gcbExecModeSelect" title="Execution mode: Auto (Hybrid), Offline Only (0 tokens), or AI Assisted" aria-label="Execution mode">
+                    <option value="hybrid">\u26A1 Auto</option>
+                    <option value="offline">\u{1F512} Offline</option>
+                    <option value="ai">\u{1F9E0} AI</option>
+                </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local \xB7 0 tok</span>
                 <button class="gcb-usage-pill" id="gcbBuildPill" type="button" title="Build ${BUILD_INFO.builtAt} \u2014 Click to reload extension" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u21BB ${BUILD_INFO.builtShort}</button>
                 <span class="gcb-usage-pill" id="gcbBarTok">\u{1F512} LOCAL</span>
@@ -4840,6 +5105,43 @@ ${lines.join("\n")}`);
                             <input type="password" id="gcbFredKey" placeholder="Free key from stlouisfed.org..." />
                         </div>
                     </div>
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                        <label style="color:var(--gcb-accent); font-weight:700;">\u{1F399}\uFE0F Voice / Speech-to-Text (STT)</label>
+                        <div class="gcb-info" style="margin-bottom:6px;">Choose built-in browser speech, API transcription (works in Brave/Chromium/Chrome), or Auto fallback on network errors.</div>
+                        <div style="margin-top:4px;">
+                            <label>STT Engine Mode</label>
+                            <select id="gcbSttMode">
+                                <option value="auto">Auto (Browser first, API fallback)</option>
+                                <option value="browser">Built-in Browser / System</option>
+                                <option value="api">API Transcription (Whisper / Gemini)</option>
+                            </select>
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>API STT Provider</label>
+                            <select id="gcbSttProvider">
+                                <option value="groq">Groq Whisper (whisper-large-v3-turbo)</option>
+                                <option value="openai">OpenAI Whisper (whisper-1)</option>
+                                <option value="gemini">Google Gemini Audio (gemini-2.5-flash)</option>
+                                <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+                            </select>
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>STT Model Override (optional)</label>
+                            <input type="text" id="gcbSttModel" placeholder="Leave blank for default model" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Dedicated STT API Key (optional)</label>
+                            <input type="password" id="gcbSttApiKey" placeholder="Leave blank to reuse provider key above" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Custom STT Endpoint URL (for Custom provider)</label>
+                            <input type="text" id="gcbSttEndpointUrl" placeholder="https://your-host/v1/audio/transcriptions" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Language Code (optional)</label>
+                            <input type="text" id="gcbSttLang" placeholder="e.g. en-US, hi-IN (blank = browser default)" />
+                        </div>
+                    </div>
                     <div>
                         <label>System Prompt</label>
                         <textarea id="gcbSystemPrompt" rows="3"></textarea>
@@ -4925,6 +5227,17 @@ ${lines.join("\n")}`);
     const dockBtn = $("gcbDockBtn");
     const buildPillBtn = $("gcbBuildPill");
     const fontSelect = $("gcbFontSizeSelect");
+    const execModeSelect = $("gcbExecModeSelect");
+    if (execModeSelect) {
+      execModeSelect.value = normalizeExecMode(config.executionMode);
+      execModeSelect.addEventListener("change", () => {
+        config.executionMode = normalizeExecMode(execModeSelect.value);
+        saveConfig();
+        const label = config.executionMode === "offline" ? "Offline Only \xB7 0 tok" : config.executionMode === "ai" ? "AI Assisted" : "Auto \xB7 Hybrid";
+        setAiIndicator(config.executionMode === "ai" ? "ai" : "local", label);
+        showToast(`Execution mode: ${label}`);
+      });
+    }
     buildPillBtn?.addEventListener("click", async () => {
       showToast("\u21BB Reloading extension bundle\u2026");
       await sendBg({ action: "reloadExtension" });
@@ -5563,6 +5876,19 @@ ${lines.join("\n")}`);
       if (alphaVantageKeyInput) alphaVantageKeyInput.value = config.connectorKeys.alphaVantage || "";
       if (newsApiKeyInput) newsApiKeyInput.value = config.connectorKeys.newsApi || "";
       if (fredKeyInput) fredKeyInput.value = config.connectorKeys.fred || "";
+      if (!config.stt) config.stt = { ...DEFAULT_CONFIG.stt };
+      const sttModeEl = $("gcbSttMode");
+      const sttProvEl = $("gcbSttProvider");
+      const sttModelEl = $("gcbSttModel");
+      const sttKeyEl = $("gcbSttApiKey");
+      const sttUrlEl = $("gcbSttEndpointUrl");
+      const sttLangEl = $("gcbSttLang");
+      if (sttModeEl) sttModeEl.value = config.stt.mode || "auto";
+      if (sttProvEl) sttProvEl.value = config.stt.provider || "groq";
+      if (sttModelEl) sttModelEl.value = config.stt.model || "";
+      if (sttKeyEl) sttKeyEl.value = config.stt.apiKey || "";
+      if (sttUrlEl) sttUrlEl.value = config.stt.endpointUrl || "";
+      if (sttLangEl) sttLangEl.value = config.stt.lang || "";
       const testResEl = $("gcbTestConnectResult");
       if (testResEl) {
         testResEl.style.display = "none";
@@ -5620,6 +5946,19 @@ ${lines.join("\n")}`);
       if (alphaVantageKeyInput) config.connectorKeys.alphaVantage = alphaVantageKeyInput.value.trim();
       if (newsApiKeyInput) config.connectorKeys.newsApi = newsApiKeyInput.value.trim();
       if (fredKeyInput) config.connectorKeys.fred = fredKeyInput.value.trim();
+      if (!config.stt) config.stt = { ...DEFAULT_CONFIG.stt };
+      const sttModeEl = $("gcbSttMode");
+      const sttProvEl = $("gcbSttProvider");
+      const sttModelEl = $("gcbSttModel");
+      const sttKeyEl = $("gcbSttApiKey");
+      const sttUrlEl = $("gcbSttEndpointUrl");
+      const sttLangEl = $("gcbSttLang");
+      if (sttModeEl) config.stt.mode = sttModeEl.value || "auto";
+      if (sttProvEl) config.stt.provider = sttProvEl.value || "groq";
+      if (sttModelEl) config.stt.model = sttModelEl.value.trim();
+      if (sttKeyEl) config.stt.apiKey = sttKeyEl.value.trim();
+      if (sttUrlEl) config.stt.endpointUrl = sttUrlEl.value.trim();
+      if (sttLangEl) config.stt.lang = sttLangEl.value.trim();
       await saveConfig();
       updateModelBadge();
       closeOverlay();
@@ -6648,6 +6987,57 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
         clearActiveChat();
         return;
       }
+      const userExecMode = normalizeExecMode(config.executionMode);
+      if (execModeSelect && execModeSelect.value !== userExecMode) execModeSelect.value = userExecMode;
+      const intentDecision = !bypassTokenWarn && !pendingClickConfirm?.choices?.length ? routeLocalIntent(rawMsg, { mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false }) : null;
+      if (intentDecision?.negated) {
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        addMsg("assistant", `\u{1F6E1}\uFE0F **Skipped execution:** detected negation (*"${rawMsg}"*). Clarify what you'd like me to do instead. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        return;
+      }
+      const skipLocalWaterfall = userExecMode === "ai" && intentDecision?.source !== "exact";
+      if (!skipLocalWaterfall && intentDecision?.intent === "security_audit" && intentDecision.action === "execute_local") {
+        const tabId = getOperatorTabId();
+        const apiFilter = String(intentDecision.entities?.apiFilter || "").toLowerCase();
+        userInput.value = "";
+        setAiIndicator("local", "Local Security Audit \xB7 0 tok");
+        addMsg("user", rawMsg);
+        showProcessHud("SEC", apiFilter ? `Scanning captured "${apiFilter}" traffic\u2026` : "Running passive security audit\u2026");
+        const apiRes = await sendBg({ action: "getAPIs", tabId, sinceSeq: 0 }).catch(() => null);
+        const allReqs = apiRes?.ok && Array.isArray(apiRes.requests) ? apiRes.requests : [];
+        const filtered = apiFilter ? allReqs.filter((r) => `${r.url || ""} ${r.method || ""} ${JSON.stringify(r.requestBody || "")}`.toLowerCase().includes(apiFilter)) : allReqs;
+        const targetReqs = filtered.length ? filtered : allReqs;
+        let pageFindings = "";
+        if (intentDecision.entities?.includePageAudit) {
+          const aRes = await sendBg({ action: "aiAuditPage", tabId }).catch(() => null);
+          if (aRes?.ok && aRes.audit) {
+            const secIssues = aRes.audit.security?.issues || [];
+            if (secIssues.length) {
+              pageFindings = `
+
+**Page-Level Observations (${secIssues.length}):**
+` + secIssues.slice(0, 6).map((i) => `- **[${String(i.severity || "info").toUpperCase()}]** ${i.title || i.message || i}`).join("\n");
+            }
+          }
+        }
+        clearProcessHud();
+        const lib = typeof window !== "undefined" ? window.TDMLib : null;
+        if (!targetReqs.length) {
+          addMsg("assistant", `\u{1F6E1}\uFE0F **Security Audit (Local \xB7 0 tok):** No captured network requests found for this tab yet. Reload or interact with the page (e.g. login) to capture traffic first.${pageFindings}`);
+          return;
+        }
+        const audit = lib?.securityAudit ? lib.securityAudit(targetReqs) : null;
+        const findings = audit?.findings || [];
+        const filterNote = apiFilter ? filtered.length ? `Filtered to **${filtered.length}** request(s) matching \`${apiFilter}\`` : `No request explicitly matched \`${apiFilter}\`; audited all **${allReqs.length}** captured request(s)` : `Audited **${allReqs.length}** captured request(s)`;
+        const header = `\u{1F6E1}\uFE0F **Passive Security Audit** *(\u{1F5A5}\uFE0F Local \xB7 0 tok \xB7 Score: ${audit?.score ?? "N/A"}/100)*
+${filterNote}. *Note: passive traffic analysis flags potential weaknesses that should be verified before treating as confirmed vulnerabilities.*
+`;
+        const body = findings.length ? findings.slice(0, 12).map((f) => `- **[${String(f.severity || "info").toUpperCase()}]** ${f.title || f.rule || "Finding"}${f.url ? ` \u2014 \`${String(f.url).slice(0, 80)}\`` : ""}${f.evidence ? ` *(evidence: \`${String(f.evidence).slice(0, 60)}\`)*` : ""}`).join("\n") : "\u2705 No obvious passive issues flagged in the analyzed traffic.";
+        addMsg("assistant", `${header}
+${body}${pageFindings}`);
+        return;
+      }
       if (pendingClickConfirm?.choices?.length) {
         const numM = rawMsg.match(/^([1-3])$/);
         if (numM && pendingClickConfirm.choices[Number(numM[1]) - 1]) {
@@ -6703,7 +7093,7 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
         }
         return;
       }
-      if (!bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
+      if (!skipLocalWaterfall && !bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
         userInput.value = "";
         setAiIndicator("local", "Local Auto-Fill \xB7 0 tok");
         addMsg("user", rawMsg);
@@ -7191,8 +7581,11 @@ ${preview}
         }
         return;
       }
-      const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
-      if (chkM && !/^(?:for|that)\b/i.test(chkM[2])) {
+      const chkExplicitRe = /^(?:check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox|check\s*box|radio|box|switch|option)\b/i;
+      const chkQuestionRe = /\b(?:security|issue|issues|bug|bugs|error|errors|api|apis|status|perf|performance|latency|headers?|cookies?|tokens?|jwt|auth|login|page|site|url|links?|images?|broken|tables?|forms?|network|traffic|console|logs?|response|request|requests|code|accessibility|a11y|seo|vulnerabilit(?:y|ies)|xss|csrf|sqli?|cors|ssl|tls|health|speed|audit|data|info|details?|why|how|what|when|where|who|whether|if|all|any|out)\b/i;
+      const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+      const isCheckboxIntent = chkM && (chkM[1].toLowerCase() !== "check" || chkExplicitRe.test(rawMsg) || !/^(?:for|that|this|if|whether|why|how|what|it|my|our|the\s+security)\b/i.test(chkM[2]) && !chkQuestionRe.test(chkM[2]));
+      if (isCheckboxIntent) {
         const verb = chkM[1].toLowerCase();
         const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
         userInput.value = "";
@@ -7808,6 +8201,31 @@ Answer concisely.`;
       }
       const prov = config.activeProvider || "gemini";
       const apiKey = config.keys[prov] || "";
+      const aiAvailable = prov === "ollama" || prov === "custom" ? Boolean(prov === "ollama" || config.endpoints?.custom) : Boolean(apiKey && apiKey.trim());
+      const execRoute = selectExecutionMode({
+        userMode: userExecMode,
+        localIntent: intentDecision,
+        aiAvailable,
+        hasSensitiveData: false
+      });
+      if (!execRoute.allowExternalAi) {
+        userInput.value = "";
+        setAiIndicator("local", userExecMode === "offline" ? "Offline Only \xB7 0 tok" : "Local \xB7 0 tok");
+        addMsg("user", rawMsg);
+        if (execRoute.path === "unavailable") {
+          addMsg("assistant", `\u26A0\uFE0F **AI Assisted mode:** No API key or endpoint configured for **${prov.toUpperCase()}**. Configure it in **\u2699\uFE0F Settings** or switch the mode selector to **\u26A1 Auto** / **\u{1F512} Offline**.`);
+        } else {
+          addMsg("assistant", `\u{1F512} **Offline Only mode (0 tokens):** No external AI was called.
+Try a supported local command, e.g.:
+- \`Check security issues for login APIs\`
+- \`Show failed APIs\` / \`Find broken images\` / \`Audit this page\`
+- \`Fill email with test@example.com\` / \`Check remember me\`
+- \`Extract tables\` / \`Take screenshot\` / \`/qa\`
+
+Or switch the mode selector to **\u26A1 Auto** for AI assistance.`);
+        }
+        return;
+      }
       const model = config.models[prov] || PROVIDER_MODELS[prov]?.[0]?.id || (prov === "groq" ? "qwen/qwen3.8-27b" : prov === "copilot" ? "gpt-4o" : "gemini-2.5-flash");
       const detectZeroKeyTool = (txt) => {
         if (/^\/gold\b/i.test(txt) || /\b(gold|silver|platinum|bullion|xau|xag)\b/i.test(txt)) return "gold";
@@ -8060,7 +8478,7 @@ You are STARAGENT with live real-time internet search and zero-key API tools ena
           memory: agentMemory,
           signal: abortCtrl.signal,
           maxSteps: Math.min(plan.length + 6, 15),
-          maxReplans: 2,
+          maxReplans: normalizeExecMode(config.executionMode) === "offline" ? 0 : 2,
           observe: async () => {
             const [m, inp] = await Promise.all([
               sendBg({ action: "aiGetActionMap", tabId: opTid }).catch(() => null),
@@ -8547,6 +8965,126 @@ ${m.content}
     let voiceConsumedIdx = 0;
     let voiceLatestTotal = 0;
     let voiceConsecErrs = 0;
+    let voiceLastErr = "";
+    let voiceUseContinuous = true;
+    let apiMediaRecorder = null;
+    let apiMediaStream = null;
+    let apiAudioChunks = [];
+    let isApiVoiceRecording = false;
+    function getSttCfg() {
+      const s = config.stt || DEFAULT_CONFIG.stt;
+      const prov = String(s.provider || "groq").toLowerCase();
+      const key = String(s.apiKey || config.keys?.[prov] || "").trim();
+      const url = String(s.endpointUrl || config.endpoints?.[prov] || "").trim();
+      return {
+        mode: String(s.mode || "auto").toLowerCase(),
+        provider: prov,
+        model: String(s.model || "").trim(),
+        apiKey: key,
+        endpointUrl: url,
+        lang: String(s.lang || "").trim(),
+        hasApiCreds: prov === "custom" ? Boolean(url) : Boolean(key)
+      };
+    }
+    function stopApiVoiceRecording(transcribe = true) {
+      if (!apiMediaRecorder) {
+        isApiVoiceRecording = false;
+        return;
+      }
+      const mr = apiMediaRecorder;
+      mr.dataset_shouldTranscribe = transcribe ? "1" : "0";
+      try {
+        if (mr.state !== "inactive") mr.stop();
+      } catch (_) {
+      }
+    }
+    async function startApiVoiceSession() {
+      if (isApiVoiceRecording) {
+        stopApiVoiceRecording(true);
+        return;
+      }
+      const stt = getSttCfg();
+      if (!stt.hasApiCreds) {
+        showErr(`\u{1F399}\uFE0F Configure an API key for ${stt.provider.toUpperCase()} in Settings \u2192 Voice / STT (or switch to Built-in Browser STT).`);
+        return;
+      }
+      if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        showErr("\u{1F399}\uFE0F Audio recording (MediaRecorder) is not supported in this browser.");
+        return;
+      }
+      try {
+        apiMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (micErr) {
+        showErr(`\u{1F399}\uFE0F Microphone permission blocked or unavailable (${micErr?.name || "Allow mic access"}).`);
+        return;
+      }
+      apiAudioChunks = [];
+      const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+      const mr = preferredMime ? new MediaRecorder(apiMediaStream, { mimeType: preferredMime }) : new MediaRecorder(apiMediaStream);
+      apiMediaRecorder = mr;
+      isApiVoiceRecording = true;
+      isVoiceListening = true;
+      updateVoiceHintUI(true);
+      showToast(`\u{1F399}\uFE0F Recording (${stt.provider.toUpperCase()} STT) \u2014 click mic again to send`);
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) apiAudioChunks.push(ev.data);
+      };
+      mr.onstop = async () => {
+        const shouldTranscribe = mr.dataset_shouldTranscribe !== "0";
+        apiMediaRecorder = null;
+        isApiVoiceRecording = false;
+        isVoiceListening = false;
+        updateVoiceHintUI(false);
+        try {
+          apiMediaStream?.getTracks().forEach((t) => t.stop());
+        } catch (_) {
+        }
+        apiMediaStream = null;
+        if (!shouldTranscribe || !apiAudioChunks.length) {
+          apiAudioChunks = [];
+          return;
+        }
+        const blob = new Blob(apiAudioChunks, { type: mr.mimeType || "audio/webm" });
+        apiAudioChunks = [];
+        showToast(`\u23F3 Transcribing via ${stt.provider.toUpperCase()}\u2026`);
+        try {
+          const audioBase64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const s = String(reader.result || "");
+              resolve(s.includes(",") ? s.split(",")[1] : s);
+            };
+            reader.onerror = () => reject(reader.error || new Error("Failed to read audio"));
+            reader.readAsDataURL(blob);
+          });
+          const res = await sendBg({
+            action: "aiTranscribe",
+            provider: stt.provider,
+            apiKey: stt.apiKey,
+            model: stt.model,
+            endpointUrl: stt.endpointUrl,
+            audioBase64,
+            mimeType: blob.type || "audio/webm",
+            language: stt.lang
+          });
+          if (!res?.ok || !res.result?.text) {
+            showErr(`\u{1F399}\uFE0F STT error (${stt.provider.toUpperCase()}): ${res?.error || "Empty transcript"}`);
+            return;
+          }
+          const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+          const transcript = aiOp?.normalizeVoiceCommand ? aiOp.normalizeVoiceCommand(res.result.text) : res.result.text;
+          if (userInput) {
+            userInput.value = transcript;
+            userInput.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          showToast(`\u2705 Transcribed via ${stt.provider.toUpperCase()}`);
+          await sendMessage();
+        } catch (err) {
+          showErr(`\u{1F399}\uFE0F STT failed: ${err?.message || err}`);
+        }
+      };
+      mr.start();
+    }
     function getVoicePauseConfig(isInterim = false) {
       const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
       if (aiOp?.resolveVoicePauseMs) {
@@ -8650,12 +9188,17 @@ ${m.content}
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) return;
       const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        stopVoiceInput(true);
+        showErr("\u{1F399}\uFE0F Offline: Chrome Speech Recognition needs an internet connection. Type commands instead.");
+        return;
+      }
       try {
         const rec = new SpeechRec();
         voiceRec = rec;
         voiceConsumedIdx = 0;
         voiceLatestTotal = 0;
-        rec.continuous = true;
+        rec.continuous = voiceUseContinuous;
         rec.interimResults = true;
         rec.maxAlternatives = 3;
         rec.lang = navigator.language || "en-US";
@@ -8663,6 +9206,7 @@ ${m.content}
           if (!isVoiceListening || userStoppedVoice) return;
           if (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking) return;
           voiceConsecErrs = 0;
+          voiceLastErr = "";
           voiceLatestTotal = ev.results.length;
           const finalParts = [];
           let interimText = "";
@@ -8709,18 +9253,32 @@ ${m.content}
           }
           if (code !== "no-speech" && code !== "aborted") {
             voiceConsecErrs++;
-            if (voiceConsecErrs >= 4) {
+            voiceLastErr = code;
+            if (code === "network" && voiceUseContinuous) {
+              voiceUseContinuous = false;
+            }
+            const maxErrs = code === "network" ? 3 : 4;
+            if (voiceConsecErrs >= maxErrs) {
               stopVoiceInput(true);
-              showErr(`\u{1F399}\uFE0F Voice stopped after repeated errors: ${code}`);
+              const stt = getSttCfg();
+              if (code === "network" && stt.mode === "auto" && stt.hasApiCreds) {
+                showToast(`\u{1F504} Browser STT unreachable \u2014 switching to ${stt.provider.toUpperCase()} API STT`);
+                startApiVoiceSession();
+              } else if (code === "network") {
+                showErr("\u{1F399}\uFE0F Voice network error: Chrome's speech service could not be reached. Configure API STT in Settings (Groq/OpenAI/Gemini) for Brave/Chromium/VPN, or type your command.");
+              } else {
+                showErr(`\u{1F399}\uFE0F Voice stopped after repeated errors: ${code}`);
+              }
             }
           }
         };
         rec.onend = () => {
           voiceRec = null;
           if (isVoiceListening && !userStoppedVoice) {
+            const retryDelay = voiceLastErr === "network" ? Math.min(4800, 1200 * Math.pow(2, Math.max(0, voiceConsecErrs - 1))) : 220;
             voiceRestartTimer = setTimeout(() => {
               if (isVoiceListening && !userStoppedVoice) startContinuousVoiceSession();
-            }, 220);
+            }, retryDelay);
           } else {
             updateVoiceHintUI(false);
           }
@@ -8738,13 +9296,26 @@ ${m.content}
       }
     }
     micBtn?.addEventListener("click", async () => {
+      if (isApiVoiceRecording) {
+        stopApiVoiceRecording(true);
+        return;
+      }
       if (isVoiceListening) {
         stopVoiceInput();
         return;
       }
+      const stt = getSttCfg();
+      if (stt.mode === "api") {
+        await startApiVoiceSession();
+        return;
+      }
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        showErr("\u{1F399}\uFE0F Speech Recognition is not supported in this browser.");
+        if (stt.mode === "auto" && stt.hasApiCreds) {
+          await startApiVoiceSession();
+          return;
+        }
+        showErr("\u{1F399}\uFE0F Speech Recognition is not supported in this browser. Switch STT Mode to API in Settings.");
         return;
       }
       try {
@@ -8759,6 +9330,8 @@ ${m.content}
       userStoppedVoice = false;
       isVoiceListening = true;
       voiceConsecErrs = 0;
+      voiceLastErr = "";
+      voiceUseContinuous = true;
       updateVoiceHintUI(true);
       showToast("\u{1F399}\uFE0F Live Voice ON \u2014 speak commands freely (auto-fetches on pause)");
       startContinuousVoiceSession();

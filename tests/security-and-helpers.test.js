@@ -221,7 +221,7 @@ test('chatbot-widget.js keeps .gcb-lightbox hidden by default and hides bars whe
   assert.match(src, /\.gcb-panel\.minimized\s+\.gcb-context-chips/);
   assert.match(src, /id="gcbMicBtn"/);
   assert.match(src, /\.gcb-mic-btn\.listening/);
-  assert.match(src, /rec\.continuous\s*=\s*true/);
+  assert.match(src, /rec\.continuous\s*=\s*(?:true|voiceUseContinuous)/);
   assert.match(src, /rec\.maxAlternatives\s*=\s*3/);
 });
 

@@ -242,3 +242,8 @@ npm run check      # Node syntax check on root .js files
 npm run lint       # ESLint on src/
 npm run typecheck  # TypeScript check (tsconfig.json)
 npm test           # Unit tests
+
+
+This runs the minified production build (build:prod) and packages only the runtime extension files into: dist\TDM-WEB_DEV_EXT_V.1.0.zip (already generated on disk from our earlier run).
+
+Option 1: One command (recommended)

@@ -316,3 +316,30 @@ test('agent-loop auto-replanning enforces retry caps, anti-loop, idempotency gua
   assert.equal(retryAttempted, false);
   assert.match(fiveHundred.reason, /Unsafe to auto-retry/);
 });
+
+test('dual STT engine (Browser + API Whisper/Gemini) is wired in providers, background, and settings UI', () => {
+  const fs = require('node:fs');
+  const provSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'bg', 'ai-providers.js'), 'utf8');
+  assert.match(provSrc, /export async function callAiTranscribe/);
+  assert.match(provSrc, /api\.groq\.com\/openai\/v1\/audio\/transcriptions/);
+  assert.match(provSrc, /api\.openai\.com\/v1\/audio\/transcriptions/);
+  assert.match(provSrc, /whisper-large-v3-turbo/);
+
+  const bgSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'background.js'), 'utf8');
+  assert.match(bgSrc, /msg\.action === 'aiTranscribe'/);
+
+  const wSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'chatbot-widget.js'), 'utf8');
+  assert.match(wSrc, /id="gcbSttMode"/);
+  assert.match(wSrc, /id="gcbSttProvider"/);
+  assert.match(wSrc, /id="gcbSttApiKey"/);
+  assert.match(wSrc, /function startApiVoiceSession/);
+  assert.match(wSrc, /action:\s*"aiTranscribe"/);
+});
+
+test('checkbox toggle intent ignores inspection questions like "Check the security issue for the login apis"', () => {
+  const fs = require('node:fs');
+  const wSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'chatbot-widget.js'), 'utf8');
+  assert.match(wSrc, /const chkQuestionRe =/);
+  assert.match(wSrc, /const isCheckboxIntent =/);
+  assert.match(wSrc, /security\|issue\|issues/);
+});
