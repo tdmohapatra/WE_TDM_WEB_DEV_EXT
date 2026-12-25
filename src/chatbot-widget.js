@@ -19,7 +19,7 @@ import { resolveVoiceAndChatInput } from './agent/local-intent-router.js';
 import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-router.js';
 import { selectToolsForGoal } from './agent/tool-selector.js';
 import { buildTaskPlan } from './agent/task-planner.js';
-import { createAnimeMascot } from './chatbot/anime-mascot.js';
+import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-mascot.js';
 
 (function () {
     "use strict";
@@ -148,6 +148,12 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
         executionMode: "hybrid",
         liveAnimations: false,
         mascotMood: "auto",
+        mascotVoice: {
+            speak: false,
+            volume: 60,
+            rate: 1.0,
+            voiceName: ""
+        },
         stt: {
             mode: "auto",
             provider: "groq",
@@ -317,6 +323,7 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
                 endpoints: { ...DEFAULT_CONFIG.endpoints, ...(cfg.endpoints || {}) },
                 connectorKeys: { ...DEFAULT_CONFIG.connectorKeys, ...(cfg.connectorKeys || {}) },
                 models: { ...DEFAULT_CONFIG.models, ...(cfg.models || {}) },
+                mascotVoice: normalizeMascotVoiceConfig(cfg.mascotVoice),
                 customEndpoints: Array.isArray(cfg.customEndpoints) ? cfg.customEndpoints : [],
             };
         }
@@ -2141,6 +2148,7 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local · 0 tok</span>
                 <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">✨ Anim</button>
+                <button class="gcb-usage-pill" id="gcbMascotSpeakToggle" type="button" title="Toggle mascot voice (browser SpeechSynthesis — Mute by default)" aria-label="Toggle mascot voice" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">🔇 Mute</button>
                 <select class="gcb-font-select" id="gcbMascotMood" title="Anime mascot mood: Auto, Cute, Funny, or Angry" aria-label="Anime mascot mood" style="display:none">
                     <option value="auto">🎭 Auto</option>
                     <option value="cute">🌸 Cute</option>
@@ -2498,6 +2506,24 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
                             <input type="text" id="gcbSttLang" placeholder="e.g. en-US, hi-IN (blank = browser default)" />
                         </div>
                     </div>
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                        <label style="color:var(--gcb-accent); font-weight:700;">🔊 Mascot Voice (Browser SpeechSynthesis)</label>
+                        <div class="gcb-info" style="margin-bottom:6px;">Uses built-in browser voices only (0 AI tokens, no microphone access). Default: Mute.</div>
+                        <div style="margin-top:4px;">
+                            <label>Mascot Volume (<span id="gcbMascotVolVal">60</span>%)</label>
+                            <input type="range" id="gcbMascotVolume" min="0" max="100" step="5" value="60" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Speech Rate (<span id="gcbMascotRateVal">1.0</span>x)</label>
+                            <input type="range" id="gcbMascotRate" min="0.75" max="1.5" step="0.05" value="1.0" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Browser Voice</label>
+                            <select id="gcbMascotVoiceSelect">
+                                <option value="">Default System Voice</option>
+                            </select>
+                        </div>
+                    </div>
                     <div>
                         <label>System Prompt</label>
                         <textarea id="gcbSystemPrompt" rows="3"></textarea>
@@ -2583,21 +2609,60 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
     const execModeSelect = $("gcbExecModeSelect");
     const animeMascot = createAnimeMascot(shadow);
     const animToggleBtn = $("gcbAnimToggle");
+    const mascotSpeakBtn = $("gcbMascotSpeakToggle");
     const mascotMoodSelect = $("gcbMascotMood");
+    const populateMascotVoices = () => {
+        const sel = $("gcbMascotVoiceSelect");
+        if (!sel || typeof window === "undefined" || !window.speechSynthesis) return;
+        const voices = window.speechSynthesis.getVoices() || [];
+        const cur = config.mascotVoice?.voiceName || "";
+        sel.innerHTML = `<option value="">Default System Voice</option>` +
+            voices.map((v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join("");
+        sel.value = cur;
+    };
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+        try { window.speechSynthesis.addEventListener?.("voiceschanged", populateMascotVoices); } catch (_) {}
+    }
+    const mascotVolInput = $("gcbMascotVolume");
+    const mascotVolVal = $("gcbMascotVolVal");
+    const mascotRateInput = $("gcbMascotRate");
+    const mascotRateVal = $("gcbMascotRateVal");
+    mascotVolInput?.addEventListener("input", () => {
+        if (mascotVolVal) mascotVolVal.textContent = String(normalizeMascotVoiceConfig({ volume: mascotVolInput.value }).volume);
+    });
+    mascotRateInput?.addEventListener("input", () => {
+        if (mascotRateVal) mascotRateVal.textContent = normalizeMascotVoiceConfig({ rate: mascotRateInput.value }).rate.toFixed(2).replace(/\.00$/, ".0");
+    });
     const syncMascotUi = () => {
         const on = Boolean(config.liveAnimations);
+        const mv = config.mascotVoice || { speak: false, volume: 60, rate: 1.0, voiceName: "" };
         animeMascot.setEnabled(on);
         animeMascot.setMood(config.mascotMood || "auto");
+        animeMascot.setVoiceConfig(mv);
         if (animToggleBtn) {
             animToggleBtn.setAttribute("aria-pressed", String(on));
             animToggleBtn.textContent = on ? "✨ Anim ON" : "✨ Anim";
             animToggleBtn.style.borderColor = on ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.28)";
+        }
+        if (mascotSpeakBtn) {
+            const speakingOn = Boolean(mv.speak);
+            mascotSpeakBtn.setAttribute("aria-pressed", String(speakingOn));
+            mascotSpeakBtn.textContent = speakingOn ? "🔊 Speak" : "🔇 Mute";
+            mascotSpeakBtn.style.borderColor = speakingOn ? "rgba(34,197,94,0.65)" : "rgba(148,163,184,0.28)";
         }
         if (mascotMoodSelect) {
             mascotMoodSelect.style.display = on ? "" : "none";
             mascotMoodSelect.value = config.mascotMood || "auto";
         }
     };
+    mascotSpeakBtn?.addEventListener("click", () => {
+        if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1.0, voiceName: "" };
+        config.mascotVoice.speak = !config.mascotVoice.speak;
+        if (!config.mascotVoice.speak) animeMascot.cancelSpeech();
+        syncMascotUi();
+        saveConfig();
+        if (config.mascotVoice.speak && config.liveAnimations) animeMascot.react("success", "Voice on!");
+    });
     animToggleBtn?.addEventListener("click", () => {
         config.liveAnimations = !config.liveAnimations;
         syncMascotUi();
@@ -3276,6 +3341,17 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
         if (sttUrlEl) sttUrlEl.value = config.stt.endpointUrl || "";
         if (sttLangEl) sttLangEl.value = config.stt.lang || "";
 
+        if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1.0, voiceName: "" };
+        const mVolEl = $("gcbMascotVolume");
+        const mVolVal = $("gcbMascotVolVal");
+        const mRateEl = $("gcbMascotRate");
+        const mRateVal = $("gcbMascotRateVal");
+        if (mVolEl) mVolEl.value = String(config.mascotVoice.volume ?? 60);
+        if (mVolVal) mVolVal.textContent = String(config.mascotVoice.volume ?? 60);
+        if (mRateEl) mRateEl.value = String(config.mascotVoice.rate ?? 1.0);
+        if (mRateVal) mRateVal.textContent = Number(config.mascotVoice.rate ?? 1.0).toFixed(2).replace(/\.00$/, ".0");
+        populateMascotVoices();
+
         const testResEl = $("gcbTestConnectResult");
         if (testResEl) { testResEl.style.display = "none"; testResEl.textContent = ""; }
         settingsForm.style.display = "flex";
@@ -3350,6 +3426,18 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
         if (sttKeyEl) config.stt.apiKey = sttKeyEl.value.trim();
         if (sttUrlEl) config.stt.endpointUrl = sttUrlEl.value.trim();
         if (sttLangEl) config.stt.lang = sttLangEl.value.trim();
+
+        if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1.0, voiceName: "" };
+        const mVolEl = $("gcbMascotVolume");
+        const mRateEl = $("gcbMascotRate");
+        const mVoiceEl = $("gcbMascotVoiceSelect");
+        config.mascotVoice = normalizeMascotVoiceConfig({
+            ...config.mascotVoice,
+            volume: mVolEl ? mVolEl.value : config.mascotVoice.volume,
+            rate: mRateEl ? mRateEl.value : config.mascotVoice.rate,
+            voiceName: mVoiceEl ? (mVoiceEl.value || "") : config.mascotVoice.voiceName,
+        });
+        syncMascotUi();
 
         await saveConfig();
         updateModelBadge();
@@ -6290,21 +6378,25 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
                         execTrace.set("Observe", "done");
                         execTrace.set("Validate", "done");
                         execTrace.set("Execute", "active", ev.step.type);
+                        animeMascot.react(ev.step.type === "fill" ? "working" : "found");
                         if (progressTxt) progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}…`;
                     } else if (ev.type === "step_ok") {
                         execTrace.set("Execute", "done");
                         execTrace.set("Verify", "done");
-                        animeMascot.react("success");
+                        animeMascot.react(ev.step?.type === "fill" ? "typed" : "success");
                     } else if (ev.type === "step_failed") {
                         execTrace.set("Verify", "err");
-                        animeMascot.react("error", "Oops!");
+                        animeMascot.react("error", "Oops, something went wrong.");
                     } else if (ev.type === "replanning") {
                         execTrace.set("Replan", "active", `Replan ${ev.replan}/${ev.maxReplans}`);
+                        animeMascot.react("recovery");
                         if (progressTxt) progressTxt.textContent = `Replanning (${ev.replan}/${ev.maxReplans})…`;
                     } else if (ev.type === "approval_required" || ev.type === "blocked") {
                         execTrace.set("Validate", "warn");
+                        animeMascot.react("approval");
                     } else if (ev.type === "done") {
                         execTrace.finish(Boolean(ev.ok), ev.status);
+                        animeMascot.react(ev.ok ? "complete" : ev.status === "cancelled" ? "cancelled" : "error");
                         if (progressTxt) {
                             progressTxt.textContent = ev.ok
                                 ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})`
@@ -6720,6 +6812,7 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
         isApiVoiceRecording = true;
         isVoiceListening = true;
         updateVoiceHintUI(true);
+        animeMascot.react("listening", "", { speak: false });
         showToast(`🎙️ Recording (${stt.provider.toUpperCase()} STT) — click mic again to send`);
 
         mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) apiAudioChunks.push(ev.data); };
@@ -6812,6 +6905,7 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
 
     function updateVoiceHintUI(active) {
         const { seconds } = getVoicePauseConfig(false);
+        animeMascot.setPausedForInput(Boolean(active));
         if (micBtn) {
             micBtn.classList.toggle("listening", active);
             micBtn.innerHTML = active
@@ -7037,6 +7131,7 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
         voiceLastErr = "";
         voiceUseContinuous = true;
         updateVoiceHintUI(true);
+        animeMascot.react("listening", "", { speak: false });
         showToast("🎙️ Live Voice ON — speak commands freely (auto-fetches on pause)");
         startContinuousVoiceSession();
     });
@@ -7618,6 +7713,7 @@ import { createAnimeMascot } from './chatbot/anime-mascot.js';
         updateWebToggleUI();
         updateDocRagToggleUI();
         updateVoicePauseUI();
+        syncMascotUi();
         renderCurrentSessionMessages();
 
         if (toggleBtn) toggleBtn.style.display = "none";

@@ -1,6 +1,6 @@
 # Contributing to TDM Web Dev Extension
 
-Quick guide for setting up, editing, building, formatting, testing, and releasing **TDM Web Dev Extension (`TDM-WEB_DEV_EXT_V.1.0`)**.
+Quick guide for setting up, editing, building, formatting, testing, and releasing **TDM Web Dev Extension (`TDM-WEB_DEV_EXT_V.1.2`)**.
 
 ---
 
@@ -51,7 +51,7 @@ npm run verify
 # 3. Live Chromium end-to-end suite (118 checks)
 CHROME_PATH="<path-to-chromium-or-chrome-for-testing>" node tests/e2e.js
 
-# 4. Production minified build + packaged ZIP (dist/TDM-WEB_DEV_EXT_V.1.0.zip)
+# 4. Production minified build + packaged ZIP (dist/TDM-WEB_DEV_EXT_V.1.2.zip)
 npm run package
 ```
 
@@ -61,12 +61,12 @@ npm run package
 
 1. In `manifest.json`:
    - `version` **must** remain 1–4 dot-separated integers (e.g. `1.0.0`, `1.1.0`) — Chrome rejects strings here.
-   - `version_name` holds the human-readable display string (e.g. `TDM-WEB_DEV_EXT_V.1.0`) and is also used by `scripts/pack.mjs` to name the release ZIP.
+   - `version_name` holds the human-readable display string (e.g. `TDM-WEB_DEV_EXT_V.1.2`) and is also used by `scripts/pack.mjs` to name the release ZIP.
 2. Update `package.json` `version`, `CHANGELOG.md`, and run `npm run verify` + live E2E.
 3. Commit, tag (`TDM-WEB_DEV_EXT_V.x.y`), and push both `main` and the tag:
    ```bash
-   git tag -f TDM-WEB_DEV_EXT_V.1.0
+   git tag -f TDM-WEB_DEV_EXT_V.1.2
    git push origin main
-   git push origin TDM-WEB_DEV_EXT_V.1.0
+   git push origin TDM-WEB_DEV_EXT_V.1.2
    ```
    GitHub Actions (`.github/workflows/ci.yml`) automatically runs `verify → package → release`.

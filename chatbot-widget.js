@@ -1797,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-25T18:42:28.265Z",
-    builtShort: "00:12:28"
+    builtAt: "2026-12-25T19:05:25.552Z",
+    builtShort: "00:35:25"
   };
 
   // src/agent/policy-validator.js
@@ -3689,6 +3689,14 @@ ${lines.join("\n")}`);
   }
 
   // src/chatbot/anime-mascot.js
+  var SPEECH_PRIORITY = Object.freeze({
+    decorative: 1,
+    action: 2,
+    recovery: 3,
+    complete: 4,
+    error: 5,
+    approval: 6
+  });
   var MASCOT_CSS = `
 .tdm-mascot-wrap {
   position: fixed; right: 20px; bottom: 20px; z-index: 2147483646;
@@ -3702,6 +3710,11 @@ ${lines.join("\n")}`);
   animation: tdmFloat 2.6s ease-in-out infinite;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
 }
+.tdm-mascot-stage.speaking { animation: tdmSpeakNod 420ms ease-in-out infinite; }
+.tdm-mascot-stage.speaking .tdm-mascot-mouth {
+  transform-box: fill-box; transform-origin: center;
+  animation: tdmMouthTalk 190ms ease-in-out infinite alternate;
+}
 .tdm-mascot-shadow {
   width: 34px; height: 7px; border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.55), transparent 72%);
@@ -3711,7 +3724,7 @@ ${lines.join("\n")}`);
   position: absolute; top: -22px; right: 0;
   padding: 2px 7px; border-radius: 999px;
   font: 700 10px/1.3 system-ui, sans-serif;
-  background: rgba(15, 23, 42, 0.9); color: #e0f2fe;
+  background: rgba(15, 23, 42, 0.92); color: #e0f2fe;
   border: 1px solid rgba(56, 189, 248, 0.45);
   white-space: nowrap; opacity: 0; transform: translateY(4px) scale(0.9);
   transition: opacity 150ms ease, transform 150ms ease;
@@ -3721,17 +3734,27 @@ ${lines.join("\n")}`);
 .tdm-mascot-wrap.mood-funny .tdm-mascot-bubble { color: #fde68a; border-color: rgba(251, 191, 36, 0.7); }
 
 /* Action keyframes (GPU transform/opacity only) */
-.tdm-mascot-stage.act-click { animation: tdmHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-click, .tdm-mascot-stage.act-found { animation: tdmHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .tdm-mascot-stage.act-scroll { animation: tdmTiltGlide 520ms ease-out; }
 .tdm-mascot-stage.act-zoom { animation: tdmSquishStretch 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 .tdm-mascot-stage.act-navigate { animation: tdmDashWave 580ms ease-in-out; }
-.tdm-mascot-stage.act-select { animation: tdmSparkleNod 460ms ease-out; }
-.tdm-mascot-stage.act-success { animation: tdmHop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.tdm-mascot-stage.act-error { animation: tdmAngryShake 460ms ease-in-out; }
+.tdm-mascot-stage.act-select, .tdm-mascot-stage.act-typed, .tdm-mascot-stage.act-listening { animation: tdmSparkleNod 460ms ease-out; }
+.tdm-mascot-stage.act-success, .tdm-mascot-stage.act-complete { animation: tdmHop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-error, .tdm-mascot-stage.act-approval { animation: tdmAngryShake 460ms ease-in-out; }
+.tdm-mascot-stage.act-recovery, .tdm-mascot-stage.act-working { animation: tdmTiltGlide 500ms ease-out; }
+.tdm-mascot-stage.act-cancelled { animation: tdmSparkleNod 320ms ease-out; }
 
 @keyframes tdmFloat {
   0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(4deg); }
   50% { transform: translateY(-7px) rotateY(8deg) rotateX(-3deg); }
+}
+@keyframes tdmSpeakNod {
+  0%, 100% { transform: translateY(0) rotateX(2deg); }
+  50% { transform: translateY(-3px) rotateX(-6deg); }
+}
+@keyframes tdmMouthTalk {
+  from { transform: scaleY(0.55); }
+  to { transform: scaleY(1.38); }
 }
 @keyframes tdmShadow {
   0%, 100% { transform: scaleX(1); opacity: 0.65; }
@@ -3772,7 +3795,7 @@ ${lines.join("\n")}`);
   30%, 60%, 90% { transform: translateX(7px) rotateZ(8deg) scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tdm-mascot-stage, .tdm-mascot-shadow { animation: none !important; }
+  .tdm-mascot-stage, .tdm-mascot-shadow, .tdm-mascot-stage.speaking .tdm-mascot-mouth { animation: none !important; }
 }
 `;
   function buildMascotSvg(mood = "cute") {
@@ -3780,7 +3803,7 @@ ${lines.join("\n")}`);
     const cheek = mood === "angry" ? "#f87171" : "#fb7185";
     const brows = mood === "angry" ? '<path d="M20 27 L29 31 M44 27 L35 31" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>' : mood === "funny" ? '<path d="M20 26 Q25 22 29 27 M35 28 Q40 23 44 27" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>' : "";
     const eyes = mood === "funny" ? '<circle cx="24.5" cy="34" r="5" fill="#0f172a"/><circle cx="39.5" cy="34" r="3.8" fill="#0f172a"/><circle cx="26" cy="32.5" r="1.8" fill="#fff"/><circle cx="40.5" cy="32.8" r="1.3" fill="#fff"/>' : '<ellipse cx="24.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><ellipse cx="39.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><circle cx="25.8" cy="32.3" r="1.5" fill="#fff"/><circle cx="40.8" cy="32.3" r="1.5" fill="#fff"/>';
-    const mouth = mood === "angry" ? '<path d="M26 44 Q32 39 38 44" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>' : mood === "funny" ? '<ellipse cx="32" cy="43" rx="4.5" ry="5" fill="#0f172a"/><ellipse cx="32" cy="45.2" rx="2.6" ry="1.8" fill="#fb7185"/>' : '<path d="M27 42 Q32 47 37 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>';
+    const mouth = mood === "angry" ? '<path class="tdm-mascot-mouth" d="M26 44 Q32 39 38 44" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>' : mood === "funny" ? '<g class="tdm-mascot-mouth"><ellipse cx="32" cy="43" rx="4.5" ry="5" fill="#0f172a"/><ellipse cx="32" cy="45.2" rx="2.6" ry="1.8" fill="#fb7185"/></g>' : '<path class="tdm-mascot-mouth" d="M27 42 Q32 47 37 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>';
     const puff = mood === "angry" ? '<path d="M51 14 L54 10 L55 15 L60 15 L56 18 L59 22 L54 20 L51 23 L51 19 L47 17 Z" fill="#ef4444" opacity="0.92"/>' : mood === "funny" ? '<circle cx="52" cy="14" r="2.2" fill="#facc15"/><circle cx="11" cy="16" r="1.8" fill="#38bdf8"/>' : '<circle cx="51" cy="15" r="2" fill="#7dd3fc" opacity="0.9"/>';
     return `<svg viewBox="0 0 64 68" width="64" height="68" aria-hidden="true">
     <defs>
@@ -3794,34 +3817,46 @@ ${lines.join("\n")}`);
         <stop offset="100%" stop-color="#1e293b"/>
       </linearGradient>
     </defs>
-    <!-- Floating Star Antenna -->
     <line x1="32" y1="15" x2="32" y2="7" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>
     <circle cx="32" cy="5.5" r="3.4" fill="${accent}"/>
-    <!-- Side Headset Ears -->
     <ellipse cx="10.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
     <ellipse cx="53.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
-    <!-- Chibi Body -->
     <ellipse cx="32" cy="58" rx="14" ry="8.5" fill="url(#tdmBody3d)"/>
-    <!-- 3D Shaded Head -->
     <ellipse cx="32" cy="34" rx="21" ry="18.5" fill="url(#tdmHead3d)" stroke="rgba(15,23,42,0.22)" stroke-width="1"/>
-    <!-- Glossy Top Highlight -->
     <ellipse cx="25" cy="21" rx="8" ry="3.2" fill="#ffffff" opacity="0.65"/>
-    <!-- Visor Blush & Face -->
     <ellipse cx="18.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
     <ellipse cx="45.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
     ${brows}${eyes}${mouth}${puff}
   </svg>`;
   }
   var ACTION_REACTIONS = {
-    idle: { mood: "cute", text: "Ready!" },
-    click: { mood: "cute", text: "Boop!" },
-    scroll: { mood: "cute", text: "Weeee~" },
-    zoom: { mood: "funny", text: "WHOA!" },
-    navigate: { mood: "funny", text: "Zooming!" },
-    select: { mood: "cute", text: "Ooh shiny!" },
-    success: { mood: "cute", text: "Nice!" },
-    error: { mood: "angry", text: "Grrr!" }
+    idle: { mood: "cute", text: "Ready!", say: "", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+    click: { mood: "cute", text: "Boop!", say: "Boop!", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+    scroll: { mood: "cute", text: "Weeee~", say: "", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+    zoom: { mood: "funny", text: "WHOA!", say: "Whoa!", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+    navigate: { mood: "funny", text: "On my way!", say: "On my way!", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    select: { mood: "cute", text: "Ooh shiny!", say: "", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+    typed: { mood: "cute", text: "Text entered.", say: "Text entered.", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    listening: { mood: "cute", text: "I'm listening.", say: "I'm listening.", priority: SPEECH_PRIORITY.action, speakByDefault: false },
+    found: { mood: "cute", text: "Found it!", say: "Found it!", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    working: { mood: "cute", text: "Working on it.", say: "Working on it.", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    success: { mood: "cute", text: "Done!", say: "Done!", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    complete: { mood: "cute", text: "All done!", say: "All done!", priority: SPEECH_PRIORITY.complete, speakByDefault: true },
+    recovery: { mood: "funny", text: "Let me try another way.", say: "Let me try another way.", priority: SPEECH_PRIORITY.recovery, speakByDefault: true },
+    error: { mood: "angry", text: "Oops, something went wrong.", say: "Oops, something went wrong.", priority: SPEECH_PRIORITY.error, speakByDefault: true },
+    approval: { mood: "angry", text: "Please confirm.", say: "Please confirm.", priority: SPEECH_PRIORITY.approval, speakByDefault: true },
+    cancelled: { mood: "cute", text: "Stopped.", say: "Stopped.", priority: SPEECH_PRIORITY.action, speakByDefault: true }
   };
+  function normalizeMascotVoiceConfig(raw = {}) {
+    const volNum = Number(raw?.volume ?? 60);
+    const rateNum = Number(raw?.rate ?? 1);
+    return {
+      speak: Boolean(raw?.speak),
+      volume: Number.isFinite(volNum) ? Math.min(100, Math.max(0, Math.round(volNum))) : 60,
+      rate: Number.isFinite(rateNum) ? Math.min(1.5, Math.max(0.75, Math.round(rateNum * 100) / 100)) : 1,
+      voiceName: String(raw?.voiceName || "").trim()
+    };
+  }
   function createAnimeMascot(shadowRoot) {
     const style = document.createElement("style");
     style.textContent = MASCOT_CSS;
@@ -3841,19 +3876,92 @@ ${lines.join("\n")}`);
     wrap.appendChild(shadowEl);
     shadowRoot.appendChild(wrap);
     let enabled = false;
+    let pausedForInput = false;
     let preferredMood = "auto";
+    let voiceCfg = normalizeMascotVoiceConfig({});
+    let currentSpeechPriority = 0;
+    let speechGen = 0;
+    let lastSpokenAt = 0;
+    let lastSpokenText = "";
     let hideTimer = null;
     let actTimer = null;
+    const hasSynth = () => typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance === "function";
+    function cancelSpeech() {
+      speechGen += 1;
+      currentSpeechPriority = 0;
+      stage.classList.remove("speaking");
+      if (hasSynth()) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (_) {
+        }
+      }
+    }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) cancelSpeech();
+      });
+    }
     function setEnabled(on) {
       enabled = Boolean(on);
       wrap.classList.toggle("enabled", enabled);
+      if (!enabled) cancelSpeech();
     }
     function setMood(mood) {
       preferredMood = mood === "cute" || mood === "funny" || mood === "angry" ? mood : "auto";
-      const renderMood = preferredMood === "auto" ? "cute" : preferredMood;
-      stage.innerHTML = buildMascotSvg(renderMood);
+      stage.innerHTML = buildMascotSvg(preferredMood === "auto" ? "cute" : preferredMood);
     }
-    function react(action, customText = "") {
+    function setVoiceConfig(nextCfg) {
+      voiceCfg = normalizeMascotVoiceConfig({ ...voiceCfg, ...nextCfg || {} });
+      if (!voiceCfg.speak) cancelSpeech();
+    }
+    function setPausedForInput(paused) {
+      pausedForInput = Boolean(paused);
+      if (pausedForInput) cancelSpeech();
+    }
+    function speak(text, priority = SPEECH_PRIORITY.action) {
+      const clean = String(text || "").trim().slice(0, 80);
+      if (!clean || !enabled || !voiceCfg.speak || pausedForInput || !hasSynth()) return false;
+      if (typeof document !== "undefined" && document.hidden) return false;
+      const now = Date.now();
+      if (clean === lastSpokenText && now - lastSpokenAt < 700) return false;
+      if (window.speechSynthesis.speaking && priority < currentSpeechPriority) return false;
+      cancelSpeech();
+      const gen = speechGen;
+      lastSpokenText = clean;
+      lastSpokenAt = now;
+      currentSpeechPriority = priority;
+      try {
+        const utt = new window.SpeechSynthesisUtterance(clean);
+        utt.volume = voiceCfg.volume / 100;
+        utt.rate = voiceCfg.rate;
+        if (voiceCfg.voiceName) {
+          const voices = window.speechSynthesis.getVoices() || [];
+          const match = voices.find((v) => v.name === voiceCfg.voiceName || v.voiceURI === voiceCfg.voiceName);
+          if (match) utt.voice = match;
+        }
+        utt.onstart = () => {
+          if (gen !== speechGen) return;
+          if (voiceCfg.speak && enabled && !pausedForInput) stage.classList.add("speaking");
+        };
+        const done = () => {
+          if (gen !== speechGen) return;
+          currentSpeechPriority = 0;
+          stage.classList.remove("speaking");
+        };
+        utt.onend = done;
+        utt.onerror = done;
+        window.speechSynthesis.speak(utt);
+        return true;
+      } catch (_) {
+        if (gen === speechGen) {
+          currentSpeechPriority = 0;
+          stage.classList.remove("speaking");
+        }
+        return false;
+      }
+    }
+    function react(action, customText = "", opts = {}) {
       if (!enabled) return;
       const preset = ACTION_REACTIONS[action] || ACTION_REACTIONS.click;
       const mood = preferredMood === "auto" ? preset.mood : preferredMood;
@@ -3862,18 +3970,34 @@ ${lines.join("\n")}`);
       stage.className = "tdm-mascot-stage";
       void stage.offsetWidth;
       stage.classList.add(`act-${action}`);
-      bubble.textContent = customText || preset.text;
+      const label = customText || preset.text;
+      bubble.textContent = label;
       bubble.classList.add("show");
       clearTimeout(actTimer);
       clearTimeout(hideTimer);
       actTimer = setTimeout(() => {
-        stage.className = "tdm-mascot-stage";
+        stage.classList.remove(`act-${action}`);
       }, 580);
       hideTimer = setTimeout(() => {
         bubble.classList.remove("show");
-      }, 1100);
+      }, 1400);
+      const shouldSpeak = opts.speak !== void 0 ? opts.speak : preset.speakByDefault;
+      if (shouldSpeak && preset.say) {
+        speak(preset.say, preset.priority);
+      }
     }
-    return { setEnabled, setMood, react, isEnabled: () => enabled };
+    return {
+      setEnabled,
+      setMood,
+      setVoiceConfig,
+      setPausedForInput,
+      speak,
+      cancelSpeech,
+      react,
+      isEnabled: () => enabled,
+      isSpeakingEnabled: () => voiceCfg.speak,
+      getVoiceConfig: () => ({ ...voiceCfg })
+    };
   }
 
   // src/chatbot-widget.js
@@ -3999,6 +4123,12 @@ ${lines.join("\n")}`);
       executionMode: "hybrid",
       liveAnimations: false,
       mascotMood: "auto",
+      mascotVoice: {
+        speak: false,
+        volume: 60,
+        rate: 1,
+        voiceName: ""
+      },
       stt: {
         mode: "auto",
         provider: "groq",
@@ -4266,6 +4396,7 @@ ${lines.join("\n")}`);
           endpoints: { ...DEFAULT_CONFIG.endpoints, ...cfg.endpoints || {} },
           connectorKeys: { ...DEFAULT_CONFIG.connectorKeys, ...cfg.connectorKeys || {} },
           models: { ...DEFAULT_CONFIG.models, ...cfg.models || {} },
+          mascotVoice: normalizeMascotVoiceConfig(cfg.mascotVoice),
           customEndpoints: Array.isArray(cfg.customEndpoints) ? cfg.customEndpoints : []
         };
       }
@@ -6014,6 +6145,7 @@ ${lines.join("\n")}`);
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local \xB7 0 tok</span>
                 <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u2728 Anim</button>
+                <button class="gcb-usage-pill" id="gcbMascotSpeakToggle" type="button" title="Toggle mascot voice (browser SpeechSynthesis \u2014 Mute by default)" aria-label="Toggle mascot voice" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u{1F507} Mute</button>
                 <select class="gcb-font-select" id="gcbMascotMood" title="Anime mascot mood: Auto, Cute, Funny, or Angry" aria-label="Anime mascot mood" style="display:none">
                     <option value="auto">\u{1F3AD} Auto</option>
                     <option value="cute">\u{1F338} Cute</option>
@@ -6371,6 +6503,24 @@ ${lines.join("\n")}`);
                             <input type="text" id="gcbSttLang" placeholder="e.g. en-US, hi-IN (blank = browser default)" />
                         </div>
                     </div>
+                    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                        <label style="color:var(--gcb-accent); font-weight:700;">\u{1F50A} Mascot Voice (Browser SpeechSynthesis)</label>
+                        <div class="gcb-info" style="margin-bottom:6px;">Uses built-in browser voices only (0 AI tokens, no microphone access). Default: Mute.</div>
+                        <div style="margin-top:4px;">
+                            <label>Mascot Volume (<span id="gcbMascotVolVal">60</span>%)</label>
+                            <input type="range" id="gcbMascotVolume" min="0" max="100" step="5" value="60" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Speech Rate (<span id="gcbMascotRateVal">1.0</span>x)</label>
+                            <input type="range" id="gcbMascotRate" min="0.75" max="1.5" step="0.05" value="1.0" />
+                        </div>
+                        <div style="margin-top:4px;">
+                            <label>Browser Voice</label>
+                            <select id="gcbMascotVoiceSelect">
+                                <option value="">Default System Voice</option>
+                            </select>
+                        </div>
+                    </div>
                     <div>
                         <label>System Prompt</label>
                         <textarea id="gcbSystemPrompt" rows="3"></textarea>
@@ -6459,21 +6609,62 @@ ${lines.join("\n")}`);
     const execModeSelect = $("gcbExecModeSelect");
     const animeMascot = createAnimeMascot(shadow);
     const animToggleBtn = $("gcbAnimToggle");
+    const mascotSpeakBtn = $("gcbMascotSpeakToggle");
     const mascotMoodSelect = $("gcbMascotMood");
+    const populateMascotVoices = () => {
+      const sel = $("gcbMascotVoiceSelect");
+      if (!sel || typeof window === "undefined" || !window.speechSynthesis) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const cur = config.mascotVoice?.voiceName || "";
+      sel.innerHTML = `<option value="">Default System Voice</option>` + voices.map((v) => `<option value="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join("");
+      sel.value = cur;
+    };
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.addEventListener?.("voiceschanged", populateMascotVoices);
+      } catch (_) {
+      }
+    }
+    const mascotVolInput = $("gcbMascotVolume");
+    const mascotVolVal = $("gcbMascotVolVal");
+    const mascotRateInput = $("gcbMascotRate");
+    const mascotRateVal = $("gcbMascotRateVal");
+    mascotVolInput?.addEventListener("input", () => {
+      if (mascotVolVal) mascotVolVal.textContent = String(normalizeMascotVoiceConfig({ volume: mascotVolInput.value }).volume);
+    });
+    mascotRateInput?.addEventListener("input", () => {
+      if (mascotRateVal) mascotRateVal.textContent = normalizeMascotVoiceConfig({ rate: mascotRateInput.value }).rate.toFixed(2).replace(/\.00$/, ".0");
+    });
     const syncMascotUi = () => {
       const on = Boolean(config.liveAnimations);
+      const mv = config.mascotVoice || { speak: false, volume: 60, rate: 1, voiceName: "" };
       animeMascot.setEnabled(on);
       animeMascot.setMood(config.mascotMood || "auto");
+      animeMascot.setVoiceConfig(mv);
       if (animToggleBtn) {
         animToggleBtn.setAttribute("aria-pressed", String(on));
         animToggleBtn.textContent = on ? "\u2728 Anim ON" : "\u2728 Anim";
         animToggleBtn.style.borderColor = on ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.28)";
+      }
+      if (mascotSpeakBtn) {
+        const speakingOn = Boolean(mv.speak);
+        mascotSpeakBtn.setAttribute("aria-pressed", String(speakingOn));
+        mascotSpeakBtn.textContent = speakingOn ? "\u{1F50A} Speak" : "\u{1F507} Mute";
+        mascotSpeakBtn.style.borderColor = speakingOn ? "rgba(34,197,94,0.65)" : "rgba(148,163,184,0.28)";
       }
       if (mascotMoodSelect) {
         mascotMoodSelect.style.display = on ? "" : "none";
         mascotMoodSelect.value = config.mascotMood || "auto";
       }
     };
+    mascotSpeakBtn?.addEventListener("click", () => {
+      if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1, voiceName: "" };
+      config.mascotVoice.speak = !config.mascotVoice.speak;
+      if (!config.mascotVoice.speak) animeMascot.cancelSpeech();
+      syncMascotUi();
+      saveConfig();
+      if (config.mascotVoice.speak && config.liveAnimations) animeMascot.react("success", "Voice on!");
+    });
     animToggleBtn?.addEventListener("click", () => {
       config.liveAnimations = !config.liveAnimations;
       syncMascotUi();
@@ -7164,6 +7355,16 @@ ${lines.join("\n")}`);
       if (sttKeyEl) sttKeyEl.value = config.stt.apiKey || "";
       if (sttUrlEl) sttUrlEl.value = config.stt.endpointUrl || "";
       if (sttLangEl) sttLangEl.value = config.stt.lang || "";
+      if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1, voiceName: "" };
+      const mVolEl = $("gcbMascotVolume");
+      const mVolVal = $("gcbMascotVolVal");
+      const mRateEl = $("gcbMascotRate");
+      const mRateVal = $("gcbMascotRateVal");
+      if (mVolEl) mVolEl.value = String(config.mascotVoice.volume ?? 60);
+      if (mVolVal) mVolVal.textContent = String(config.mascotVoice.volume ?? 60);
+      if (mRateEl) mRateEl.value = String(config.mascotVoice.rate ?? 1);
+      if (mRateVal) mRateVal.textContent = Number(config.mascotVoice.rate ?? 1).toFixed(2).replace(/\.00$/, ".0");
+      populateMascotVoices();
       const testResEl = $("gcbTestConnectResult");
       if (testResEl) {
         testResEl.style.display = "none";
@@ -7234,6 +7435,17 @@ ${lines.join("\n")}`);
       if (sttKeyEl) config.stt.apiKey = sttKeyEl.value.trim();
       if (sttUrlEl) config.stt.endpointUrl = sttUrlEl.value.trim();
       if (sttLangEl) config.stt.lang = sttLangEl.value.trim();
+      if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1, voiceName: "" };
+      const mVolEl = $("gcbMascotVolume");
+      const mRateEl = $("gcbMascotRate");
+      const mVoiceEl = $("gcbMascotVoiceSelect");
+      config.mascotVoice = normalizeMascotVoiceConfig({
+        ...config.mascotVoice,
+        volume: mVolEl ? mVolEl.value : config.mascotVoice.volume,
+        rate: mRateEl ? mRateEl.value : config.mascotVoice.rate,
+        voiceName: mVoiceEl ? mVoiceEl.value || "" : config.mascotVoice.voiceName
+      });
+      syncMascotUi();
       await saveConfig();
       updateModelBadge();
       closeOverlay();
@@ -10043,21 +10255,25 @@ Remaining steps: ${JSON.stringify(remaining.slice(0, 4))}
               execTrace.set("Observe", "done");
               execTrace.set("Validate", "done");
               execTrace.set("Execute", "active", ev.step.type);
+              animeMascot.react(ev.step.type === "fill" ? "working" : "found");
               if (progressTxt) progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}\u2026`;
             } else if (ev.type === "step_ok") {
               execTrace.set("Execute", "done");
               execTrace.set("Verify", "done");
-              animeMascot.react("success");
+              animeMascot.react(ev.step?.type === "fill" ? "typed" : "success");
             } else if (ev.type === "step_failed") {
               execTrace.set("Verify", "err");
-              animeMascot.react("error", "Oops!");
+              animeMascot.react("error", "Oops, something went wrong.");
             } else if (ev.type === "replanning") {
               execTrace.set("Replan", "active", `Replan ${ev.replan}/${ev.maxReplans}`);
+              animeMascot.react("recovery");
               if (progressTxt) progressTxt.textContent = `Replanning (${ev.replan}/${ev.maxReplans})\u2026`;
             } else if (ev.type === "approval_required" || ev.type === "blocked") {
               execTrace.set("Validate", "warn");
+              animeMascot.react("approval");
             } else if (ev.type === "done") {
               execTrace.finish(Boolean(ev.ok), ev.status);
+              animeMascot.react(ev.ok ? "complete" : ev.status === "cancelled" ? "cancelled" : "error");
               if (progressTxt) {
                 progressTxt.textContent = ev.ok ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})` : `Stopped: ${ev.status}${ev.reason ? ` \u2014 ${ev.reason}` : ""}`;
               }
@@ -10460,6 +10676,7 @@ ${m.content}
       isApiVoiceRecording = true;
       isVoiceListening = true;
       updateVoiceHintUI(true);
+      animeMascot.react("listening", "", { speak: false });
       showToast(`\u{1F399}\uFE0F Recording (${stt.provider.toUpperCase()} STT) \u2014 click mic again to send`);
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) apiAudioChunks.push(ev.data);
@@ -10549,6 +10766,7 @@ ${m.content}
     });
     function updateVoiceHintUI(active) {
       const { seconds } = getVoicePauseConfig(false);
+      animeMascot.setPausedForInput(Boolean(active));
       if (micBtn) {
         micBtn.classList.toggle("listening", active);
         micBtn.innerHTML = active ? `<span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>` : "\u{1F399}\uFE0F";
@@ -10768,6 +10986,7 @@ ${m.content}
       voiceLastErr = "";
       voiceUseContinuous = true;
       updateVoiceHintUI(true);
+      animeMascot.react("listening", "", { speak: false });
       showToast("\u{1F399}\uFE0F Live Voice ON \u2014 speak commands freely (auto-fetches on pause)");
       startContinuousVoiceSession();
     });
@@ -11321,6 +11540,7 @@ ${m.content}
       updateWebToggleUI();
       updateDocRagToggleUI();
       updateVoicePauseUI();
+      syncMascotUi();
       renderCurrentSessionMessages();
       if (toggleBtn) toggleBtn.style.display = "none";
       if (panel) panel.classList.add("open");

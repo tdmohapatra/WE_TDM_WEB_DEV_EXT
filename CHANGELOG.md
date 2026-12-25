@@ -4,6 +4,22 @@ All notable changes to **TDM Web Dev Extension** are documented here.
 
 ---
 
+## `TDM-WEB_DEV_EXT_V.1.2` (`1.2.0`) — 2026-12-26
+
+### Added
+- **Mascot Voice — Optional Browser `SpeechSynthesis` Speak / Mute (`src/chatbot/anime-mascot.js`, `src/chatbot-widget.js`):**
+  - Independent `🔇 Mute` / `🔊 Speak` toggle (`#gcbMascotSpeakToggle`, default **Mute**, `aria-pressed`) beside `✨ Anim`, with `0` external TTS APIs, `0` AI tokens, and `0` microphone access.
+  - Persistent **Mascot Voice** settings inside Star Agent Settings (`Volume 0–100%` default `60%`, `Speech Rate 0.75–1.5x` default `1.0x`, dynamic browser voice selector with `voiceschanged`, live slider value labels).
+  - Priority-preempted short feedback (`approval` > `error` > `complete` > `recovery` > `action` > `decorative`), 700ms identical-text debounce, no overlapping speech, mouth/head animation synced strictly to `onstart`/`onend`/`onerror` with monotonic `speechGen` guard, immediate `speechSynthesis.cancel()` on Mute/disable/`visibilitychange` hidden tab, `document.hidden` skip, and safe no-op fallback when `SpeechSynthesis` is unavailable.
+  - Automatic STT pause guard (`animeMascot.setPausedForInput`) via `updateVoiceHintUI` so mascot speech never interferes with browser or API voice input.
+- **Tests:** Expanded unit test suite to **72/72** (`tests/tool-orchestration.test.js` covers mocked DOM + `SpeechSynthesis` behavior across Mute default, immediate cancel, priority, debounce, stale `onend` guard, mouth sync, STT pause, hidden-tab handling, and missing-TTS safety).
+
+### Fixed
+- Deep-merged `mascotVoice` in `loadAllState()` and called `syncMascotUi()` after loading persisted config so `liveAnimations`, `mascotMood`, and `mascotVoice` restore across reloads.
+- Fixed `saveSettings()` volume handling so `0%` volume is preserved instead of falling back to `60%`.
+
+---
+
 ## `TDM-WEB_DEV_EXT_V.1.1` (`1.1.0`) — 2026-12-26
 
 ### Added

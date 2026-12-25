@@ -206,3 +206,181 @@ test('3D anime mascot renders cute/funny/angry moods and is wired behind Live An
   assert.match(wSrc, /createAnimeMascot/);
   assert.match(fs.readFileSync(mascotPath, 'utf8'), /prefers-reduced-motion: reduce/);
 });
+
+test('mascot voice supports Mute default, Speak/Mute immediate cancel, priority, debounce, mouth sync, STT pause, hidden-tab, and missing-TTS safety', async () => {
+  const fs = require('node:fs');
+  const mascotPath = path.join(__dirname, '..', 'src', 'chatbot', 'anime-mascot.js');
+  const { SPEECH_PRIORITY, normalizeMascotVoiceConfig, createAnimeMascot } = await import(pathToFileURL(mascotPath).href);
+
+  // Priority ordering & settings clamping
+  assert.ok(SPEECH_PRIORITY.approval > SPEECH_PRIORITY.error);
+  assert.ok(SPEECH_PRIORITY.error > SPEECH_PRIORITY.complete);
+  assert.ok(SPEECH_PRIORITY.complete > SPEECH_PRIORITY.recovery);
+  assert.ok(SPEECH_PRIORITY.recovery > SPEECH_PRIORITY.action);
+  assert.ok(SPEECH_PRIORITY.action > SPEECH_PRIORITY.decorative);
+  assert.deepEqual(normalizeMascotVoiceConfig({}), { speak: false, volume: 60, rate: 1.0, voiceName: '' });
+  assert.deepEqual(normalizeMascotVoiceConfig({ speak: true, volume: 0, rate: 0.2, voiceName: 'Test' }), { speak: true, volume: 0, rate: 0.75, voiceName: 'Test' });
+  assert.deepEqual(normalizeMascotVoiceConfig({ speak: 1, volume: 180, rate: 2.5 }), { speak: true, volume: 100, rate: 1.5, voiceName: '' });
+
+  // Minimal DOM + SpeechSynthesis mock
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...cs) => cs.forEach((c) => set.add(c)),
+      remove: (...cs) => cs.forEach((c) => set.delete(c)),
+      toggle: (c, force) => {
+        const on = force === undefined ? !set.has(c) : Boolean(force);
+        if (on) set.add(c); else set.delete(c);
+        return on;
+      },
+      contains: (c) => set.has(c),
+    };
+  };
+  const makeEl = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    children: [],
+    classList: makeClassList(),
+    setAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    get offsetWidth() { return 64; },
+  });
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  const docListeners = new Map();
+  const mockDoc = {
+    hidden: false,
+    createElement: makeEl,
+    addEventListener: (ev, fn) => { docListeners.set(ev, fn); },
+  };
+  const spoken = [];
+  let cancelCount = 0;
+  const voices = [{ name: 'MockLocal', voiceURI: 'mock-local', lang: 'en-US' }];
+  class MockUtterance {
+    constructor(text) {
+      this.text = text;
+      this.volume = 1;
+      this.rate = 1;
+      this.voice = null;
+      this.onstart = null;
+      this.onend = null;
+      this.onerror = null;
+    }
+  }
+  const synth = {
+    speaking: false,
+    getVoices: () => voices,
+    cancel: () => { cancelCount += 1; synth.speaking = false; },
+    speak: (utt) => { spoken.push(utt); synth.speaking = true; },
+  };
+
+  try {
+    global.document = mockDoc;
+    global.window = { speechSynthesis: synth, SpeechSynthesisUtterance: MockUtterance };
+    const shadowRoot = { children: [], appendChild(el) { this.children.push(el); return el; } };
+    const mascot = createAnimeMascot(shadowRoot);
+    const wrap = shadowRoot.children[1];
+    const bubble = wrap.children[0];
+    const stage = wrap.children[1];
+
+    // Default Mute -> zero speech even when mascot is enabled
+    mascot.setEnabled(true);
+    mascot.react('found');
+    assert.equal(spoken.length, 0);
+    assert.equal(bubble.textContent, 'Found it!');
+
+    // Speak enabled + voice/volume/rate + mouth sync
+    mascot.setVoiceConfig({ speak: true, volume: 40, rate: 1.25, voiceName: 'MockLocal' });
+    assert.equal(mascot.speak('Found it!', SPEECH_PRIORITY.action), true);
+    assert.equal(spoken.length, 1);
+    assert.equal(spoken[0].volume, 0.4);
+    assert.equal(spoken[0].rate, 1.25);
+    assert.equal(spoken[0].voice.name, 'MockLocal');
+    spoken[0].onstart();
+    assert.equal(stage.classList.contains('speaking'), true);
+
+    // Debounce repeated text within 700ms
+    assert.equal(mascot.speak('Found it!', SPEECH_PRIORITY.action), false);
+    assert.equal(spoken.length, 1);
+
+    // Higher priority preempts; stale onend does not wipe new utterance mouth animation
+    assert.equal(mascot.speak('Please confirm.', SPEECH_PRIORITY.approval), true);
+    const oldUtt = spoken[0];
+    const newUtt = spoken[1];
+    newUtt.onstart();
+    oldUtt.onend();
+    assert.equal(stage.classList.contains('speaking'), true);
+
+    // Lower priority blocked while approval is speaking
+    assert.equal(mascot.speak('Boop!', SPEECH_PRIORITY.decorative), false);
+    assert.equal(spoken.length, 2);
+
+    // onerror clears mouth sync
+    newUtt.onerror();
+    assert.equal(stage.classList.contains('speaking'), false);
+
+    // Pause for STT blocks speech and resumes after
+    mascot.setPausedForInput(true);
+    assert.equal(mascot.speak('Working on it.', SPEECH_PRIORITY.action), false);
+    mascot.setPausedForInput(false);
+
+    // Hidden tab skips speech and visibilitychange cancels active speech
+    mockDoc.hidden = true;
+    assert.equal(mascot.speak('All done!', SPEECH_PRIORITY.complete), false);
+    mockDoc.hidden = false;
+    assert.equal(mascot.speak('All done!', SPEECH_PRIORITY.complete), true);
+    const cancelsBeforeHide = cancelCount;
+    mockDoc.hidden = true;
+    docListeners.get('visibilitychange')();
+    assert.ok(cancelCount > cancelsBeforeHide);
+    mockDoc.hidden = false;
+
+    // Immediate Mute cancels speech while visual reactions keep working
+    assert.equal(mascot.speak('Done!', SPEECH_PRIORITY.action), true);
+    spoken[spoken.length - 1].onstart();
+    const cancelsBeforeMute = cancelCount;
+    mascot.setVoiceConfig({ speak: false });
+    assert.ok(cancelCount > cancelsBeforeMute);
+    assert.equal(stage.classList.contains('speaking'), false);
+    mascot.react('click', 'Still animated!');
+    assert.equal(bubble.textContent, 'Still animated!');
+    assert.equal(mascot.speak('Blocked', SPEECH_PRIORITY.approval), false);
+
+    // Disable cancels speech
+    mascot.setVoiceConfig({ speak: true });
+    assert.equal(mascot.speak('Stopped.', SPEECH_PRIORITY.action), true);
+    const cancelsBeforeDisable = cancelCount;
+    mascot.setEnabled(false);
+    assert.ok(cancelCount > cancelsBeforeDisable);
+    assert.equal(mascot.speak('After disable', SPEECH_PRIORITY.approval), false);
+
+    // Missing SpeechSynthesis degrades safely without throwing
+    global.window = {};
+    const shadowNoTts = { children: [], appendChild(el) { this.children.push(el); return el; } };
+    const safeMascot = createAnimeMascot(shadowNoTts);
+    safeMascot.setEnabled(true);
+    safeMascot.setVoiceConfig({ speak: true });
+    assert.equal(safeMascot.speak('No synth', SPEECH_PRIORITY.action), false);
+    safeMascot.react('success', 'Visual OK');
+    assert.equal(shadowNoTts.children[1].children[0].textContent, 'Visual OK');
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+  }
+
+  // Verify zero external AI / mic usage in mascot module + UI/STT wiring in widget
+  const mascotSrc = fs.readFileSync(mascotPath, 'utf8');
+  assert.doesNotMatch(mascotSrc, /\bfetch\s*\(|getUserMedia|SpeechRecognition|aiCompletion/);
+  const wSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'chatbot-widget.js'), 'utf8');
+  assert.match(wSrc, /id="gcbMascotSpeakToggle"[^>]*aria-pressed="false"/);
+  assert.match(wSrc, /id="gcbMascotVolume"/);
+  assert.match(wSrc, /id="gcbMascotRate"/);
+  assert.match(wSrc, /id="gcbMascotVoiceSelect"/);
+  assert.match(wSrc, /voiceschanged/);
+  assert.match(wSrc, /animeMascot\.setPausedForInput\(Boolean\(active\)\)/);
+  assert.match(wSrc, /mascotVoice:\s*normalizeMascotVoiceConfig\(cfg\.mascotVoice\)/);
+  assert.match(wSrc, /updateVoicePauseUI\(\);\s*syncMascotUi\(\);/);
+});

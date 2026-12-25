@@ -1,15 +1,20 @@
-# 🛠️ TDM Web Dev Extension (`TDM-WEB_DEV_EXT_V.1.1`)
+# 🛠️ TDM Web Dev Extension (`TDM-WEB_DEV_EXT_V.1.2`)
 
 > An all-in-one Chrome **Manifest V3** Developer Inspector, API Studio, Performance Lab, Security Center, Automation Studio, JS/TS Console, and **Star Agent V2** multi-provider AI browser operator.
 
 [![CI](https://github.com/tdmohapatra/WE_TDM_WEB_DEV_EXT/actions/workflows/ci.yml/badge.svg)](https://github.com/tdmohapatra/WE_TDM_WEB_DEV_EXT/actions/workflows/ci.yml)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-5151d3)
-![Release](https://img.shields.io/badge/Version-TDM--WEB__DEV__EXT__V.1.1-1e9e57)
-![Tests](https://img.shields.io/badge/Tests-71%20Unit%20%7C%20118%20E2E-1e9e57)
+![Release](https://img.shields.io/badge/Version-TDM--WEB__DEV__EXT__V.1.2-1e9e57)
+![Tests](https://img.shields.io/badge/Tests-72%20Unit%20%7C%20118%20E2E-1e9e57)
 
 ---
 
-## ✨ Key Highlights in `TDM-WEB_DEV_EXT_V.1.1`
+## ✨ Key Highlights in `TDM-WEB_DEV_EXT_V.1.2`
+
+- **Mascot Voice — Speak / Mute (`src/chatbot/anime-mascot.js`, `src/chatbot-widget.js`):**
+  - Independent `🔇 Mute` / `🔊 Speak` toggle (default **Mute**, keyboard accessible via `aria-pressed`) next to `✨ Anim` using built-in browser `SpeechSynthesis` (`0` external TTS APIs, `0` AI tokens, `0` mic access).
+  - Persistent settings for Volume (`0–100%`, default `60%`), Speech Rate (`0.75–1.5x`, default `1.0x`), and browser voice selection (`voiceschanged`).
+  - Priority-preempted short feedback, 700ms debounce, `onstart`/`onend`/`onerror` mouth sync with stale-event guard, immediate cancel on Mute/disable/hidden tab, and automatic pause while listening for voice commands (STT).
 
 - **Universal Tool Orchestration (`src/agent/`):**
   - `tool-registry.js` (28 real registered tools), `api-connector-registry.js` (14 authorized external connectors), `tool-selector.js` (parallel read-only vs sequential mutating), and `task-planner.js` (dependencies, conditions, `OBSERVED` / `INFERRED` / `UNVERIFIED` evidence reporting).
@@ -37,7 +42,7 @@
   - Font-size scaling (`small`, `medium`, `large`), responsive breakpoints (`@media (max-width: 720px)`), `full` and `minimized` layout modes, `:focus-visible` outlines, elevation tokens, and `tabular-nums` alignment.
   - **Compact minimized Star Agent bar:** keeps both the top header and the live `.gcb-input-area` chat box usable when minimized.
 - **Interactive JS / TypeScript Console:** Multi-line editor executing in the `MAIN` world with TypeScript type stripping (`src/console/ts-strip.js`), `$`, `$$`, `$lastApi`, `copy()`, snippets, and AI assist.
-- **Automated CI/CD Release Pipeline:** GitHub Actions (`.github/workflows/ci.yml`, Node 24-native actions) runs `build`, `check`, MV3 `manifest.json` validation, `lint`, `typecheck`, `test`, production ZIP packaging (`dist/TDM-WEB_DEV_EXT_V.1.0.zip`), and GitHub Releases on `TDM-*` / `v*` tags.
+- **Automated CI/CD Release Pipeline:** GitHub Actions (`.github/workflows/ci.yml`, Node 24-native actions) runs `build`, `check`, MV3 `manifest.json` validation, `lint`, `typecheck`, `test`, production ZIP packaging (`dist/TDM-WEB_DEV_EXT_V.1.2.zip`), and GitHub Releases on `TDM-*` / `v*` tags.
 
 ---
 
@@ -66,7 +71,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for full HLD/sequence diagrams and [todo.
 
 ```text
 WE_TDM_WEB_DEV_EXT/
-├── manifest.json              # MV3 manifest (version 1.0.0, version_name TDM-WEB_DEV_EXT_V.1.0)
+├── manifest.json              # MV3 manifest (version 1.2.0, version_name TDM-WEB_DEV_EXT_V.1.2)
 ├── esbuild.config.mjs         # Bundles src/ entrypoints to root IIFE bundles + syncs UMD libs
 ├── scripts/pack.mjs           # Packages dist/<version_name>.zip
 ├── .github/workflows/ci.yml   # Verify -> Package -> Tag Release pipeline
@@ -99,7 +104,7 @@ WE_TDM_WEB_DEV_EXT/
 
 ## 🚀 Installation & Quick Start
 
-1. Download `TDM-WEB_DEV_EXT_V.1.0.zip` from [Releases](https://github.com/tdmohapatra/WE_TDM_WEB_DEV_EXT/releases) and extract it (or clone this repo and run `npm ci && npm run build`).
+1. Download `TDM-WEB_DEV_EXT_V.1.2.zip` from [Releases](https://github.com/tdmohapatra/WE_TDM_WEB_DEV_EXT/releases) and extract it (or clone this repo and run `npm ci && npm run build`).
 2. Open Chrome and navigate to `chrome://extensions`.
 3. Enable **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the extracted/project folder.
@@ -114,9 +119,9 @@ npm run build        # Bundle src/ -> root .js, sync UMD libs, write src/build-m
 npm run check        # Syntax-check all root bundles (node --check)
 npm run typecheck    # Typecheck JSDoc types across src/agent, src/bg, src/popup, src/chatbot, src/console
 npm run lint         # ESLint across src/ (0 errors, 0 warnings)
-npm test             # Run unit test suite (71/71 passing)
+npm test             # Run unit test suite (72/72 passing)
 npm run verify       # build + check + typecheck + lint + test
-npm run package      # Production minified build + dist/TDM-WEB_DEV_EXT_V.1.1.zip
+npm run package      # Production minified build + dist/TDM-WEB_DEV_EXT_V.1.2.zip
 ```
 
 **Live Chromium E2E (118 checks):**
@@ -143,9 +148,9 @@ Like any Chrome MV3 extension, Star Agent cannot inspect or control:
 ## 📚 Additional Documentation
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Setup, MV3 rules, format/build/verify workflow & release process
-- [CHANGELOG.md](CHANGELOG.md) — Release history and `TDM-WEB_DEV_EXT_V.1.0` notes
+- [CHANGELOG.md](CHANGELOG.md) — Release history and `TDM-WEB_DEV_EXT_V.1.2` notes
 - [docs/STAR_AGENT.md](docs/STAR_AGENT.md) — Deep dive into Star Agent V2 safety, grounding & auto-replanning
 - [docs/COMMANDS.md](docs/COMMANDS.md) — Quick-reference cheatsheet for npm scripts, E2E flags & shortcuts
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Detailed MV3 topology, flows, and HLD diagrams
 - [USER_GUIDE.md](USER_GUIDE.md) — End-user guide
-- [todo.md](todo.md) — Completed milestones and optional V1.1 backlog
+- [todo.md](todo.md) — Completed milestones and optional backlog

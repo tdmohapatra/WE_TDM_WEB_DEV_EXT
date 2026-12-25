@@ -1,10 +1,19 @@
-/* ── Star Agent V2: 3D-Styled Mini Anime Companion (Zero-Dependency SVG + CSS 3D) ──
-   Renders a compact, non-blocking (pointer-events:none) floating chibi mascot that
-   reacts to live UI actions (click, scroll, zoom, tab switch, text select, error/block)
-   with Cute, Funny, and Angry animations. Respects prefers-reduced-motion. */
+/* ── Star Agent V2: 3D-Styled Mini Anime Companion + Browser SpeechSynthesis Voice ──
+   Zero-dependency layered SVG + CSS 3D mascot (pointer-events:none) with optional
+   Mute-by-default Speak/Mute browser TTS, priority preemption, debounce, mouth sync,
+   immediate cancel on Mute/disable, and STT pause guard. */
 
 /** @typedef {'cute' | 'funny' | 'angry' | 'auto'} MascotMood */
-/** @typedef {'idle' | 'click' | 'scroll' | 'zoom' | 'navigate' | 'select' | 'success' | 'error'} MascotAction */
+/** @typedef {'idle' | 'click' | 'scroll' | 'zoom' | 'navigate' | 'select' | 'success' | 'error' | 'listening' | 'found' | 'working' | 'complete' | 'recovery' | 'approval' | 'cancelled' | 'typed'} MascotAction */
+
+export const SPEECH_PRIORITY = Object.freeze({
+  decorative: 1,
+  action: 2,
+  recovery: 3,
+  complete: 4,
+  error: 5,
+  approval: 6,
+});
 
 const MASCOT_CSS = `
 .tdm-mascot-wrap {
@@ -19,6 +28,11 @@ const MASCOT_CSS = `
   animation: tdmFloat 2.6s ease-in-out infinite;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
 }
+.tdm-mascot-stage.speaking { animation: tdmSpeakNod 420ms ease-in-out infinite; }
+.tdm-mascot-stage.speaking .tdm-mascot-mouth {
+  transform-box: fill-box; transform-origin: center;
+  animation: tdmMouthTalk 190ms ease-in-out infinite alternate;
+}
 .tdm-mascot-shadow {
   width: 34px; height: 7px; border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.55), transparent 72%);
@@ -28,7 +42,7 @@ const MASCOT_CSS = `
   position: absolute; top: -22px; right: 0;
   padding: 2px 7px; border-radius: 999px;
   font: 700 10px/1.3 system-ui, sans-serif;
-  background: rgba(15, 23, 42, 0.9); color: #e0f2fe;
+  background: rgba(15, 23, 42, 0.92); color: #e0f2fe;
   border: 1px solid rgba(56, 189, 248, 0.45);
   white-space: nowrap; opacity: 0; transform: translateY(4px) scale(0.9);
   transition: opacity 150ms ease, transform 150ms ease;
@@ -38,17 +52,27 @@ const MASCOT_CSS = `
 .tdm-mascot-wrap.mood-funny .tdm-mascot-bubble { color: #fde68a; border-color: rgba(251, 191, 36, 0.7); }
 
 /* Action keyframes (GPU transform/opacity only) */
-.tdm-mascot-stage.act-click { animation: tdmHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-click, .tdm-mascot-stage.act-found { animation: tdmHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .tdm-mascot-stage.act-scroll { animation: tdmTiltGlide 520ms ease-out; }
 .tdm-mascot-stage.act-zoom { animation: tdmSquishStretch 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 .tdm-mascot-stage.act-navigate { animation: tdmDashWave 580ms ease-in-out; }
-.tdm-mascot-stage.act-select { animation: tdmSparkleNod 460ms ease-out; }
-.tdm-mascot-stage.act-success { animation: tdmHop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.tdm-mascot-stage.act-error { animation: tdmAngryShake 460ms ease-in-out; }
+.tdm-mascot-stage.act-select, .tdm-mascot-stage.act-typed, .tdm-mascot-stage.act-listening { animation: tdmSparkleNod 460ms ease-out; }
+.tdm-mascot-stage.act-success, .tdm-mascot-stage.act-complete { animation: tdmHop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-error, .tdm-mascot-stage.act-approval { animation: tdmAngryShake 460ms ease-in-out; }
+.tdm-mascot-stage.act-recovery, .tdm-mascot-stage.act-working { animation: tdmTiltGlide 500ms ease-out; }
+.tdm-mascot-stage.act-cancelled { animation: tdmSparkleNod 320ms ease-out; }
 
 @keyframes tdmFloat {
   0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(4deg); }
   50% { transform: translateY(-7px) rotateY(8deg) rotateX(-3deg); }
+}
+@keyframes tdmSpeakNod {
+  0%, 100% { transform: translateY(0) rotateX(2deg); }
+  50% { transform: translateY(-3px) rotateX(-6deg); }
+}
+@keyframes tdmMouthTalk {
+  from { transform: scaleY(0.55); }
+  to { transform: scaleY(1.38); }
 }
 @keyframes tdmShadow {
   0%, 100% { transform: scaleX(1); opacity: 0.65; }
@@ -89,7 +113,7 @@ const MASCOT_CSS = `
   30%, 60%, 90% { transform: translateX(7px) rotateZ(8deg) scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tdm-mascot-stage, .tdm-mascot-shadow { animation: none !important; }
+  .tdm-mascot-stage, .tdm-mascot-shadow, .tdm-mascot-stage.speaking .tdm-mascot-mouth { animation: none !important; }
 }
 `;
 
@@ -110,10 +134,10 @@ export function buildMascotSvg(mood = 'cute') {
     ? '<circle cx="24.5" cy="34" r="5" fill="#0f172a"/><circle cx="39.5" cy="34" r="3.8" fill="#0f172a"/><circle cx="26" cy="32.5" r="1.8" fill="#fff"/><circle cx="40.5" cy="32.8" r="1.3" fill="#fff"/>'
     : '<ellipse cx="24.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><ellipse cx="39.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><circle cx="25.8" cy="32.3" r="1.5" fill="#fff"/><circle cx="40.8" cy="32.3" r="1.5" fill="#fff"/>';
   const mouth = mood === 'angry'
-    ? '<path d="M26 44 Q32 39 38 44" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>'
+    ? '<path class="tdm-mascot-mouth" d="M26 44 Q32 39 38 44" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>'
     : mood === 'funny'
-    ? '<ellipse cx="32" cy="43" rx="4.5" ry="5" fill="#0f172a"/><ellipse cx="32" cy="45.2" rx="2.6" ry="1.8" fill="#fb7185"/>'
-    : '<path d="M27 42 Q32 47 37 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>';
+    ? '<g class="tdm-mascot-mouth"><ellipse cx="32" cy="43" rx="4.5" ry="5" fill="#0f172a"/><ellipse cx="32" cy="45.2" rx="2.6" ry="1.8" fill="#fb7185"/></g>'
+    : '<path class="tdm-mascot-mouth" d="M27 42 Q32 47 37 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>';
   const puff = mood === 'angry'
     ? '<path d="M51 14 L54 10 L55 15 L60 15 L56 18 L59 22 L54 20 L51 23 L51 19 L47 17 Z" fill="#ef4444" opacity="0.92"/>'
     : mood === 'funny'
@@ -132,39 +156,56 @@ export function buildMascotSvg(mood = 'cute') {
         <stop offset="100%" stop-color="#1e293b"/>
       </linearGradient>
     </defs>
-    <!-- Floating Star Antenna -->
     <line x1="32" y1="15" x2="32" y2="7" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>
     <circle cx="32" cy="5.5" r="3.4" fill="${accent}"/>
-    <!-- Side Headset Ears -->
     <ellipse cx="10.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
     <ellipse cx="53.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
-    <!-- Chibi Body -->
     <ellipse cx="32" cy="58" rx="14" ry="8.5" fill="url(#tdmBody3d)"/>
-    <!-- 3D Shaded Head -->
     <ellipse cx="32" cy="34" rx="21" ry="18.5" fill="url(#tdmHead3d)" stroke="rgba(15,23,42,0.22)" stroke-width="1"/>
-    <!-- Glossy Top Highlight -->
     <ellipse cx="25" cy="21" rx="8" ry="3.2" fill="#ffffff" opacity="0.65"/>
-    <!-- Visor Blush & Face -->
     <ellipse cx="18.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
     <ellipse cx="45.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
     ${brows}${eyes}${mouth}${puff}
   </svg>`;
 }
 
-/** @type {Record<MascotAction, { mood: 'cute' | 'funny' | 'angry', text: string }>} */
-const ACTION_REACTIONS = {
-  idle: { mood: 'cute', text: 'Ready!' },
-  click: { mood: 'cute', text: 'Boop!' },
-  scroll: { mood: 'cute', text: 'Weeee~' },
-  zoom: { mood: 'funny', text: 'WHOA!' },
-  navigate: { mood: 'funny', text: 'Zooming!' },
-  select: { mood: 'cute', text: 'Ooh shiny!' },
-  success: { mood: 'cute', text: 'Nice!' },
-  error: { mood: 'angry', text: 'Grrr!' },
+/** @type {Record<MascotAction, { mood: 'cute' | 'funny' | 'angry', text: string, say: string, priority: number, speakByDefault: boolean }>} */
+export const ACTION_REACTIONS = {
+  idle:      { mood: 'cute',  text: 'Ready!',                   say: '',                         priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+  click:     { mood: 'cute',  text: 'Boop!',                    say: 'Boop!',                    priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+  scroll:    { mood: 'cute',  text: 'Weeee~',                   say: '',                         priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+  zoom:      { mood: 'funny', text: 'WHOA!',                    say: 'Whoa!',                    priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+  navigate:  { mood: 'funny', text: 'On my way!',               say: 'On my way!',               priority: SPEECH_PRIORITY.action,     speakByDefault: true },
+  select:    { mood: 'cute',  text: 'Ooh shiny!',               say: '',                         priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+  typed:     { mood: 'cute',  text: 'Text entered.',            say: 'Text entered.',            priority: SPEECH_PRIORITY.action,     speakByDefault: true },
+  listening: { mood: 'cute',  text: "I'm listening.",           say: "I'm listening.",           priority: SPEECH_PRIORITY.action,     speakByDefault: false },
+  found:     { mood: 'cute',  text: 'Found it!',                say: 'Found it!',                priority: SPEECH_PRIORITY.action,     speakByDefault: true },
+  working:   { mood: 'cute',  text: 'Working on it.',           say: 'Working on it.',           priority: SPEECH_PRIORITY.action,     speakByDefault: true },
+  success:   { mood: 'cute',  text: 'Done!',                    say: 'Done!',                    priority: SPEECH_PRIORITY.action,     speakByDefault: true },
+  complete:  { mood: 'cute',  text: 'All done!',                say: 'All done!',                priority: SPEECH_PRIORITY.complete,   speakByDefault: true },
+  recovery:  { mood: 'funny', text: 'Let me try another way.',  say: 'Let me try another way.',  priority: SPEECH_PRIORITY.recovery,   speakByDefault: true },
+  error:     { mood: 'angry', text: 'Oops, something went wrong.', say: 'Oops, something went wrong.', priority: SPEECH_PRIORITY.error, speakByDefault: true },
+  approval:  { mood: 'angry', text: 'Please confirm.',          say: 'Please confirm.',          priority: SPEECH_PRIORITY.approval,   speakByDefault: true },
+  cancelled: { mood: 'cute',  text: 'Stopped.',                 say: 'Stopped.',                 priority: SPEECH_PRIORITY.action,     speakByDefault: true },
 };
 
 /**
- * Create a live animated mascot controller attached to a Shadow DOM root.
+ * Clamp mascot voice settings to safe bounds (Mute default, Volume 0-100, Rate 0.75-1.5).
+ * @param {any} raw
+ */
+export function normalizeMascotVoiceConfig(raw = {}) {
+  const volNum = Number(raw?.volume ?? 60);
+  const rateNum = Number(raw?.rate ?? 1.0);
+  return {
+    speak: Boolean(raw?.speak),
+    volume: Number.isFinite(volNum) ? Math.min(100, Math.max(0, Math.round(volNum))) : 60,
+    rate: Number.isFinite(rateNum) ? Math.min(1.5, Math.max(0.75, Math.round(rateNum * 100) / 100)) : 1.0,
+    voiceName: String(raw?.voiceName || '').trim(),
+  };
+}
+
+/**
+ * Create a live animated mascot controller with optional browser SpeechSynthesis voice.
  * @param {ShadowRoot} shadowRoot
  */
 export function createAnimeMascot(shadowRoot) {
@@ -190,48 +231,156 @@ export function createAnimeMascot(shadowRoot) {
   shadowRoot.appendChild(wrap);
 
   let enabled = false;
+  let pausedForInput = false;
   /** @type {MascotMood} */
   let preferredMood = 'auto';
+  let voiceCfg = normalizeMascotVoiceConfig({});
+  let currentSpeechPriority = 0;
+  let speechGen = 0;
+  let lastSpokenAt = 0;
+  let lastSpokenText = '';
   /** @type {any} */
   let hideTimer = null;
   /** @type {any} */
   let actTimer = null;
 
+  const hasSynth = () =>
+    typeof window !== 'undefined' &&
+    typeof window.speechSynthesis !== 'undefined' &&
+    typeof window.SpeechSynthesisUtterance === 'function';
+
+  function cancelSpeech() {
+    speechGen += 1;
+    currentSpeechPriority = 0;
+    stage.classList.remove('speaking');
+    if (hasSynth()) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelSpeech();
+    });
+  }
+
   /** @param {boolean} on */
   function setEnabled(on) {
     enabled = Boolean(on);
     wrap.classList.toggle('enabled', enabled);
+    if (!enabled) cancelSpeech();
   }
 
   /** @param {MascotMood} mood */
   function setMood(mood) {
     preferredMood = mood === 'cute' || mood === 'funny' || mood === 'angry' ? mood : 'auto';
-    const renderMood = preferredMood === 'auto' ? 'cute' : preferredMood;
-    stage.innerHTML = buildMascotSvg(renderMood);
+    stage.innerHTML = buildMascotSvg(preferredMood === 'auto' ? 'cute' : preferredMood);
+  }
+
+  /** @param {any} nextCfg */
+  function setVoiceConfig(nextCfg) {
+    voiceCfg = normalizeMascotVoiceConfig({ ...voiceCfg, ...(nextCfg || {}) });
+    if (!voiceCfg.speak) cancelSpeech();
+  }
+
+  /** @param {boolean} paused */
+  function setPausedForInput(paused) {
+    pausedForInput = Boolean(paused);
+    if (pausedForInput) cancelSpeech();
   }
 
   /**
-   * Play a reaction animation for a live UI action.
+   * Speak short non-sensitive feedback with priority preemption, anti-overlap, and mouth sync.
+   * @param {string} text
+   * @param {number} [priority]
+   */
+  function speak(text, priority = SPEECH_PRIORITY.action) {
+    const clean = String(text || '').trim().slice(0, 80);
+    if (!clean || !enabled || !voiceCfg.speak || pausedForInput || !hasSynth()) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
+
+    const now = Date.now();
+    // Debounce identical repeated speech within 700ms
+    if (clean === lastSpokenText && now - lastSpokenAt < 700) return false;
+    // Do not interrupt higher-priority speech with lower-priority chatter
+    if (window.speechSynthesis.speaking && priority < currentSpeechPriority) return false;
+
+    cancelSpeech();
+    const gen = speechGen;
+    lastSpokenText = clean;
+    lastSpokenAt = now;
+    currentSpeechPriority = priority;
+
+    try {
+      const utt = new window.SpeechSynthesisUtterance(clean);
+      utt.volume = voiceCfg.volume / 100;
+      utt.rate = voiceCfg.rate;
+      if (voiceCfg.voiceName) {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const match = voices.find((v) => v.name === voiceCfg.voiceName || v.voiceURI === voiceCfg.voiceName);
+        if (match) utt.voice = match;
+      }
+      utt.onstart = () => {
+        if (gen !== speechGen) return;
+        if (voiceCfg.speak && enabled && !pausedForInput) stage.classList.add('speaking');
+      };
+      const done = () => {
+        if (gen !== speechGen) return;
+        currentSpeechPriority = 0;
+        stage.classList.remove('speaking');
+      };
+      utt.onend = done;
+      utt.onerror = done;
+      window.speechSynthesis.speak(utt);
+      return true;
+    } catch (_) {
+      if (gen === speechGen) {
+        currentSpeechPriority = 0;
+        stage.classList.remove('speaking');
+      }
+      return false;
+    }
+  }
+
+  /**
+   * Play a reaction animation for a live UI action and optionally speak short safe feedback.
    * @param {MascotAction} action
    * @param {string} [customText]
+   * @param {{ speak?: boolean }} [opts]
    */
-  function react(action, customText = '') {
+  function react(action, customText = '', opts = {}) {
     if (!enabled) return;
     const preset = ACTION_REACTIONS[action] || ACTION_REACTIONS.click;
     const mood = preferredMood === 'auto' ? preset.mood : preferredMood;
     wrap.className = `tdm-mascot-wrap enabled mood-${mood}`;
     stage.innerHTML = buildMascotSvg(mood);
     stage.className = 'tdm-mascot-stage';
-    // Force reflow so rapid consecutive actions restart the keyframe cleanly
     void stage.offsetWidth;
     stage.classList.add(`act-${action}`);
-    bubble.textContent = customText || preset.text;
+    const label = customText || preset.text;
+    bubble.textContent = label;
     bubble.classList.add('show');
     clearTimeout(actTimer);
     clearTimeout(hideTimer);
-    actTimer = setTimeout(() => { stage.className = 'tdm-mascot-stage'; }, 580);
-    hideTimer = setTimeout(() => { bubble.classList.remove('show'); }, 1100);
+    actTimer = setTimeout(() => { stage.classList.remove(`act-${action}`); }, 580);
+    hideTimer = setTimeout(() => { bubble.classList.remove('show'); }, 1400);
+
+    const shouldSpeak = opts.speak !== undefined ? opts.speak : preset.speakByDefault;
+    if (shouldSpeak && preset.say) {
+      speak(preset.say, preset.priority);
+    }
   }
 
-  return { setEnabled, setMood, react, isEnabled: () => enabled };
+  return {
+    setEnabled,
+    setMood,
+    setVoiceConfig,
+    setPausedForInput,
+    speak,
+    cancelSpeech,
+    react,
+    isEnabled: () => enabled,
+    isSpeakingEnabled: () => voiceCfg.speak,
+    getVoiceConfig: () => ({ ...voiceCfg }),
+  };
 }
