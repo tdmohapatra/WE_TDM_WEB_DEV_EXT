@@ -5301,11 +5301,20 @@ ${tail}
         try {
           const cfg = await new Promise((r) => chrome.storage.local.get("app_ai_config_v3", (d) => r(d?.app_ai_config_v3 || null)));
           const sttCfg = cfg?.stt || {};
-          const provider = String(msg.provider || sttCfg.provider || "groq").toLowerCase();
-          const apiKey = String(msg.apiKey || sttCfg.apiKey || cfg?.keys?.[provider] || "").trim();
-          const model = String(msg.model || sttCfg.model || "").trim();
+          let provider = String(msg.provider || sttCfg.provider || "groq").toLowerCase();
+          let apiKey = String(msg.apiKey || sttCfg.apiKey || cfg?.keys?.[provider] || "").trim();
+          let model = String(msg.model || sttCfg.model || "").trim();
           const endpointUrl = String(msg.endpointUrl || sttCfg.endpointUrl || cfg?.endpoints?.[provider] || "").trim();
           const language = String(msg.language || sttCfg.lang || "").trim();
+          if (!apiKey && !sttCfg.apiKey && provider !== "custom") {
+            const order = [String(cfg?.activeProvider || "").toLowerCase(), "groq", "openai", "gemini"];
+            const fallback = order.find((p) => (p === "groq" || p === "openai" || p === "gemini") && String(cfg?.keys?.[p] || "").trim());
+            if (fallback) {
+              provider = fallback;
+              apiKey = String(cfg.keys[fallback]).trim();
+              model = "";
+            }
+          }
           const result = await callAiTranscribe({
             provider,
             apiKey,

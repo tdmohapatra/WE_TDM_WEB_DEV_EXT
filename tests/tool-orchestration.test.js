@@ -384,3 +384,28 @@ test('mascot voice supports Mute default, Speak/Mute immediate cancel, priority,
   assert.match(wSrc, /mascotVoice:\s*normalizeMascotVoiceConfig\(cfg\.mascotVoice\)/);
   assert.match(wSrc, /updateVoicePauseUI\(\);\s*syncMascotUi\(\);/);
 });
+
+test('voice command pipeline avoids stuck-TTS drop, honors stt.lang, auto-reuses AI keys, passes isVoice for API STT, and keeps single-word commands', () => {
+  const fs = require('node:fs');
+  const wSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'chatbot-widget.js'), 'utf8');
+  const bgSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'background.js'), 'utf8');
+
+  // Deep-merge stt in loadAllState
+  assert.match(wSrc, /stt:\s*\{\s*\.\.\.DEFAULT_CONFIG\.stt,\s*\.\.\.\(cfg\.stt\s*\|\|\s*\{\}\)\s*\}/);
+  // Auto-reuse STT-capable configured AI keys (activeProvider / groq / openai / gemini) in widget and SW
+  assert.match(wSrc, /const order = \[String\(config\.activeProvider \|\| ""\)\.toLowerCase\(\), "groq", "openai", "gemini"\]/);
+  assert.match(bgSrc, /const order = \[String\(cfg\?\.activeProvider \|\| ''\)\.toLowerCase\(\), 'groq', 'openai', 'gemini'\]/);
+  // Browser STT honors configured language and does not silently swallow results when speechSynthesis.speaking is stuck
+  assert.match(wSrc, /rec\.lang = getSttCfg\(\)\.lang \|\| navigator\.language \|\| "en-US";/);
+  assert.doesNotMatch(wSrc, /if \(typeof speechSynthesis !== "undefined" && speechSynthesis\.speaking\) return;/);
+  assert.match(wSrc, /if \(active && typeof window !== "undefined" && typeof window\.speechSynthesis !== "undefined"\)/);
+  // API STT timeslice, onerror cleanup, empty-blob check, and isVoice forwarding
+  assert.match(wSrc, /mr\.start\(250\)/);
+  assert.match(wSrc, /mr\.onerror = \(ev\) =>/);
+  assert.match(wSrc, /blob\.size < 256/);
+  assert.match(wSrc, /await sendMessage\(false, \{ isVoice: true \}\)/);
+  // Narrow singleWordKnown filter removed so commands like "login" or "submit" execute
+  assert.doesNotMatch(wSrc, /const singleWordKnown =/);
+  // Immediate auto fallback to API STT on network error
+  assert.match(wSrc, /if \(code === "network" && stt\.mode === "auto" && stt\.hasApiCreds\)/);
+});

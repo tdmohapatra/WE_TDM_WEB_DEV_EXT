@@ -1797,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-25T19:05:25.552Z",
-    builtShort: "00:35:25"
+    builtAt: "2026-12-25T19:12:07.514Z",
+    builtShort: "00:42:07"
   };
 
   // src/agent/policy-validator.js
@@ -4396,6 +4396,7 @@ ${lines.join("\n")}`);
           endpoints: { ...DEFAULT_CONFIG.endpoints, ...cfg.endpoints || {} },
           connectorKeys: { ...DEFAULT_CONFIG.connectorKeys, ...cfg.connectorKeys || {} },
           models: { ...DEFAULT_CONFIG.models, ...cfg.models || {} },
+          stt: { ...DEFAULT_CONFIG.stt, ...cfg.stt || {} },
           mascotVoice: normalizeMascotVoiceConfig(cfg.mascotVoice),
           customEndpoints: Array.isArray(cfg.customEndpoints) ? cfg.customEndpoints : []
         };
@@ -8507,9 +8508,9 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
       targetEl.appendChild(wrap);
       targetEl.scrollTop = targetEl.scrollHeight;
     }
-    async function sendMessage(bypassTokenWarn = false) {
+    async function sendMessage(bypassTokenWarn = false, opts = {}) {
       try {
-        return await sendMessageInner(bypassTokenWarn);
+        return await sendMessageInner(bypassTokenWarn, opts);
       } catch (err) {
         isWaiting = false;
         showErr("Error: " + (err?.message || String(err || "Command failed")));
@@ -8517,7 +8518,7 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
         clearProcessHud();
       }
     }
-    async function sendMessageInner(bypassTokenWarn = false) {
+    async function sendMessageInner(bypassTokenWarn = false, opts = {}) {
       if (isWaiting) return;
       let rawMsg = (pendingWarnMsg || userInput.value || "").trim();
       if (!rawMsg) return;
@@ -8530,7 +8531,8 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
       }
       const userExecMode = normalizeExecMode(config.executionMode);
       if (execModeSelect && execModeSelect.value !== userExecMode) execModeSelect.value = userExecMode;
-      const unified = !bypassTokenWarn && !pendingClickConfirm?.choices?.length ? resolveVoiceAndChatInput(rawMsg, { isVoice: isVoiceListening, mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false }) : null;
+      const fromVoice = Boolean(isVoiceListening || opts.isVoice);
+      const unified = !bypassTokenWarn && !pendingClickConfirm?.choices?.length ? resolveVoiceAndChatInput(rawMsg, { isVoice: fromVoice, mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false }) : null;
       if (unified?.input) rawMsg = unified.input;
       const intentDecision = unified?.decision || null;
       const sharedAgentMem = createSessionMemory();
@@ -10624,13 +10626,26 @@ ${m.content}
     let isApiVoiceRecording = false;
     function getSttCfg() {
       const s = config.stt || DEFAULT_CONFIG.stt;
-      const prov = String(s.provider || "groq").toLowerCase();
-      const key = String(s.apiKey || config.keys?.[prov] || "").trim();
-      const url = String(s.endpointUrl || config.endpoints?.[prov] || "").trim();
+      const explicitProv = String(s.provider || "groq").toLowerCase();
+      const explicitKey = String(s.apiKey || "").trim();
+      const explicitUrl = String(s.endpointUrl || config.endpoints?.[explicitProv] || "").trim();
+      let prov = explicitProv;
+      let key = explicitKey || String(config.keys?.[prov] || "").trim();
+      let url = explicitUrl;
+      let model = String(s.model || "").trim();
+      if (!key && !explicitKey && prov !== "custom") {
+        const order = [String(config.activeProvider || "").toLowerCase(), "groq", "openai", "gemini"];
+        const fallback = order.find((p) => (p === "groq" || p === "openai" || p === "gemini") && String(config.keys?.[p] || "").trim());
+        if (fallback) {
+          prov = fallback;
+          key = String(config.keys[fallback]).trim();
+          model = "";
+        }
+      }
       return {
         mode: String(s.mode || "auto").toLowerCase(),
         provider: prov,
-        model: String(s.model || "").trim(),
+        model,
         apiKey: key,
         endpointUrl: url,
         lang: String(s.lang || "").trim(),
@@ -10681,6 +10696,19 @@ ${m.content}
       mr.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) apiAudioChunks.push(ev.data);
       };
+      mr.onerror = (ev) => {
+        apiMediaRecorder = null;
+        isApiVoiceRecording = false;
+        isVoiceListening = false;
+        updateVoiceHintUI(false);
+        try {
+          apiMediaStream?.getTracks().forEach((t) => t.stop());
+        } catch (_) {
+        }
+        apiMediaStream = null;
+        apiAudioChunks = [];
+        showErr(`\u{1F399}\uFE0F Recording error: ${ev?.error?.message || ev?.error?.name || "MediaRecorder failed"}`);
+      };
       mr.onstop = async () => {
         const shouldTranscribe = mr.dataset_shouldTranscribe !== "0";
         apiMediaRecorder = null;
@@ -10694,10 +10722,15 @@ ${m.content}
         apiMediaStream = null;
         if (!shouldTranscribe || !apiAudioChunks.length) {
           apiAudioChunks = [];
+          if (shouldTranscribe) showErr("\u{1F399}\uFE0F No audio captured \u2014 hold/speak slightly longer before clicking mic to send.");
           return;
         }
         const blob = new Blob(apiAudioChunks, { type: mr.mimeType || "audio/webm" });
         apiAudioChunks = [];
+        if (blob.size < 256) {
+          showErr("\u{1F399}\uFE0F Recorded audio was too short or empty. Speak a command and click mic again.");
+          return;
+        }
         showToast(`\u23F3 Transcribing via ${stt.provider.toUpperCase()}\u2026`);
         try {
           const audioBase64 = await new Promise((resolve, reject) => {
@@ -10730,12 +10763,12 @@ ${m.content}
             userInput.dispatchEvent(new Event("input", { bubbles: true }));
           }
           showToast(`\u2705 Transcribed via ${stt.provider.toUpperCase()}`);
-          await sendMessage();
+          await sendMessage(false, { isVoice: true });
         } catch (err) {
           showErr(`\u{1F399}\uFE0F STT failed: ${err?.message || err}`);
         }
       };
-      mr.start();
+      mr.start(250);
     }
     function getVoicePauseConfig(isInterim = false) {
       const aiOp = typeof window !== "undefined" ? window.TDM_AI_OP : null;
@@ -10767,6 +10800,12 @@ ${m.content}
     function updateVoiceHintUI(active) {
       const { seconds } = getVoicePauseConfig(false);
       animeMascot.setPausedForInput(Boolean(active));
+      if (active && typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined") {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (_) {
+        }
+      }
       if (micBtn) {
         micBtn.classList.toggle("listening", active);
         micBtn.innerHTML = active ? `<span class="gcb-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></span>` : "\u{1F399}\uFE0F";
@@ -10825,16 +10864,14 @@ ${m.content}
         voiceAutoSendTimer = setTimeout(flushVoiceAndFetch, 450);
         return;
       }
-      const singleWordKnown = /^(?:tables?|buttons?|links?|images?|contacts?|dropdowns?|checkboxes?|textboxes?|errors?|traffic|screenshot|storage|refresh|back|forward|audit|crawl|\/qa|\/upload|\/clear)$/i;
-      if (!/\s/.test(phrase) && !singleWordKnown.test(phrase)) {
+      if (phrase.length < 2 || /^(?:um+|uh+|ah+|er+|hm+)$/i.test(phrase)) {
         userInput.value = "";
-        showToast(`\u{1F399}\uFE0F Ignored stray word "${phrase}" \u2014 speak a full command or press Enter manually`);
         return;
       }
       voiceConsumedIdx = voiceLatestTotal;
       userInput.value = phrase;
       userInput.dispatchEvent(new Event("input", { bubbles: true }));
-      await sendMessage();
+      await sendMessage(false, { isVoice: true });
     }
     function startContinuousVoiceSession() {
       if (!isVoiceListening || userStoppedVoice) return;
@@ -10854,10 +10891,9 @@ ${m.content}
         rec.continuous = voiceUseContinuous;
         rec.interimResults = true;
         rec.maxAlternatives = 3;
-        rec.lang = navigator.language || "en-US";
+        rec.lang = getSttCfg().lang || navigator.language || "en-US";
         rec.onresult = (ev) => {
           if (!isVoiceListening || userStoppedVoice) return;
-          if (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking) return;
           voiceConsecErrs = 0;
           voiceLastErr = "";
           voiceLatestTotal = ev.results.length;
@@ -10910,15 +10946,18 @@ ${m.content}
             if (code === "network" && voiceUseContinuous) {
               voiceUseContinuous = false;
             }
-            const maxErrs = code === "network" ? 3 : 4;
+            const stt = getSttCfg();
+            if (code === "network" && stt.mode === "auto" && stt.hasApiCreds) {
+              stopVoiceInput(true);
+              showToast(`\u{1F504} Browser STT unreachable \u2014 switching to ${stt.provider.toUpperCase()} API STT`);
+              startApiVoiceSession();
+              return;
+            }
+            const maxErrs = code === "network" ? 2 : 4;
             if (voiceConsecErrs >= maxErrs) {
               stopVoiceInput(true);
-              const stt = getSttCfg();
-              if (code === "network" && stt.mode === "auto" && stt.hasApiCreds) {
-                showToast(`\u{1F504} Browser STT unreachable \u2014 switching to ${stt.provider.toUpperCase()} API STT`);
-                startApiVoiceSession();
-              } else if (code === "network") {
-                showErr("\u{1F399}\uFE0F Voice network error: Chrome's speech service could not be reached. Configure API STT in Settings (Groq/OpenAI/Gemini) for Brave/Chromium/VPN, or type your command.");
+              if (code === "network") {
+                showErr("\u{1F399}\uFE0F Voice network error: Browser speech service could not be reached (common on Brave/Chromium/VPN). Configure a Groq, OpenAI, or Gemini API key in Settings \u2192 Voice / STT, or type your command.");
               } else {
                 showErr(`\u{1F399}\uFE0F Voice stopped after repeated errors: ${code}`);
               }
