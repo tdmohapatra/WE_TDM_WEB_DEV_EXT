@@ -46,6 +46,8 @@ export function scoreElementCandidate(el, query, opts = {}) {
   const fieldName = norm(el.fieldName || '');
   const placeholder = norm(el.placeholder || '');
   const role = norm(el.role || el.tag || '');
+  const colorHint = norm(el.colorHint || el.styleColor || '');
+  const nearbyText = norm(el.nearbyText || '');
 
   let confidence = 0;
   let strategy = 'none';
@@ -65,8 +67,20 @@ export function scoreElementCandidate(el, query, opts = {}) {
   if (placeholder && placeholder === q) consider(STRATEGY_WEIGHTS.placeholderExact, 'placeholderExact');
   if (norm(el.text) === q && el.text) consider(STRATEGY_WEIGHTS.textExact, 'textExact');
 
+  // Visual style + positional descriptors (e.g., "blue button beside Search")
+  const visualColorM = q.match(/\b(blue|red|green|yellow|orange|purple|dark|light|primary|black|white)\b/);
+  const visualNearM = q.match(/\b(?:beside|next\s+to|near)\s+(?:the\s+)?([a-z0-9_-]+)/);
+  if (visualColorM && colorHint && colorHint.includes(visualColorM[1])) {
+    consider(0.78, 'visualColor');
+    if (visualNearM && nearbyText && nearbyText.includes(visualNearM[1])) {
+      consider(0.92, 'visualColorAndNearby');
+    }
+  } else if (visualNearM && nearbyText && nearbyText.includes(visualNearM[1])) {
+    consider(0.76, 'nearbyText');
+  }
+
   const qTerms = q.split(' ').filter(Boolean);
-  const haystack = [label, aria, fieldName, placeholder, testId, id, norm(el.text)].filter(Boolean).join(' ');
+  const haystack = [label, aria, fieldName, placeholder, testId, id, norm(el.text), nearbyText].filter(Boolean).join(' ');
   if (confidence === 0 && qTerms.length && haystack) {
     const hits = qTerms.filter((t) => haystack.includes(t)).length;
     if (hits === qTerms.length) {

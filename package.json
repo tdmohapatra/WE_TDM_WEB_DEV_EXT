@@ -1,6 +1,6 @@
 {
   "name": "tdm-web-dev-ext",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "TDM Web Dev Inspector & Multi-AI Suite Chrome MV3 Extension",
   "scripts": {
@@ -11,7 +11,7 @@
     "lint": "eslint src/",
     "format": "prettier --write \"src/**/*.js\"",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test tests/tdm-lib.test.js tests/security-and-helpers.test.js tests/agent-v2.test.js tests/intent-router.test.js",
+    "test": "node --test tests/tdm-lib.test.js tests/security-and-helpers.test.js tests/agent-v2.test.js tests/intent-router.test.js tests/tool-orchestration.test.js",
     "verify": "npm run build && npm run check && npm run typecheck && npm run lint && npm test",
     "test:e2e": "node tests/e2e.js",
     "check": "node -e \"const fs=require('fs'),cp=require('child_process');for(const f of fs.readdirSync('.').filter(x=>x.endsWith('.js'))){cp.execFileSync(process.execPath,['--check',f],{stdio:'inherit'});}console.log('All extension JS files passed syntax check.');\""

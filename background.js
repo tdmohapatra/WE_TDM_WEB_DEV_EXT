@@ -838,14 +838,18 @@ ${textList}`
   }
 
   // src/bg/ai-providers.js
-  async function callAiCompletion({ provider = "gemini", apiKey, model, endpointUrl = "", messages, temperature = 0.7, webSearch = false, clientContext = null, jsonMode = false, responseSchema = null }) {
-    if (provider !== "ollama" && provider !== "custom" && (!apiKey || !apiKey.trim())) {
-      throw new Error(`API key for ${provider.toUpperCase()} is missing. Please set it in AI Settings.`);
-    }
-    if (provider === "custom" && (!endpointUrl || !String(endpointUrl).trim())) {
-      throw new Error("Custom AI Endpoint URL is missing. Please set it in AI Settings.");
-    }
-    const temporalNotice = clientContext?.date ? `[SYSTEM NOTICE: CURRENT REAL-TIME TEMPORAL & GEOGRAPHIC CONTEXT]
+  async function callAiCompletion({ provider = "gemini", apiKey, model, endpointUrl = "", messages, temperature = 0.7, webSearch = false, clientContext = null, jsonMode = false, responseSchema = null, timeoutMs = 3e4, signal = null }) {
+    const timeoutCtrl = new AbortController();
+    const timeoutId = setTimeout(() => timeoutCtrl.abort(new Error(`AI request timed out after ${timeoutMs}ms`)), Math.max(1e3, timeoutMs));
+    const combinedSignal = signal ? typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutCtrl.signal]) : signal : timeoutCtrl.signal;
+    try {
+      if (provider !== "ollama" && provider !== "custom" && (!apiKey || !apiKey.trim())) {
+        throw new Error(`API key for ${provider.toUpperCase()} is missing. Please set it in AI Settings.`);
+      }
+      if (provider === "custom" && (!endpointUrl || !String(endpointUrl).trim())) {
+        throw new Error("Custom AI Endpoint URL is missing. Please set it in AI Settings.");
+      }
+      const temporalNotice = clientContext?.date ? `[SYSTEM NOTICE: CURRENT REAL-TIME TEMPORAL & GEOGRAPHIC CONTEXT]
 Today's Date: ${clientContext.date}
 Current Time: ${clientContext.time} (${clientContext.timezone || "UTC"})
 Current Year: ${clientContext.year}
@@ -853,205 +857,212 @@ Browser Location: ${clientContext.city || "Local Location"} (Lat: ${clientContex
 You are STARAGENT with live real-time internet search and zero-key API tools enabled. Never claim to lack internet access or current knowledge.
 
 ` : "";
-    if (provider === "gemini") {
-      const contents = [];
-      let systemInstruction = null;
-      for (const msg of messages || []) {
-        if (!msg) continue;
-        if (msg.role === "system") {
-          let sysText = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
-          if (temporalNotice && !sysText.includes("REAL-TIME TEMPORAL")) {
-            sysText = temporalNotice + sysText;
-          }
-          if (sysText.trim()) {
-            systemInstruction = { parts: [{ text: sysText }] };
-          }
-        } else {
-          const role = msg.role === "assistant" ? "model" : "user";
-          let parts2 = [];
-          if (typeof msg.content === "string") {
-            if (msg.content.trim()) parts2 = [{ text: msg.content }];
-          } else if (Array.isArray(msg.content)) {
-            parts2 = msg.content.map((c) => {
-              if (c.type === "text") return { text: c.text };
-              if (c.type === "image_url") {
-                const url = c.image_url?.url || "";
-                const match = url.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
-                if (match) {
-                  return { inline_data: { mime_type: match[1], data: match[2] } };
-                }
-                return { text: `[Image: ${url}]` };
-              }
-              return { text: String(c) };
-            }).filter((p) => p.text || p.inline_data);
-          }
-          if (!parts2.length) continue;
-          if (contents.length > 0 && contents[contents.length - 1].role === role) {
-            contents[contents.length - 1].parts.push(...parts2);
+      if (provider === "gemini") {
+        const contents = [];
+        let systemInstruction = null;
+        for (const msg of messages || []) {
+          if (!msg) continue;
+          if (msg.role === "system") {
+            let sysText = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
+            if (temporalNotice && !sysText.includes("REAL-TIME TEMPORAL")) {
+              sysText = temporalNotice + sysText;
+            }
+            if (sysText.trim()) {
+              systemInstruction = { parts: [{ text: sysText }] };
+            }
           } else {
-            contents.push({ role, parts: parts2 });
+            const role = msg.role === "assistant" ? "model" : "user";
+            let parts2 = [];
+            if (typeof msg.content === "string") {
+              if (msg.content.trim()) parts2 = [{ text: msg.content }];
+            } else if (Array.isArray(msg.content)) {
+              parts2 = msg.content.map((c) => {
+                if (c.type === "text") return { text: c.text };
+                if (c.type === "image_url") {
+                  const url = c.image_url?.url || "";
+                  const match = url.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+                  if (match) {
+                    return { inline_data: { mime_type: match[1], data: match[2] } };
+                  }
+                  return { text: `[Image: ${url}]` };
+                }
+                return { text: String(c) };
+              }).filter((p) => p.text || p.inline_data);
+            }
+            if (!parts2.length) continue;
+            if (contents.length > 0 && contents[contents.length - 1].role === role) {
+              contents[contents.length - 1].parts.push(...parts2);
+            } else {
+              contents.push({ role, parts: parts2 });
+            }
           }
         }
-      }
-      if (contents.length === 0) {
-        let fallbackText = "Hello";
-        if (systemInstruction?.parts?.[0]?.text) {
-          fallbackText = systemInstruction.parts[0].text;
+        if (contents.length === 0) {
+          let fallbackText = "Hello";
+          if (systemInstruction?.parts?.[0]?.text) {
+            fallbackText = systemInstruction.parts[0].text;
+          }
+          contents.push({ role: "user", parts: [{ text: fallbackText }] });
         }
-        contents.push({ role: "user", parts: [{ text: fallbackText }] });
-      }
-      let geminiModel = model || "gemini-3.8-flash";
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`;
-      const geminiHeaders = { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() };
-      const payload = { contents };
-      if (systemInstruction) payload.systemInstruction = systemInstruction;
-      payload.generationConfig = { temperature };
-      if (responseSchema || jsonMode) {
-        payload.generationConfig.responseMimeType = "application/json";
-        if (responseSchema) payload.generationConfig.responseSchema = responseSchema;
-      }
-      if (webSearch) {
-        payload.tools = [{ googleSearch: {} }];
-      }
-      let res2 = await fetch(geminiUrl, {
-        method: "POST",
-        headers: geminiHeaders,
-        body: JSON.stringify(payload)
-      });
-      if (!res2.ok && (payload.tools || payload.generationConfig.responseMimeType)) {
-        delete payload.tools;
-        delete payload.generationConfig.responseMimeType;
-        delete payload.generationConfig.responseSchema;
-        res2 = await fetch(geminiUrl, {
+        let geminiModel = model || "gemini-3.8-flash";
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`;
+        const geminiHeaders = { "Content-Type": "application/json", "x-goog-api-key": apiKey.trim() };
+        const payload = { contents };
+        if (systemInstruction) payload.systemInstruction = systemInstruction;
+        payload.generationConfig = { temperature };
+        if (responseSchema || jsonMode) {
+          payload.generationConfig.responseMimeType = "application/json";
+          if (responseSchema) payload.generationConfig.responseSchema = responseSchema;
+        }
+        if (webSearch) {
+          payload.tools = [{ googleSearch: {} }];
+        }
+        let res2 = await fetch(geminiUrl, {
           method: "POST",
           headers: geminiHeaders,
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: combinedSignal
         });
-      }
-      if (!res2.ok) {
-        const errJson = await res2.json().catch(() => ({}));
-        throw new Error(errJson?.error?.message || `Gemini API HTTP ${res2.status}`);
-      }
-      const data2 = await res2.json();
-      const candidate = data2.candidates?.[0];
-      const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
-      const reply2 = parts.filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim() || parts.map((p) => p?.text || "").join("").trim();
-      if (!reply2) throw new Error("Empty response from Gemini API");
-      const promptTokens = data2.usageMetadata?.promptTokenCount || 0;
-      const candidatesTokens = data2.usageMetadata?.candidatesTokenCount || 0;
-      const totalTokens = data2.usageMetadata?.totalTokenCount || promptTokens + candidatesTokens;
-      let grounding2 = null;
-      const gm = candidate?.groundingMetadata;
-      if (gm) {
-        const queries = gm.webSearchQueries || [];
-        const sources = (gm.groundingChunks || []).map((c) => ({
-          title: c.web?.title || "Web Source",
-          uri: c.web?.uri || ""
-        })).filter((s) => s.uri);
-        if (queries.length > 0 || sources.length > 0) {
-          grounding2 = { queries, sources };
+        if (!res2.ok && (payload.tools || payload.generationConfig.responseMimeType)) {
+          delete payload.tools;
+          delete payload.generationConfig.responseMimeType;
+          delete payload.generationConfig.responseSchema;
+          res2 = await fetch(geminiUrl, {
+            method: "POST",
+            headers: geminiHeaders,
+            body: JSON.stringify(payload),
+            signal: combinedSignal
+          });
         }
+        if (!res2.ok) {
+          const errJson = await res2.json().catch(() => ({}));
+          throw new Error(errJson?.error?.message || `Gemini API HTTP ${res2.status}`);
+        }
+        const data2 = await res2.json();
+        const candidate = data2.candidates?.[0];
+        const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+        const reply2 = parts.filter((p) => p && !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim() || parts.map((p) => p?.text || "").join("").trim();
+        if (!reply2) throw new Error("Empty response from Gemini API");
+        const promptTokens = data2.usageMetadata?.promptTokenCount || 0;
+        const candidatesTokens = data2.usageMetadata?.candidatesTokenCount || 0;
+        const totalTokens = data2.usageMetadata?.totalTokenCount || promptTokens + candidatesTokens;
+        let grounding2 = null;
+        const gm = candidate?.groundingMetadata;
+        if (gm) {
+          const queries = gm.webSearchQueries || [];
+          const sources = (gm.groundingChunks || []).map((c) => ({
+            title: c.web?.title || "Web Source",
+            uri: c.web?.uri || ""
+          })).filter((s) => s.uri);
+          if (queries.length > 0 || sources.length > 0) {
+            grounding2 = { queries, sources };
+          }
+        }
+        return {
+          reply: reply2,
+          usage: {
+            total_tokens: totalTokens,
+            prompt_tokens: promptTokens,
+            completion_tokens: candidatesTokens
+          },
+          grounding: grounding2
+        };
       }
-      return {
-        reply: reply2,
-        usage: {
-          total_tokens: totalTokens,
-          prompt_tokens: promptTokens,
-          completion_tokens: candidatesTokens
-        },
-        grounding: grounding2
+      const DEFAULT_MODELS = {
+        gemini: "gemini-3.8-flash",
+        groq: "qwen/qwen3.8-27b",
+        openai: "gpt-4o-mini",
+        copilot: "gpt-4o",
+        ollama: "llama3.2",
+        custom: "gpt-4o-mini"
       };
-    }
-    const DEFAULT_MODELS = {
-      gemini: "gemini-3.8-flash",
-      groq: "qwen/qwen3.8-27b",
-      openai: "gpt-4o-mini",
-      copilot: "gpt-4o",
-      ollama: "llama3.2",
-      custom: "gpt-4o-mini"
-    };
-    const copilotCfg = provider === "copilot" ? resolveCopilotRequestConfig(apiKey, model || DEFAULT_MODELS.copilot, endpointUrl) : null;
-    const customCfg = provider === "custom" ? resolveCustomEndpointRequestConfig(apiKey, model || DEFAULT_MODELS.custom, endpointUrl) : null;
-    const endpointCfg = copilotCfg || customCfg;
-    const activeModel = endpointCfg ? endpointCfg.model : model || DEFAULT_MODELS[provider] || "llama3.2";
-    const endpoint = endpointCfg ? endpointCfg.endpoint : provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : provider === "ollama" ? "http://localhost:11434/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
-    const validMessages = (messages || []).filter((m) => m && typeof m.content === "string" ? m.content.trim().length > 0 : Boolean(m?.content));
-    let finalMessages = validMessages.length > 0 ? [...validMessages] : [...messages];
-    let grounding = null;
-    if (temporalNotice && !finalMessages.some((m) => m.role === "system" && String(m.content).includes("REAL-TIME TEMPORAL"))) {
-      finalMessages = [
-        { role: "system", content: temporalNotice },
-        ...finalMessages
-      ];
-    }
-    if (webSearch) {
-      const lastUser = [...finalMessages].reverse().find((m) => m.role === "user");
-      const userQuery = typeof lastUser?.content === "string" ? lastUser.content : "";
-      if (userQuery) {
-        const sources = await performAgenticWebSearch(userQuery, clientContext);
-        if (sources.length > 0) {
-          grounding = { queries: [userQuery], sources };
-          const evidenceSnippet = `[AUTONOMOUS WEB SEARCH EVIDENCE]
+      const copilotCfg = provider === "copilot" ? resolveCopilotRequestConfig(apiKey, model || DEFAULT_MODELS.copilot, endpointUrl) : null;
+      const customCfg = provider === "custom" ? resolveCustomEndpointRequestConfig(apiKey, model || DEFAULT_MODELS.custom, endpointUrl) : null;
+      const endpointCfg = copilotCfg || customCfg;
+      const activeModel = endpointCfg ? endpointCfg.model : model || DEFAULT_MODELS[provider] || "llama3.2";
+      const endpoint = endpointCfg ? endpointCfg.endpoint : provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : provider === "ollama" ? "http://localhost:11434/v1/chat/completions" : "https://api.openai.com/v1/chat/completions";
+      const validMessages = (messages || []).filter((m) => m && typeof m.content === "string" ? m.content.trim().length > 0 : Boolean(m?.content));
+      let finalMessages = validMessages.length > 0 ? [...validMessages] : [...messages];
+      let grounding = null;
+      if (temporalNotice && !finalMessages.some((m) => m.role === "system" && String(m.content).includes("REAL-TIME TEMPORAL"))) {
+        finalMessages = [
+          { role: "system", content: temporalNotice },
+          ...finalMessages
+        ];
+      }
+      if (webSearch) {
+        const lastUser = [...finalMessages].reverse().find((m) => m.role === "user");
+        const userQuery = typeof lastUser?.content === "string" ? lastUser.content : "";
+        if (userQuery) {
+          const sources = await performAgenticWebSearch(userQuery, clientContext);
+          if (sources.length > 0) {
+            grounding = { queries: [userQuery], sources };
+            const evidenceSnippet = `[AUTONOMOUS WEB SEARCH EVIDENCE]
 ` + sources.map((s, idx) => `${idx + 1}. [${s.title}] (${s.uri}):
 ${s.snippet}`).join("\n\n") + `
 
 Use the verified web evidence above to answer accurately and cite sources with markdown links [Title](URL).`;
-          finalMessages = [
-            ...finalMessages.slice(0, -1),
-            { role: "system", content: evidenceSnippet },
-            lastUser
-          ];
+            finalMessages = [
+              ...finalMessages.slice(0, -1),
+              { role: "system", content: evidenceSnippet },
+              lastUser
+            ];
+          }
         }
       }
-    }
-    const headers = endpointCfg ? endpointCfg.headers : (() => {
-      const authHeader = apiKey && apiKey.trim() ? `Bearer ${apiKey.trim()}` : provider === "ollama" ? "Bearer ollama" : "";
-      const h = { "Content-Type": "application/json" };
-      if (authHeader) h["Authorization"] = authHeader;
-      return h;
-    })();
-    const reqBody = {
-      model: activeModel,
-      messages: finalMessages,
-      temperature,
-      max_tokens: 4096
-    };
-    if (responseSchema) {
-      reqBody.response_format = {
-        type: "json_schema",
-        json_schema: { name: "tdm_operator_plan", schema: responseSchema, strict: false }
+      const headers = endpointCfg ? endpointCfg.headers : (() => {
+        const authHeader = apiKey && apiKey.trim() ? `Bearer ${apiKey.trim()}` : provider === "ollama" ? "Bearer ollama" : "";
+        const h = { "Content-Type": "application/json" };
+        if (authHeader) h["Authorization"] = authHeader;
+        return h;
+      })();
+      const reqBody = {
+        model: activeModel,
+        messages: finalMessages,
+        temperature,
+        max_tokens: 4096
       };
-    } else if (jsonMode) {
-      reqBody.response_format = { type: "json_object" };
-    }
-    let res = await fetch(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(reqBody)
-    });
-    if (!res.ok && reqBody.response_format) {
-      delete reqBody.response_format;
-      res = await fetch(endpoint, {
+      if (responseSchema) {
+        reqBody.response_format = {
+          type: "json_schema",
+          json_schema: { name: "tdm_operator_plan", schema: responseSchema, strict: false }
+        };
+      } else if (jsonMode) {
+        reqBody.response_format = { type: "json_object" };
+      }
+      let res = await fetch(endpoint, {
         method: "POST",
         headers,
-        body: JSON.stringify(reqBody)
+        body: JSON.stringify(reqBody),
+        signal: combinedSignal
       });
+      if (!res.ok && reqBody.response_format) {
+        delete reqBody.response_format;
+        res = await fetch(endpoint, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(reqBody),
+          signal: combinedSignal
+        });
+      }
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody?.error?.message || `${provider.toUpperCase()} API error: HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const choice = data.choices?.[0] || {};
+      const msgObj = choice.message || {};
+      let reply = msgObj.content || msgObj.reasoning_content || choice.text || choice.delta?.content || "";
+      if (typeof reply === "object") reply = JSON.stringify(reply);
+      if (!reply || !String(reply).trim()) throw new Error(`Empty response payload from ${provider.toUpperCase()} API.`);
+      return {
+        reply: String(reply).trim(),
+        usage: data.usage || { total_tokens: 0, prompt_tokens: 0, completion_tokens: 0 },
+        grounding
+      };
+    } finally {
+      clearTimeout(timeoutId);
     }
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody?.error?.message || `${provider.toUpperCase()} API error: HTTP ${res.status}`);
-    }
-    const data = await res.json();
-    const choice = data.choices?.[0] || {};
-    const msgObj = choice.message || {};
-    let reply = msgObj.content || msgObj.reasoning_content || choice.text || choice.delta?.content || "";
-    if (typeof reply === "object") reply = JSON.stringify(reply);
-    if (!reply || !String(reply).trim()) throw new Error(`Empty response payload from ${provider.toUpperCase()} API.`);
-    return {
-      reply: String(reply).trim(),
-      usage: data.usage || { total_tokens: 0, prompt_tokens: 0, completion_tokens: 0 },
-      grounding
-    };
   }
   async function callAiImageGeneration({ provider = "gemini", apiKey, prompt, size = "256x256" }) {
     if (!apiKey || !apiKey.trim()) {

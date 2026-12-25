@@ -1,15 +1,25 @@
-# 🛠️ TDM Web Dev Extension (`TDM-WEB_DEV_EXT_V.1.0`)
+# 🛠️ TDM Web Dev Extension (`TDM-WEB_DEV_EXT_V.1.1`)
 
 > An all-in-one Chrome **Manifest V3** Developer Inspector, API Studio, Performance Lab, Security Center, Automation Studio, JS/TS Console, and **Star Agent V2** multi-provider AI browser operator.
 
 [![CI](https://github.com/tdmohapatra/WE_TDM_WEB_DEV_EXT/actions/workflows/ci.yml/badge.svg)](https://github.com/tdmohapatra/WE_TDM_WEB_DEV_EXT/actions/workflows/ci.yml)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-5151d3)
-![Release](https://img.shields.io/badge/Version-TDM--WEB__DEV__EXT__V.1.0-1e9e57)
-![Tests](https://img.shields.io/badge/Tests-58%20Unit%20%7C%20118%20E2E-1e9e57)
+![Release](https://img.shields.io/badge/Version-TDM--WEB__DEV__EXT__V.1.1-1e9e57)
+![Tests](https://img.shields.io/badge/Tests-71%20Unit%20%7C%20118%20E2E-1e9e57)
 
 ---
 
-## ✨ Key Highlights in `TDM-WEB_DEV_EXT_V.1.0`
+## ✨ Key Highlights in `TDM-WEB_DEV_EXT_V.1.1`
+
+- **Universal Tool Orchestration (`src/agent/`):**
+  - `tool-registry.js` (28 real registered tools), `api-connector-registry.js` (14 authorized external connectors), `tool-selector.js` (parallel read-only vs sequential mutating), and `task-planner.js` (dependencies, conditions, `OBSERVED` / `INFERRED` / `UNVERIFIED` evidence reporting).
+- **3-Mode Execution Selector (`⚡ Auto` / `🔒 Offline` / `🧠 AI`) & Dual STT Engine:**
+  - Frontend mode switcher (`#gcbExecModeSelect`, default `Auto / Hybrid`) backed by `intelligence-router.js` (`Offline Only` strictly blocks all external AI calls).
+  - Configurable Speech-to-Text (`Auto` / `Built-in Browser` / `API Transcription` via Groq Whisper, OpenAI Whisper, Gemini Audio, or custom endpoint).
+- **Real-Time Visuals & 3D Anime Companion:**
+  - Minimal GPU-accelerated Request → Response **Pipeline Trace Strip** (`Intent › Route › Tools › Verify · Xms`) inside chat.
+  - Optional **`✨ Anim`** toggle & mood selector (`Auto` / `Cute` / `Funny` / `Angry`) driving a zero-dependency 3D-shaded mini anime mascot (`src/chatbot/anime-mascot.js`) reacting to clicks, scrolls, zooms, navigation, text selection, and errors.
+- **GitHub Actions & GitLab CI/CD:** Both `.github/workflows/ci.yml` and `.gitlab-ci.yml` run `verify` → `package` (and GitHub tag Releases).
 
 - **Star Agent V2 (Goal-Driven Browser Operator):**
   - Hybrid execution: **0-token offline deterministic parsers** for routine commands + **AI planning** for complex multi-step goals.
@@ -104,8 +114,9 @@ npm run build        # Bundle src/ -> root .js, sync UMD libs, write src/build-m
 npm run check        # Syntax-check all root bundles (node --check)
 npm run typecheck    # Typecheck JSDoc types across src/agent, src/bg, src/popup, src/chatbot, src/console
 npm run lint         # ESLint across src/ (0 errors, 0 warnings)
-npm test             # Run unit test suite (58/58 passing)
-npm run package      # Production minified build + dist/TDM-WEB_DEV_EXT_V.1.0.zip
+npm test             # Run unit test suite (71/71 passing)
+npm run verify       # build + check + typecheck + lint + test
+npm run package      # Production minified build + dist/TDM-WEB_DEV_EXT_V.1.1.zip
 ```
 
 **Live Chromium E2E (118 checks):**

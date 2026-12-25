@@ -1797,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-25T18:15:01.019Z",
-    builtShort: "23:45:01"
+    builtAt: "2026-12-25T18:42:28.265Z",
+    builtShort: "00:12:28"
   };
 
   // src/agent/policy-validator.js
@@ -1987,9 +1987,56 @@ ${escaped}
     }
     return { valid, blocked, needsApproval };
   }
+  function detectSensitiveDataInText(text) {
+    const s = String(text ?? "");
+    if (!s) return { hasSensitive: false, kinds: [] };
+    const kinds = [];
+    if (/(?:password|passwd|pwd|client_secret|api[_-]?key)\s*[:=]\s*["']?[^\s"']{4,}/i.test(s)) kinds.push("credential");
+    if (SECRET_VALUE_RES.some((re) => re.test(s))) kinds.push("token");
+    if (/\b(?:\d[ -]*?){13,19}\b/.test(s)) kinds.push("card");
+    if (/\b\d{3}-\d{2}-\d{4}\b/.test(s)) kinds.push("ssn");
+    if (/\b(?:cookie|set-cookie|authorization)\s*:/i.test(s)) kinds.push("auth_header");
+    return { hasSensitive: kinds.length > 0, kinds };
+  }
+  function sanitizeForAiDisclosure(text, maxChars = 4200) {
+    let s = String(text ?? "").slice(0, Math.max(0, maxChars));
+    if (!s) return "";
+    s = s.replace(/((?:password|passwd|pwd|client_secret|api[_-]?key)\s*[:=]\s*["']?)[^\s"',&]+/gi, "$1[REDACTED]");
+    s = s.replace(/Bearer\s+\S{12,}/gi, "Bearer [REDACTED]");
+    s = s.replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, "[REDACTED_KEY]");
+    s = s.replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_KEY]");
+    s = s.replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, "[REDACTED_KEY]");
+    s = s.replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[REDACTED_JWT]");
+    s = s.replace(/\b(?:\d[ -]*?){13,19}\b/g, "[REDACTED_CARD]");
+    s = s.replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED_SSN]");
+    return s;
+  }
 
   // src/agent/agent-loop.js
   var MEM_PREFIX = "tdm_agent_mem_";
+  var DEFAULT_MEM_TTL_MS = 30 * 60 * 1e3;
+  function evaluateStepCondition(condition, observation) {
+    if (!condition || typeof condition !== "object") return { ok: true };
+    if (condition.type === "all_fields_valid") {
+      const inputs = Array.isArray(observation?.inputs) ? observation.inputs : [];
+      const invalid = inputs.filter((f) => f && (f.invalid || f.required && !String(f.value || "").trim()));
+      if (invalid.length > 0) {
+        return { ok: false, reason: `Precondition failed: ${invalid.length} required/invalid field(s) remain` };
+      }
+      return { ok: true };
+    }
+    if (condition.type === "text_present" && condition.text) {
+      const body = String(observation?.summary || "").toLowerCase();
+      const ok = body.includes(String(condition.text).toLowerCase());
+      return ok ? { ok: true } : { ok: false, reason: `Expected text "${condition.text}" not visible` };
+    }
+    if (condition.type === "api_status" && typeof condition.status === "number") {
+      const failed = observation?.apiSummary?.recentFailed || [];
+      const ok = failed.length === 0 || failed.every((a) => Number(a.statusCode) === condition.status);
+      return ok ? { ok: true } : { ok: false, reason: `Expected API status ${condition.status}` };
+    }
+    return { ok: true };
+  }
   function sanitizeFailedApiForReplan(api) {
     if (!api || typeof api !== "object") return null;
     let compactUrl = "";
@@ -2052,6 +2099,10 @@ ${escaped}
         rec = memFallback.get(key) || null;
       }
       if (!rec) return null;
+      if (typeof rec.updatedAt === "number" && Date.now() - rec.updatedAt > DEFAULT_MEM_TTL_MS) {
+        await clear(tabId);
+        return null;
+      }
       if (expectedOrigin && rec.origin && rec.origin.toLowerCase() !== expectedOrigin.toLowerCase()) {
         return null;
       }
@@ -2060,9 +2111,19 @@ ${escaped}
     async function save(tabId, patch) {
       const key = keyFor(tabId);
       const existing = await load(tabId) || {};
+      const safePatch = { ...patch };
+      if (Array.isArray(safePatch.recentTurns)) {
+        safePatch.recentTurns = safePatch.recentTurns.slice(-8).map((t) => ({
+          role: t.role === "assistant" ? "assistant" : "user",
+          content: sanitizeForAiDisclosure(t.content, 400)
+        }));
+      }
+      if (Array.isArray(safePatch.toolHistory)) {
+        safePatch.toolHistory = safePatch.toolHistory.slice(-20);
+      }
       const next = {
         ...existing,
-        ...patch,
+        ...safePatch,
         updatedAt: Date.now()
       };
       memFallback.set(key, next);
@@ -2158,6 +2219,14 @@ ${escaped}
         return finish("blocked", false, validation.reason || "Action blocked by policy", observation);
       }
       const step = validation.action;
+      if (step.condition) {
+        const condCheck = evaluateStepCondition(step.condition, observation);
+        if (!condCheck.ok) {
+          history.push({ step, status: "skipped_condition", reason: condCheck.reason });
+          emit({ type: "condition_failed", step, reason: condCheck.reason, stepCount });
+          return finish("blocked", false, condCheck.reason || "Step precondition failed", observation);
+        }
+      }
       if (validation.requiresApproval) {
         if (!cfg.requestApproval) {
           history.push({ step, status: "approval_required", reason: validation.reason });
@@ -2374,6 +2443,8 @@ ${lines.join("\n")}`);
     const fieldName = norm(el2.fieldName || "");
     const placeholder = norm(el2.placeholder || "");
     const role = norm(el2.role || el2.tag || "");
+    const colorHint = norm(el2.colorHint || el2.styleColor || "");
+    const nearbyText = norm(el2.nearbyText || "");
     let confidence = 0;
     let strategy = "none";
     const consider = (score, strat) => {
@@ -2389,8 +2460,18 @@ ${lines.join("\n")}`);
     if (fieldName && fieldName === q) consider(STRATEGY_WEIGHTS.nameExact, "nameExact");
     if (placeholder && placeholder === q) consider(STRATEGY_WEIGHTS.placeholderExact, "placeholderExact");
     if (norm(el2.text) === q && el2.text) consider(STRATEGY_WEIGHTS.textExact, "textExact");
+    const visualColorM = q.match(/\b(blue|red|green|yellow|orange|purple|dark|light|primary|black|white)\b/);
+    const visualNearM = q.match(/\b(?:beside|next\s+to|near)\s+(?:the\s+)?([a-z0-9_-]+)/);
+    if (visualColorM && colorHint && colorHint.includes(visualColorM[1])) {
+      consider(0.78, "visualColor");
+      if (visualNearM && nearbyText && nearbyText.includes(visualNearM[1])) {
+        consider(0.92, "visualColorAndNearby");
+      }
+    } else if (visualNearM && nearbyText && nearbyText.includes(visualNearM[1])) {
+      consider(0.76, "nearbyText");
+    }
     const qTerms = q.split(" ").filter(Boolean);
-    const haystack = [label, aria, fieldName, placeholder, testId, id, norm(el2.text)].filter(Boolean).join(" ");
+    const haystack = [label, aria, fieldName, placeholder, testId, id, norm(el2.text), nearbyText].filter(Boolean).join(" ");
     if (confidence === 0 && qTerms.length && haystack) {
       const hits = qTerms.filter((t) => haystack.includes(t)).length;
       if (hits === qTerms.length) {
@@ -2440,25 +2521,77 @@ ${lines.join("\n")}`);
 
   // src/agent/local-intent-router.js
   var EXACT_CMD_RE = /^(?:\/(?:clear|qa|upload|help|audit|crawl|diff|export|playbooks?)\b|clear\s+(?:this\s+|current\s+)?chat$)/i;
-  var NEGATION_RE = /^(?:please\s+)?(?:don'?t|do\s+not|never|avoid|skip|stop\s+before)\s+(?:click(?:ing)?|press(?:ing)?|tap(?:ping)?|submit(?:ting)?|delet(?:e|ing)|remov(?:e|ing)|check(?:ing)?|uncheck(?:ing)?|toggl(?:e|ing)|fill(?:ing)?|set(?:ting)?|open(?:ing)?|navigat(?:e|ing)|run(?:ning)?|send(?:ing)?)\b/i;
+  var NEGATION_CLAUSE_RE = /^(?:please\s+|just\s+|but\s+)?(?:don'?t|do\s+not|never|avoid|skip|without|stop\s+before)\s+(?:click(?:ing)?|press(?:ing)?|tap(?:ping)?|submit(?:ting)?|delet(?:e|ing)|remov(?:e|ing)|check(?:ing)?|uncheck(?:ing)?|toggl(?:e|ing)|fill(?:ing)?|set(?:ting)?|open(?:ing)?|navigat(?:e|ing)|run(?:ning)?|send(?:ing)?)\b/i;
   var CHECKBOX_EXPLICIT_RE = /\b(?:checkbox|check\s*box|radio|switch|tick\s*box|option)\b/i;
   var SECURITY_RE = /\b(?:security|securty|vulnerabilit(?:y|ies)|vulnerabilty|vuln|owasp|xss|csrf|sqli?|sql\s+injection|cors|csp|hsts|headers?|cookie\s+flags?|jwt|exposed|secret|secrets|leak|leaked|token\s+leak|pii|insecure|weakness(?:es)?|risks?|pen\s*test)\b/i;
-  var SECURITY_ISSUE_RE = /\b(?:security\s+issue|security\s+issues|security\s+check|security\s+audit|security\s+scan|security\s+risk|for\s+vulnerabilit)/i;
+  var SECURITY_ISSUE_RE = /\b(?:security\s+issue|security\s+issues|security\s+check|security\s+audit|security\s+scan|security\s+risk|security\s+headers?|login\s+security|for\s+vulnerabilit)/i;
   var NETWORK_RE = /\b(?:api|apis|endpoint|endpoints|request|requests|traffic|network|fetch|xhr|websocket|ws|sse|4xx|5xx|400|401|403|404|422|500|502|503|failed|failing|slow|latency|status\s*code|errors?)\b/i;
-  var VERIFY_RE = /\b(?:whether|verify|assert|confirm\s+that|test\s+if|make\s+sure|works?|working|is\s+visible|appears?|exists?|loaded|succeeded?)\b/i;
-  var PAGE_AUDIT_RE = /\b(?:audit\s+(?:this|the)\s+(?:page|site|app|tab)|full\s+(?:extension\s+)?audit|page\s+audit|run\s+audit|health\s+check)\b/i;
+  var VERIFY_RE = /\b(?:whether|verify|assert|confirm\s+that|test\s+if|make\s+sure|works?|working|is\s+visible|appears?|exists?|loaded|succeeded?|saved)\b/i;
+  var PAGE_AUDIT_RE = /\b(?:audit\s+(?:this|the)\s+(?:page|site|app|tab)|full\s+(?:extension\s+)?audit|page\s+audit|run\s+audit|health\s+check|test\s+(?:this|the)\s+(?:entire\s+|whole\s+|current\s+)?page)\b/i;
+  var RECOVER_RE = /\b(?:fix|retry|resume|recover|continue)\s+(?:the\s+)?(?:failed\s+)?(?:step|task|action)\b|\b(?:fix\s+the\s+failed\s+step(?:\s+and\s+continue)?|continue\s+from\s+(?:last\s+)?failure)\b/i;
+  var INSPECT_FORM_RE = /\b(?:inspect|read|check|show|list)\s+(?:the\s+|this\s+)?form\b/i;
+  var CONDITIONAL_VALID_RE = /\bonly\s+if\s+(?:all\s+)?(?:the\s+)?(?:required\s+)?fields?\s+(?:are\s+)?valid\b|\bif\s+(?:all\s+)?(?:required\s+)?fields?\s+(?:are\s+)?valid\b/i;
   var NAV_RE = /^(?:please\s+)?(?:re?fresh|re?load|go\s+back|back|previous\s+page|go\s+forward|forward|next\s+page|open|visit|go\s+to|navigate\s+to)\b/i;
-  var FILL_RE = /\b(?:fill|set|update|change|modify|type|enter|write|input)\b/i;
+  var FILL_RE = /\b(?:fill|set|update|change|modify|type|enter|write|input|put)\b/i;
   var EXTRACT_RE = /\b(?:extract|export|dump|grab|scrape|download|copy)\s+(?:all\s+)?(?:the\s+)?(?:tables?|links?|images?|contacts?|text|data|json|csv|har|cookies?|storage)\b/i;
   var SCREENSHOT_RE = /\b(?:take\s+(?:a\s+)?)?(?:screenshot|screen\s*shot|capture\s+(?:tab|page|screen|full\s*page))\b/i;
   var BROKEN_IMG_RE = /\bbroken\s+(?:images?|imgs?|pictures?)\b/i;
   var STORAGE_RE = /\b(?:local\s*storage|session\s*storage|indexed\s*db|cookies?|storage)\b/i;
+  var CLICK_VERB_RE = /^(?:please\s+)?(?:click|press|tap|hit)\b|\bopen\s+the\s+.+\s+button\b/i;
+  var FIND_RE = /^(?:please\s+)?(?:find|locate|look\s+for|highlight|show\s+me)\s+(?:the\s+)?(.+)$/i;
+  var SCROLL_RE = /^(?:please\s+)?scroll\s+(?:up|down|top|bottom|left|right)\b/i;
+  var EXPLAIN_REASON_RE = /\b(?:and\s+)?(?:explain|tell\s+me)\s+why\b|\banalyze\s+why\b|\broot\s*cause\b/i;
+  var API_STOP_WORDS = /* @__PURE__ */ new Set([
+    "the",
+    "this",
+    "that",
+    "my",
+    "our",
+    "all",
+    "any",
+    "me",
+    "a",
+    "an",
+    "and",
+    "or",
+    "is",
+    "are",
+    "to",
+    "failed",
+    "failing",
+    "slow",
+    "error",
+    "errors",
+    "security",
+    "issue",
+    "issues",
+    "captured",
+    "recent",
+    "last",
+    "previous",
+    "prev",
+    "prior",
+    "current",
+    "its",
+    "their",
+    "his",
+    "her",
+    "some",
+    "page",
+    "site",
+    "tab",
+    "app",
+    "step",
+    "response",
+    "headers",
+    "header"
+  ]);
   function normalizeCommand(raw) {
     const original = String(raw ?? "").trim();
     if (!original) return { raw: "", normalized: "", tokens: [], preserved: [] };
     const preserved = [];
     const masked = original.replace(
-      /("[^"]*"|'[^']*'|https?:\/\/[^\s]+|#[A-Za-z_][\w-]*|\[[^\]]+\])/g,
+      /("[^"]*"|'[^']*'|https?:\/\/[^\s]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|#[A-Za-z_][\w-]*|\[[^\]]+\])/g,
       (m) => {
         const idx = preserved.push(m) - 1;
         return `__KEEP_${idx}__`;
@@ -2469,6 +2602,24 @@ ${lines.join("\n")}`);
     const tokens = cleaned.toLowerCase().replace(/[^\w\s/-]/g, " ").split(/\s+/).filter(Boolean);
     return { raw: original, normalized: cleaned, tokens, preserved };
   }
+  function splitClausesWithNegation(raw) {
+    const parts = String(raw || "").replace(/[.]$/, "").split(/\s*(?:;\s*|\s+\bbut\b\s+|,\s*(?=(?:just\s+|don'?t\b|do\s+not\b|never\b|then\b|and\b)))/i).map((p) => p.replace(/^(?:just|then)\s+/i, "").trim()).filter(Boolean);
+    return parts.map((text) => ({
+      text,
+      negated: NEGATION_CLAUSE_RE.test(text)
+    }));
+  }
+  function resolveVoiceAndChatInput(raw, opts = {}) {
+    let text = String(raw ?? "").trim();
+    if (opts.isVoice && text) {
+      text = text.replace(/\s+at\s+the\s+rate\s+/gi, "@").replace(/\b(\w+)\s+dot\s+(com|org|net|io|ai|dev|in)\b/gi, "$1.$2").replace(/\s+/g, " ").trim();
+    }
+    const decision = routeLocalIntent(text, {
+      mode: opts.mode === "offline" ? "offline" : "hybrid",
+      hasPendingConfirm: opts.hasPendingConfirm
+    });
+    return { input: text, isVoice: Boolean(opts.isVoice), decision };
+  }
   function extractEntities(normalized, original) {
     const lower = normalized.toLowerCase();
     const entities = {};
@@ -2476,20 +2627,31 @@ ${lines.join("\n")}`);
     if (statusMatches?.length) entities.statusCodes = [...new Set(statusMatches)];
     const apiTopicM = lower.match(/\b(?:for|on|of|with|in|about)\s+(?:the\s+)?([a-z0-9._/-]+)(?:\s+(?:api|apis|endpoint|endpoints|requests?|calls?|flow))?\b/i);
     const preApiM = lower.match(/\b([a-z0-9._/-]+)\s+(?:api|apis|endpoint|endpoints|requests?|calls?)\b/i);
-    const stopWords = /* @__PURE__ */ new Set(["the", "this", "that", "my", "our", "all", "any", "me", "a", "an", "and", "or", "is", "are", "to", "failed", "failing", "slow", "error", "errors", "security", "issue", "issues", "captured", "recent", "last", "some", "page", "site", "tab", "app"]);
     const candA = apiTopicM?.[1] || "";
     const candB = preApiM?.[1] || "";
-    if (candB && !stopWords.has(candB)) entities.apiFilter = candB;
-    else if (candA && !stopWords.has(candA)) entities.apiFilter = candA;
-    if (/\b(?:failed|failing|error|errors|4xx|5xx|broken)\b/.test(lower)) entities.errorsOnly = true;
+    if (candB && !API_STOP_WORDS.has(candB)) entities.apiFilter = candB;
+    else if (candA && !API_STOP_WORDS.has(candA)) entities.apiFilter = candA;
+    if (/\b(?:errors?|failed|failing|4xx|5xx|broken)\b/.test(lower)) entities.errorsOnly = true;
     if (/\b(?:slow|latency|timeout|p95|p99)\b/.test(lower)) entities.slowOnly = true;
     if (/\b(?:page|site|app|tab|headers?|cookies?)\b/.test(lower)) entities.includePageAudit = true;
-    const chkVerbM = original.match(/^(?:please\s+)?(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+    if (/\b(?:click|press|tap|open)\s+(?:it|that|that\s+one|this\s+one)\b/i.test(lower)) entities.refersToLastElement = true;
+    if (/\b(?:his|her|their)\s+\w+/i.test(lower)) entities.refersToLastEntity = true;
+    if (/\b(?:previous|last|prior)\s+(?:api|request|response)|(?:its)\s+(?:security\s+)?(?:headers?|body|status|response)/i.test(lower)) {
+      entities.refersToLastApi = true;
+      entities.useLastApi = true;
+    }
+    const chkVerbM = original.replace(/[.]$/, "").match(/^(?:please\s+)?(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
     if (chkVerbM) {
       entities.checkboxVerb = chkVerbM[1].toLowerCase();
       entities.checkboxDesired = chkVerbM[1].toLowerCase() === "check" ? true : chkVerbM[1].toLowerCase() === "uncheck" ? false : null;
       entities.target = chkVerbM[2].trim();
     }
+    const ordM = lower.match(/\b(1st|first|2nd|second|3rd|third|4th|fourth|last)\b/);
+    if (ordM) entities.ordinal = ordM[1];
+    const colorM = lower.match(/\b(blue|red|green|yellow|orange|purple|dark|light|primary|secondary|black|white)\b/);
+    if (colorM) entities.color = colorM[1];
+    const nearM = lower.match(/\b(?:beside|next\s+to|near|below|above)\s+(?:the\s+)?([a-z0-9_-]+)/i);
+    if (nearM) entities.nearbyText = nearM[1];
     const urlM = original.match(/https?:\/\/[^\s]+/i);
     if (urlM) entities.url = urlM[0];
     return entities;
@@ -2498,8 +2660,8 @@ ${lines.join("\n")}`);
     const mode = opts.mode === "offline" ? "offline" : "hybrid";
     const norm2 = normalizeCommand(raw);
     const original = norm2.raw;
-    const text = norm2.normalized;
-    const entities = extractEntities(text, original);
+    const fullText = norm2.normalized;
+    const entities = extractEntities(fullText, original);
     if (!original) {
       return {
         intent: "empty",
@@ -2508,7 +2670,11 @@ ${lines.join("\n")}`);
         source: "exact",
         mode,
         negated: false,
+        ambiguous: false,
         entities,
+        clauses: [],
+        secondaryIntents: [],
+        condition: null,
         candidates: []
       };
     }
@@ -2520,7 +2686,11 @@ ${lines.join("\n")}`);
         source: "exact",
         mode,
         negated: false,
+        ambiguous: false,
         entities,
+        clauses: [{ text: original, negated: false }],
+        secondaryIntents: [],
+        condition: null,
         candidates: [{ intent: "confirm_response", score: 1 }]
       };
     }
@@ -2532,11 +2702,18 @@ ${lines.join("\n")}`);
         source: "exact",
         mode,
         negated: false,
+        ambiguous: false,
         entities,
+        clauses: [{ text: original, negated: false }],
+        secondaryIntents: [],
+        condition: null,
         candidates: [{ intent: "exact_command", score: 1 }]
       };
     }
-    if (NEGATION_RE.test(text)) {
+    const clauses = splitClausesWithNegation(original);
+    const negatedClauses = clauses.filter((c) => c.negated);
+    const safeClauses = clauses.filter((c) => !c.negated);
+    if (negatedClauses.length > 0 && safeClauses.length === 0) {
       return {
         intent: "negated_action",
         confidence: 0.95,
@@ -2544,52 +2721,70 @@ ${lines.join("\n")}`);
         source: "policy",
         mode,
         negated: true,
+        ambiguous: false,
         reason: "Command contains negation \u2014 skipping automatic execution.",
         entities,
+        clauses,
+        secondaryIntents: [],
+        condition: null,
         candidates: [{ intent: "negated_action", score: 0.95 }]
       };
     }
+    const activeText = negatedClauses.length > 0 ? normalizeCommand(safeClauses.map((c) => c.text).join("; ")).normalized : fullText;
+    const condition = CONDITIONAL_VALID_RE.test(activeText) ? { type: "all_fields_valid" } : null;
+    const needsAiExplanation = EXPLAIN_REASON_RE.test(activeText);
     const candidates = [];
     const add = (intent, score) => {
       const clamped = Math.max(0, Math.min(0.99, Math.round(score * 100) / 100));
       if (clamped > 0) candidates.push({ intent, score: clamped });
     };
-    const hasSecurity = SECURITY_RE.test(text);
-    const hasSecurityPhrase = SECURITY_ISSUE_RE.test(text);
-    const hasNetwork = NETWORK_RE.test(text);
-    const hasVerify = VERIFY_RE.test(text);
-    const hasPageAudit = PAGE_AUDIT_RE.test(text);
-    const hasCheckboxExplicit = CHECKBOX_EXPLICIT_RE.test(text);
-    const hasFill = FILL_RE.test(text);
-    const hasNav = NAV_RE.test(text);
-    const hasExtract = EXTRACT_RE.test(text);
-    const hasScreenshot = SCREENSHOT_RE.test(text);
-    const hasBrokenImg = BROKEN_IMG_RE.test(text);
-    const hasStorage = STORAGE_RE.test(text);
+    const hasRecover = RECOVER_RE.test(activeText);
+    const hasSecurity = SECURITY_RE.test(activeText);
+    const hasSecurityPhrase = SECURITY_ISSUE_RE.test(activeText);
+    const hasNetwork = NETWORK_RE.test(activeText);
+    const hasVerify = VERIFY_RE.test(activeText);
+    const hasPageAudit = PAGE_AUDIT_RE.test(activeText);
+    const hasInspectForm = INSPECT_FORM_RE.test(activeText);
+    const hasCheckboxExplicit = CHECKBOX_EXPLICIT_RE.test(activeText);
+    const hasFill = FILL_RE.test(activeText);
+    const hasNav = NAV_RE.test(activeText);
+    const hasExtract = EXTRACT_RE.test(activeText);
+    const hasScreenshot = SCREENSHOT_RE.test(activeText);
+    const hasBrokenImg = BROKEN_IMG_RE.test(activeText);
+    const hasStorage = STORAGE_RE.test(activeText);
+    const hasClick = CLICK_VERB_RE.test(activeText);
+    const hasFind = FIND_RE.test(activeText);
+    const hasScroll = SCROLL_RE.test(activeText);
+    if (hasRecover) {
+      add("recover_resume", 0.94);
+    }
     if (hasSecurity || hasSecurityPhrase) {
-      let s = 0.78;
-      if (hasSecurityPhrase) s += 0.14;
-      if (hasNetwork) s += 0.06;
+      let s = 0.82;
+      if (hasSecurityPhrase) s += 0.12;
+      if (hasNetwork) s += 0.05;
       if (entities.apiFilter) s += 0.04;
-      if (/^(?:check|scan|find|audit|inspect|analyze|review|show|list)\b/.test(text)) s += 0.04;
+      if (/^(?:check|scan|find|audit|inspect|analyze|review|show|list)\b/.test(activeText)) s += 0.04;
       add("security_audit", s);
     }
-    if (hasNetwork && !hasSecurity && !hasSecurityPhrase) {
+    if (hasNetwork && !hasSecurity && !hasSecurityPhrase && !hasRecover) {
       let s = 0.72;
       if (entities.errorsOnly || entities.slowOnly || entities.statusCodes?.length) s += 0.16;
-      if (/^(?:show|get|list|find|check|inspect|filter|see)\b/.test(text)) s += 0.08;
+      if (/^(?:show|get|list|find|check|inspect|filter|see)\b/.test(activeText)) s += 0.08;
       if (hasVerify) s -= 0.18;
       add("network_inspection", s);
     }
     if (hasVerify) {
       let s = 0.76;
-      if (/^(?:check\s+whether|check\s+if|verify|assert|confirm\s+that|test\s+if|make\s+sure)\b/.test(text)) s += 0.16;
+      if (/^(?:check\s+whether|check\s+if|verify|assert|confirm\s+that|test\s+if|make\s+sure)\b/.test(activeText)) s += 0.16;
       add("functional_verification", s);
     }
     if (hasPageAudit && !hasSecurityPhrase) {
       add("page_audit", 0.92);
     }
-    if (entities.checkboxVerb) {
+    if (hasInspectForm && !hasFill && !hasSecurity) {
+      add("inspect_form", 0.91);
+    }
+    if (entities.checkboxVerb && negatedClauses.length === 0) {
       if (entities.checkboxVerb === "uncheck" || entities.checkboxVerb === "toggle") {
         add("toggle_check", 0.94);
       } else if (hasCheckboxExplicit) {
@@ -2599,7 +2794,7 @@ ${lines.join("\n")}`);
         if (hasSecurity || hasSecurityPhrase) s -= 0.75;
         if (hasNetwork) s -= 0.65;
         if (hasVerify) s -= 0.7;
-        if (hasPageAudit || hasBrokenImg || hasStorage) s -= 0.6;
+        if (hasPageAudit || hasBrokenImg || hasStorage || hasInspectForm) s -= 0.6;
         if (/^(?:for|that|this|if|whether|why|how|what|when|where|who|out|all)\b/i.test(entities.target || "")) s -= 0.7;
         if ((entities.target || "").split(/\s+/).length > 4) s -= 0.3;
         add("toggle_check", s);
@@ -2609,23 +2804,33 @@ ${lines.join("\n")}`);
     if (hasScreenshot) add("screenshot", 0.93);
     if (hasStorage && !hasSecurity) add("storage_inspection", 0.89);
     if (hasExtract) add("extraction", 0.9);
-    if (hasFill && !hasSecurity) {
-      add("form_fill", /\b(?:with|to|as|into|in)\b/.test(text) ? 0.9 : 0.72);
+    if (hasScroll) add("scroll", 0.92);
+    if (hasClick) add("click_element", entities.refersToLastElement ? 0.88 : 0.91);
+    if (hasFind && !hasBrokenImg && !hasSecurity && !hasNetwork && negatedClauses.length > 0) {
+      add("find_element", 0.9);
+    } else if (hasFind && !hasBrokenImg && !hasSecurity && !hasNetwork && !hasClick) {
+      add("find_element", 0.86);
     }
-    if (hasNav && !hasFill) {
-      add("navigation", /^(?:re?fresh|re?load|go\s+back|back|go\s+forward|forward)\b/.test(text) || Boolean(entities.url) ? 0.91 : 0.75);
+    if (hasFill && !hasSecurity) {
+      add("form_fill", /\b(?:with|to|as|into|in)\b/.test(activeText) ? 0.9 : 0.72);
+    }
+    if (hasNav && !hasFill && !hasClick) {
+      add("navigation", /^(?:re?fresh|re?load|go\s+back|back|go\s+forward|forward)\b/.test(activeText) || Boolean(entities.url) ? 0.91 : 0.75);
+    }
+    if (condition && /\bsubmit\b/i.test(activeText)) {
+      add("conditional_submit", 0.9);
     }
     candidates.sort((a, b) => b.score - a.score);
     const top = candidates[0] || { intent: "unknown", score: 0 };
     const runnerUp = candidates[1] || null;
     const ambiguous = runnerUp !== null && top.score - runnerUp.score < 0.12 && runnerUp.score >= 0.65;
+    const secondaryIntents = [];
+    if (needsAiExplanation) secondaryIntents.push("ai_explain");
     let action;
     if (ambiguous) {
       action = mode === "offline" ? "clarify" : "ai_fallback";
     } else if (top.score >= 0.85) {
       action = "execute_local";
-    } else if (top.score >= 0.65) {
-      action = mode === "offline" ? "clarify" : "ai_fallback";
     } else {
       action = mode === "offline" ? "clarify" : "ai_fallback";
     }
@@ -2636,10 +2841,15 @@ ${lines.join("\n")}`);
       source: "scored",
       mode,
       negated: false,
+      hasNegatedClause: negatedClauses.length > 0,
       ambiguous,
       entities,
+      clauses,
+      secondaryIntents,
+      needsAiExplanation,
+      condition,
       candidates: candidates.slice(0, 5),
-      normalized: text
+      normalized: activeText
     };
   }
 
@@ -2687,6 +2897,983 @@ ${lines.join("\n")}`);
       reason: "AI unavailable \u2014 staying in local mode",
       allowExternalAi: false
     };
+  }
+
+  // src/agent/tool-registry.js
+  var TOOL_REGISTRY = Object.freeze([
+    // ── Network Explorer & API Inspection ──
+    {
+      id: "network.get_apis",
+      name: "Get Captured APIs",
+      workspace: "Network Explorer",
+      description: "Read captured fetch/XHR/WS/SSE/error records for a tab from IndexedDB/cache.",
+      bgAction: "getAPIs",
+      libFn: null,
+      capabilities: ["network", "apis", "traffic", "errors", "slow", "login_debug", "perf_debug"],
+      requiredArgs: ["tabId"],
+      permissions: ["storage"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 4e3,
+      retryable: true,
+      maxResultChars: 12e3,
+      verifyStrategy: "count_returned_records"
+    },
+    {
+      id: "network.compare_requests",
+      name: "Compare Two Requests",
+      workspace: "Network Explorer",
+      description: "Diff status, latency regressions, and JSON/text bodies between two requests.",
+      bgAction: null,
+      libFn: "TDMLib.compareRequests",
+      capabilities: ["diff", "regression", "compare_api", "login_debug"],
+      requiredArgs: ["reqA", "reqB"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 2e3,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "diff_object_present"
+    },
+    {
+      id: "network.export_har",
+      name: "Export HAR 1.2",
+      workspace: "API Workspace",
+      description: "Export captured requests to HAR 1.2 JSON.",
+      bgAction: null,
+      libFn: "TDMLib.exportHar",
+      capabilities: ["export", "har"],
+      requiredArgs: ["requests"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 3e3,
+      retryable: true,
+      maxResultChars: 16e3,
+      verifyStrategy: "har_version_1_2"
+    },
+    {
+      id: "network.import_har",
+      name: "Import HAR 1.2",
+      workspace: "API Workspace",
+      description: "Parse HAR 1.2 archive into request records.",
+      bgAction: null,
+      libFn: "TDMLib.importHar",
+      capabilities: ["import", "har"],
+      requiredArgs: ["har"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 3e3,
+      retryable: true,
+      maxResultChars: 16e3,
+      verifyStrategy: "array_returned"
+    },
+    {
+      id: "api.replay_in_tab",
+      name: "Replay Request In Tab",
+      workspace: "API Workspace",
+      description: "Execute a fetch call inside the target tab MAIN world using session context.",
+      bgAction: "executeInTab",
+      libFn: null,
+      capabilities: ["replay_api", "api_test"],
+      requiredArgs: ["tabId", "fetchArgs"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["hybrid", "ai"],
+      risk: "high",
+      mutatesState: true,
+      requiresApproval: true,
+      networkRequired: true,
+      adapterNeeded: false,
+      timeoutMs: 1e4,
+      retryable: false,
+      maxResultChars: 8e3,
+      verifyStrategy: "http_status_check"
+    },
+    {
+      id: "api.contract_validate",
+      name: "Validate OpenAPI Contract",
+      workspace: "API Workspace",
+      description: "Validate captured response schema against an OpenAPI specification.",
+      bgAction: null,
+      libFn: "TDMLib.contractValidate",
+      capabilities: ["contract", "schema_validation", "api_test"],
+      requiredArgs: ["spec", "request"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 3e3,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "errors_array_returned"
+    },
+    // ── Performance Lab ──
+    {
+      id: "perf.endpoint_stats",
+      name: "Endpoint Latency Percentiles",
+      workspace: "Performance Lab",
+      description: "Compute P50/P90/P95/P99 latency statistics per normalized endpoint.",
+      bgAction: null,
+      libFn: "TDMLib.endpointStats",
+      capabilities: ["performance", "slow", "latency", "perf_debug"],
+      requiredArgs: ["requests"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 2e3,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "stats_array_returned"
+    },
+    {
+      id: "perf.detect_regressions",
+      name: "Detect Latency Regressions",
+      workspace: "Performance Lab",
+      description: "Compare current endpoint metrics against a baseline to flag slowdowns.",
+      bgAction: null,
+      libFn: "TDMLib.detectRegressions",
+      capabilities: ["performance", "regression", "perf_debug"],
+      requiredArgs: ["baseline", "current"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 2e3,
+      retryable: true,
+      maxResultChars: 6e3,
+      verifyStrategy: "regressions_array_returned"
+    },
+    // ── Security Center ──
+    {
+      id: "security.audit_traffic",
+      name: "Passive Traffic Security Audit",
+      workspace: "Security Center",
+      description: "Scan captured requests for missing headers, cookie flags, CORS, secrets, JWTs, and stack traces.",
+      bgAction: null,
+      libFn: "TDMLib.securityAudit",
+      capabilities: ["security", "security_audit", "headers", "cookies", "jwt", "login_security"],
+      requiredArgs: ["requests"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 4e3,
+      retryable: true,
+      maxResultChars: 1e4,
+      verifyStrategy: "score_and_findings_present"
+    },
+    {
+      id: "security.check_headers",
+      name: "Check Security Headers",
+      workspace: "Security Center",
+      description: "Evaluate CSP/HSTS/X-Content-Type-Options/CORS/cookie flags on a response.",
+      bgAction: null,
+      libFn: "TDMLib.checkSecurityHeaders",
+      capabilities: ["security", "headers", "cookies", "cors"],
+      requiredArgs: ["request"],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 2e3,
+      retryable: true,
+      maxResultChars: 6e3,
+      verifyStrategy: "findings_array_returned"
+    },
+    // ── DOM Inspector, Page Audit & Automation Studio ──
+    {
+      id: "dom.action_map",
+      name: "Get All-Frame Action Map",
+      workspace: "Automation Studio",
+      description: "Collect interactive elements across top frame and iframes with real frameId and destructive flags.",
+      bgAction: "aiGetActionMap",
+      libFn: null,
+      capabilities: ["observe", "dom", "find", "grounding", "click"],
+      requiredArgs: ["tabId"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 5e3,
+      retryable: true,
+      maxResultChars: 12e3,
+      verifyStrategy: "items_array_returned"
+    },
+    {
+      id: "dom.query_elements",
+      name: "Query Elements Deep",
+      workspace: "DOM Inspector",
+      description: "Inspect inputs, buttons, dropdowns, checkboxes, images, broken images, tables, or links across Shadow DOM & iframes.",
+      bgAction: "operatorQueryElements",
+      libFn: null,
+      capabilities: ["dom", "inputs", "buttons", "dropdowns", "images", "broken_images", "tables", "inspect_form", "a11y", "login_debug"],
+      requiredArgs: ["tabId", "kind"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 6e3,
+      retryable: true,
+      maxResultChars: 12e3,
+      verifyStrategy: "data_object_present"
+    },
+    {
+      id: "dom.inspect_element",
+      name: "Inspect Element Details",
+      workspace: "DOM Inspector",
+      description: "Inspect attributes, ARIA, dataset, computed styles, and XPath of a matching element.",
+      bgAction: "operatorInspectElement",
+      libFn: null,
+      capabilities: ["inspect_element", "dom", "a11y"],
+      requiredArgs: ["tabId", "query"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 5e3,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "element_present"
+    },
+    {
+      id: "dom.element_action",
+      name: "Element Action (Click/Highlight/Focus)",
+      workspace: "Automation Studio",
+      description: "Execute click, highlight, or focus on a targeted element selector.",
+      bgAction: "operatorElementAction",
+      libFn: null,
+      capabilities: ["click", "highlight", "browser_action"],
+      requiredArgs: ["tabId", "op", "selector"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "medium",
+      mutatesState: true,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 6e3,
+      retryable: false,
+      maxResultChars: 6e3,
+      verifyStrategy: "dom_state_changed"
+    },
+    {
+      id: "dom.fill_field",
+      name: "Fill Form Field / ARIA Dropdown",
+      workspace: "Form Automation",
+      description: "Fill native inputs, textareas, selects, date pickers, and ARIA combobox/listbox controls with read-back verification.",
+      bgAction: "aiFillField",
+      libFn: null,
+      capabilities: ["fill", "select", "form_fill"],
+      requiredArgs: ["tabId", "fieldQuery", "value"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "medium",
+      mutatesState: true,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 6e3,
+      retryable: false,
+      maxResultChars: 4e3,
+      verifyStrategy: "dom_readback_verified"
+    },
+    {
+      id: "dom.toggle_check",
+      name: "Toggle Checkbox / Switch",
+      workspace: "Form Automation",
+      description: "Check, uncheck, or toggle a checkbox, radio, or ARIA switch.",
+      bgAction: "aiToggleCheck",
+      libFn: null,
+      capabilities: ["toggle_check", "check", "uncheck"],
+      requiredArgs: ["tabId", "query"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "medium",
+      mutatesState: true,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 5e3,
+      retryable: false,
+      maxResultChars: 2e3,
+      verifyStrategy: "checked_state_verified"
+    },
+    {
+      id: "dom.auto_fill",
+      name: "Auto-Fill Visible Forms",
+      workspace: "Form Automation",
+      description: "Populate visible non-secret form fields with context-aware sample data.",
+      bgAction: "autoFillForm",
+      libFn: null,
+      capabilities: ["form_fill", "auto_fill"],
+      requiredArgs: ["tabId"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "medium",
+      mutatesState: true,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 8e3,
+      retryable: false,
+      maxResultChars: 4e3,
+      verifyStrategy: "count_gt_zero"
+    },
+    {
+      id: "dom.scroll",
+      name: "Scroll Page / Container",
+      workspace: "Browser Navigation",
+      description: "SPA-aware scroll for document or largest scrollable container.",
+      bgAction: "aiScrollPage",
+      libFn: null,
+      capabilities: ["scroll", "navigation"],
+      requiredArgs: ["tabId"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 3e3,
+      retryable: true,
+      maxResultChars: 1e3,
+      verifyStrategy: "ok_true"
+    },
+    {
+      id: "dom.verify_page",
+      name: "Verify Text Across Frames",
+      workspace: "Automation Studio",
+      description: "Verify expected text exists in top frame or permitted iframes.",
+      bgAction: "aiVerifyPage",
+      libFn: null,
+      capabilities: ["verify", "functional_verification"],
+      requiredArgs: ["tabId", "text"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 5e3,
+      retryable: true,
+      maxResultChars: 2e3,
+      verifyStrategy: "result_found_boolean"
+    },
+    {
+      id: "dom.wait_ready",
+      name: "Wait For Tab Ready",
+      workspace: "Automation Studio",
+      description: "Wait for in-flight fetch/XHR idle and DOM mutation settle or target text.",
+      bgAction: "aiWaitForReady",
+      libFn: null,
+      capabilities: ["wait", "sync"],
+      requiredArgs: ["tabId"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 1e4,
+      retryable: true,
+      maxResultChars: 1e3,
+      verifyStrategy: "settled_true"
+    },
+    // ── Audits, Screenshots, Storage & Console ──
+    {
+      id: "audit.full_page",
+      name: "Full Page Audit",
+      workspace: "Page Auditing",
+      description: "Collect performance, security, accessibility, SEO, broken image, and error audit bundle.",
+      bgAction: "aiAuditPage",
+      libFn: null,
+      capabilities: ["page_audit", "a11y", "seo", "security_audit", "perf_debug", "broken_images"],
+      requiredArgs: ["tabId"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 12e3,
+      retryable: true,
+      maxResultChars: 16e3,
+      verifyStrategy: "audit_object_present"
+    },
+    {
+      id: "audit.qa_pipeline",
+      name: "Combined QA Pipeline",
+      workspace: "Page Auditing",
+      description: "Run recorded assertions plus full-stack audit scorecard.",
+      bgAction: "aiRunQaPipeline",
+      libFn: null,
+      capabilities: ["page_audit", "qa", "functional_verification"],
+      requiredArgs: ["tabId"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 35e3,
+      retryable: false,
+      maxResultChars: 16e3,
+      verifyStrategy: "assertions_array_returned"
+    },
+    {
+      id: "storage.get_tab",
+      name: "Inspect Tab Storage & Cookies",
+      workspace: "Storage Inspection",
+      description: "Read cookies, localStorage, and sessionStorage metadata for a tab.",
+      bgAction: "getTabStorage",
+      libFn: null,
+      capabilities: ["storage", "cookies", "storage_inspection"],
+      requiredArgs: ["tabId"],
+      permissions: ["cookies", "scripting", "activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 5e3,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "storage_object_present"
+    },
+    {
+      id: "media.screenshot",
+      name: "Capture Tab Screenshot",
+      workspace: "Screenshot Tools",
+      description: "Capture visible viewport screenshot of the target tab.",
+      bgAction: "captureScreenshot",
+      libFn: null,
+      capabilities: ["screenshot"],
+      requiredArgs: ["tabId"],
+      permissions: ["activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 8e3,
+      retryable: true,
+      maxResultChars: 2e3,
+      verifyStrategy: "data_url_present"
+    },
+    {
+      id: "console.exec_code",
+      name: "Execute JS/TS in Console",
+      workspace: "JS/TS Console",
+      description: "Run user-authorized JavaScript/TypeScript inside the active tab MAIN world.",
+      bgAction: "execConsoleCode",
+      libFn: null,
+      capabilities: ["console"],
+      requiredArgs: ["tabId", "code"],
+      permissions: ["scripting", "activeTab"],
+      modes: ["hybrid", "ai"],
+      risk: "high",
+      mutatesState: true,
+      requiresApproval: true,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 1e4,
+      retryable: false,
+      maxResultChars: 8e3,
+      verifyStrategy: "result_returned"
+    },
+    {
+      id: "nav.reload",
+      name: "Reload Tab",
+      workspace: "Browser Navigation",
+      description: "Reload the active or controlled browser tab.",
+      bgAction: "aiReloadTab",
+      libFn: null,
+      capabilities: ["navigation", "reload"],
+      requiredArgs: ["tabId"],
+      permissions: ["activeTab"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "medium",
+      mutatesState: true,
+      requiresApproval: false,
+      networkRequired: true,
+      adapterNeeded: false,
+      timeoutMs: 1e4,
+      retryable: false,
+      maxResultChars: 1e3,
+      verifyStrategy: "url_present"
+    },
+    {
+      id: "playbooks.store",
+      name: "Saved Playbooks Store",
+      workspace: "STARAGENT",
+      description: "List, save, and run reusable multi-step Star Agent playbooks.",
+      bgAction: null,
+      libFn: "TDM_AI_OP.createPlaybookStore",
+      capabilities: ["playbooks"],
+      requiredArgs: [],
+      permissions: ["storage"],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: false,
+      timeoutMs: 1e3,
+      retryable: true,
+      maxResultChars: 4e3,
+      verifyStrategy: "array_returned"
+    },
+    {
+      id: "external.data_tool",
+      name: "Authorized External Data Tool",
+      workspace: "STARAGENT",
+      description: "Execute a registered zero-key/optional connector from api-connector-registry.js.",
+      bgAction: "executeDataTool",
+      libFn: null,
+      capabilities: ["external_data"],
+      requiredArgs: ["tool", "query"],
+      permissions: ["network"],
+      modes: ["hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: true,
+      adapterNeeded: false,
+      timeoutMs: 1e4,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "text_present"
+    },
+    // ── UI-only workspace views explicitly marked as needing an adapter ──
+    {
+      id: "toolbox.formatter_ui",
+      name: "Developer Toolbox Utilities",
+      workspace: "Developer Toolbox",
+      description: "22 local format/encode/decode utilities (available via TDMLib functions or toolbox UI panel).",
+      bgAction: null,
+      libFn: "TDMLib",
+      capabilities: ["toolbox"],
+      requiredArgs: [],
+      permissions: [],
+      modes: ["offline", "hybrid", "ai"],
+      risk: "low",
+      mutatesState: false,
+      requiresApproval: false,
+      networkRequired: false,
+      adapterNeeded: true,
+      timeoutMs: 2e3,
+      retryable: true,
+      maxResultChars: 8e3,
+      verifyStrategy: "output_present"
+    }
+  ]);
+  var TOOL_MAP = new Map(TOOL_REGISTRY.map((t) => [t.id, t]));
+  function getTool(toolId) {
+    return TOOL_MAP.get(String(toolId || "")) || null;
+  }
+  function validateToolCall(toolId, args = {}, ctx = {}) {
+    const tool = getTool(toolId);
+    if (!tool) {
+      return { ok: false, allowed: false, requiresApproval: false, reason: `Unregistered tool: "${toolId}"` };
+    }
+    const mode = ctx.mode || "hybrid";
+    if (!tool.modes.includes(mode)) {
+      return { ok: false, allowed: false, requiresApproval: false, reason: `Tool "${tool.id}" is not allowed in "${mode}" mode` };
+    }
+    if (ctx.noNetwork && tool.networkRequired) {
+      return { ok: false, allowed: false, requiresApproval: false, reason: `Tool "${tool.id}" requires network access (blocked by noNetwork policy)` };
+    }
+    if (Array.isArray(ctx.grantedPermissions)) {
+      const missing = tool.permissions.filter((p) => !ctx.grantedPermissions?.includes(p));
+      if (missing.length) {
+        return { ok: false, allowed: false, requiresApproval: false, reason: `Missing permission(s) for "${tool.id}": ${missing.join(", ")}` };
+      }
+    }
+    for (const key of tool.requiredArgs) {
+      if (args?.[key] === void 0 || args?.[key] === null || args?.[key] === "") {
+        return { ok: false, allowed: false, requiresApproval: false, reason: `Tool "${tool.id}" missing required argument "${key}"` };
+      }
+    }
+    const requiresApproval = tool.requiresApproval && !ctx.autoApproveHighRisk;
+    return { ok: true, allowed: true, requiresApproval, risk: tool.risk, tool };
+  }
+
+  // src/agent/tool-selector.js
+  function selectToolsForGoal(ctx = {}) {
+    const goal = String(ctx.goal || "").toLowerCase();
+    const intent = ctx.intentDecision?.intent || "unknown";
+    const mode = ctx.mode || "hybrid";
+    const noNetwork = Boolean(ctx.noNetwork);
+    let candidateIds = [];
+    if (intent === "security_audit" || /\b(?:security|vulnerabilit|owasp|xss|csrf|cors|header)\b/.test(goal)) {
+      candidateIds = ["network.get_apis", "security.audit_traffic"];
+      if (/\b(?:headers?|cookies?|cors|csp|hsts)\b/.test(goal)) candidateIds.push("security.check_headers");
+      if (/\b(?:page|site|app|tab)\b/.test(goal)) candidateIds.push("audit.full_page");
+    } else if (/\bwhy\b.*\blogin\b.*\bfail|\blogin\b.*\bfailing\b/.test(goal)) {
+      candidateIds = ["network.get_apis", "dom.query_elements", "network.compare_requests"];
+    } else if (/\bwhy\b.*\bslow\b|\bperformance\b|\blatency\b|\bregression\b/.test(goal)) {
+      candidateIds = ["network.get_apis", "perf.endpoint_stats", "perf.detect_regressions", "audit.full_page"];
+    } else if (intent === "network_inspection") {
+      candidateIds = ["network.get_apis"];
+      if (/\b(?:slow|latency|p95|p99)\b/.test(goal)) candidateIds.push("perf.endpoint_stats");
+      if (/\b(?:diff|compare)\b/.test(goal)) candidateIds.push("network.compare_requests");
+    } else if (intent === "page_audit") {
+      candidateIds = ["audit.full_page", "network.get_apis"];
+    } else if (intent === "broken_images") {
+      candidateIds = ["dom.query_elements"];
+    } else if (intent === "screenshot") {
+      candidateIds = ["media.screenshot"];
+    } else if (intent === "storage_inspection") {
+      candidateIds = ["storage.get_tab"];
+    } else if (intent === "toggle_check") {
+      candidateIds = ["dom.toggle_check"];
+    } else if (intent === "form_fill") {
+      candidateIds = ["dom.query_elements", "dom.fill_field"];
+    } else if (intent === "inspect_form") {
+      candidateIds = ["dom.query_elements"];
+    } else if (intent === "functional_verification") {
+      candidateIds = ["dom.verify_page", "network.get_apis"];
+    } else if (intent === "navigation" && /\b(?:reload|refresh)\b/.test(goal)) {
+      candidateIds = ["nav.reload"];
+    } else if (/\b(?:har)\b/.test(goal)) {
+      candidateIds = ["network.get_apis", "network.export_har"];
+    } else if (/\b(?:click|press|tap|open)\b/.test(goal)) {
+      candidateIds = ["dom.action_map", "dom.element_action"];
+    } else if (/\bscroll\b/.test(goal)) {
+      candidateIds = ["dom.scroll"];
+    } else if (/\b(?:find|inspect)\b/.test(goal)) {
+      candidateIds = ["dom.action_map", "dom.inspect_element"];
+    }
+    const allowed = [];
+    const denied = [];
+    for (const id of [...new Set(candidateIds)]) {
+      const tool = TOOL_REGISTRY.find((t) => t.id === id);
+      if (!tool) {
+        denied.push({ id, reason: "Unregistered tool" });
+        continue;
+      }
+      const stubArgs = Object.fromEntries(tool.requiredArgs.map((k) => [k, "__present__"]));
+      const check = validateToolCall(id, stubArgs, {
+        mode,
+        noNetwork,
+        grantedPermissions: ctx.grantedPermissions
+      });
+      if (check.allowed) allowed.push(tool);
+      else denied.push({ id, reason: check.reason || "Denied by policy" });
+    }
+    const readOnly = allowed.filter((t) => !t.mutatesState);
+    const mutating = allowed.filter((t) => t.mutatesState);
+    const needsAi = mode !== "offline" && Boolean(ctx.aiAvailable) && (allowed.length === 0 || Boolean(ctx.intentDecision?.intent === "unknown") || /\bexplain\b|\bwhy\b|\bsuggest\b|\banalyze\b/.test(goal));
+    return {
+      tools: allowed,
+      parallelReadOnly: readOnly.map((t) => t.id),
+      sequentialMutating: mutating.map((t) => t.id),
+      denied,
+      needsAi,
+      missingCapturedData: allowed.some((t) => t.id === "network.get_apis") && ctx.hasCapturedApis === false
+    };
+  }
+
+  // src/agent/task-planner.js
+  function buildTaskPlan(cfg) {
+    const goal = String(cfg.goal || "").trim();
+    const mode = cfg.mode || "hybrid";
+    const sel = cfg.selectedTools || { tools: [], parallelReadOnly: [], sequentialMutating: [], needsAi: false };
+    const clauses = Array.isArray(cfg.intentDecision?.clauses) ? cfg.intentDecision.clauses : [];
+    const steps = [];
+    let seq = 0;
+    const nextId = () => `step_${++seq}`;
+    const readIds = sel.parallelReadOnly || [];
+    const readStepIds = [];
+    for (const toolId of readIds) {
+      const id = nextId();
+      readStepIds.push(id);
+      steps.push({
+        id,
+        toolId,
+        kind: "tool",
+        mutatesState: false,
+        parallelGroup: readIds.length > 1 ? "gather_evidence" : null,
+        dependsOn: [],
+        condition: null,
+        status: "pending"
+      });
+    }
+    let lastDep = readStepIds.length ? [...readStepIds] : [];
+    for (const toolId of sel.sequentialMutating || []) {
+      const id = nextId();
+      const isConditionalSubmit = Boolean(cfg.intentDecision?.condition) && /\bsubmit\b/i.test(goal);
+      steps.push({
+        id,
+        toolId,
+        kind: "tool",
+        mutatesState: true,
+        parallelGroup: null,
+        dependsOn: lastDep,
+        condition: isConditionalSubmit ? cfg.intentDecision?.condition : null,
+        status: "pending"
+      });
+      lastDep = [id];
+    }
+    if (sel.needsAi && mode !== "offline") {
+      steps.push({
+        id: nextId(),
+        toolId: "ai.reason",
+        kind: "ai_reasoning",
+        mutatesState: false,
+        parallelGroup: null,
+        dependsOn: lastDep,
+        condition: null,
+        status: "pending"
+      });
+    }
+    const skippedNegated = clauses.filter((c) => c && c.negated).map((c) => c.text);
+    return {
+      goal,
+      mode,
+      steps,
+      skippedNegated,
+      hasParallelGroup: readIds.length > 1,
+      verificationRequired: true
+    };
+  }
+
+  // src/chatbot/anime-mascot.js
+  var MASCOT_CSS = `
+.tdm-mascot-wrap {
+  position: fixed; right: 20px; bottom: 20px; z-index: 2147483646;
+  width: 74px; height: 84px; pointer-events: none;
+  perspective: 420px; display: none; flex-direction: column; align-items: center;
+  user-select: none;
+}
+.tdm-mascot-wrap.enabled { display: flex; }
+.tdm-mascot-stage {
+  width: 64px; height: 68px; transform-style: preserve-3d;
+  animation: tdmFloat 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
+}
+.tdm-mascot-shadow {
+  width: 34px; height: 7px; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.55), transparent 72%);
+  animation: tdmShadow 2.6s ease-in-out infinite;
+}
+.tdm-mascot-bubble {
+  position: absolute; top: -22px; right: 0;
+  padding: 2px 7px; border-radius: 999px;
+  font: 700 10px/1.3 system-ui, sans-serif;
+  background: rgba(15, 23, 42, 0.9); color: #e0f2fe;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  white-space: nowrap; opacity: 0; transform: translateY(4px) scale(0.9);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+.tdm-mascot-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+.tdm-mascot-wrap.mood-angry .tdm-mascot-bubble { color: #fecaca; border-color: rgba(248, 113, 113, 0.7); }
+.tdm-mascot-wrap.mood-funny .tdm-mascot-bubble { color: #fde68a; border-color: rgba(251, 191, 36, 0.7); }
+
+/* Action keyframes (GPU transform/opacity only) */
+.tdm-mascot-stage.act-click { animation: tdmHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-scroll { animation: tdmTiltGlide 520ms ease-out; }
+.tdm-mascot-stage.act-zoom { animation: tdmSquishStretch 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tdm-mascot-stage.act-navigate { animation: tdmDashWave 580ms ease-in-out; }
+.tdm-mascot-stage.act-select { animation: tdmSparkleNod 460ms ease-out; }
+.tdm-mascot-stage.act-success { animation: tdmHop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-error { animation: tdmAngryShake 460ms ease-in-out; }
+
+@keyframes tdmFloat {
+  0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(4deg); }
+  50% { transform: translateY(-7px) rotateY(8deg) rotateX(-3deg); }
+}
+@keyframes tdmShadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.65; }
+  50% { transform: scaleX(0.78); opacity: 0.35; }
+}
+@keyframes tdmHop {
+  0% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(4px) scale(1.12, 0.86); }
+  55% { transform: translateY(-20px) rotateY(22deg) scale(0.92, 1.1); }
+  100% { transform: translateY(0) rotateY(0) scale(1, 1); }
+}
+@keyframes tdmTiltGlide {
+  0% { transform: rotateZ(0) rotateY(0); }
+  35% { transform: rotateZ(-14deg) rotateY(-28deg) translateY(-6px); }
+  70% { transform: rotateZ(12deg) rotateY(24deg) translateY(-3px); }
+  100% { transform: rotateZ(0) rotateY(0); }
+}
+@keyframes tdmSquishStretch {
+  0% { transform: scale(1, 1) rotateX(0); }
+  30% { transform: scale(1.26, 0.72) rotateX(18deg); }
+  65% { transform: scale(0.84, 1.24) rotateX(-12deg) translateY(-10px); }
+  100% { transform: scale(1, 1) rotateX(0); }
+}
+@keyframes tdmDashWave {
+  0% { transform: translateX(0) rotateZ(0); }
+  35% { transform: translateX(18px) rotateY(-35deg) rotateZ(10deg); }
+  65% { transform: translateX(-12px) rotateY(30deg) rotateZ(-8deg); }
+  100% { transform: translateX(0) rotateZ(0); }
+}
+@keyframes tdmSparkleNod {
+  0%, 100% { transform: rotateX(0) translateY(0); }
+  35% { transform: rotateX(22deg) translateY(-5px) scale(1.06); }
+  70% { transform: rotateX(-10deg) translateY(-2px); }
+}
+@keyframes tdmAngryShake {
+  0%, 100% { transform: translateX(0) rotateZ(0); }
+  15%, 45%, 75% { transform: translateX(-7px) rotateZ(-8deg) scale(1.06); }
+  30%, 60%, 90% { transform: translateX(7px) rotateZ(8deg) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tdm-mascot-stage, .tdm-mascot-shadow { animation: none !important; }
+}
+`;
+  function buildMascotSvg(mood = "cute") {
+    const accent = mood === "angry" ? "#ef4444" : mood === "funny" ? "#f59e0b" : "#38bdf8";
+    const cheek = mood === "angry" ? "#f87171" : "#fb7185";
+    const brows = mood === "angry" ? '<path d="M20 27 L29 31 M44 27 L35 31" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>' : mood === "funny" ? '<path d="M20 26 Q25 22 29 27 M35 28 Q40 23 44 27" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>' : "";
+    const eyes = mood === "funny" ? '<circle cx="24.5" cy="34" r="5" fill="#0f172a"/><circle cx="39.5" cy="34" r="3.8" fill="#0f172a"/><circle cx="26" cy="32.5" r="1.8" fill="#fff"/><circle cx="40.5" cy="32.8" r="1.3" fill="#fff"/>' : '<ellipse cx="24.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><ellipse cx="39.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><circle cx="25.8" cy="32.3" r="1.5" fill="#fff"/><circle cx="40.8" cy="32.3" r="1.5" fill="#fff"/>';
+    const mouth = mood === "angry" ? '<path d="M26 44 Q32 39 38 44" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>' : mood === "funny" ? '<ellipse cx="32" cy="43" rx="4.5" ry="5" fill="#0f172a"/><ellipse cx="32" cy="45.2" rx="2.6" ry="1.8" fill="#fb7185"/>' : '<path d="M27 42 Q32 47 37 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>';
+    const puff = mood === "angry" ? '<path d="M51 14 L54 10 L55 15 L60 15 L56 18 L59 22 L54 20 L51 23 L51 19 L47 17 Z" fill="#ef4444" opacity="0.92"/>' : mood === "funny" ? '<circle cx="52" cy="14" r="2.2" fill="#facc15"/><circle cx="11" cy="16" r="1.8" fill="#38bdf8"/>' : '<circle cx="51" cy="15" r="2" fill="#7dd3fc" opacity="0.9"/>';
+    return `<svg viewBox="0 0 64 68" width="64" height="68" aria-hidden="true">
+    <defs>
+      <radialGradient id="tdmHead3d" cx="35%" cy="28%" r="72%">
+        <stop offset="0%" stop-color="#f8fafc"/>
+        <stop offset="55%" stop-color="#e2e8f0"/>
+        <stop offset="100%" stop-color="#94a3b8"/>
+      </radialGradient>
+      <linearGradient id="tdmBody3d" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${accent}"/>
+        <stop offset="100%" stop-color="#1e293b"/>
+      </linearGradient>
+    </defs>
+    <!-- Floating Star Antenna -->
+    <line x1="32" y1="15" x2="32" y2="7" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="32" cy="5.5" r="3.4" fill="${accent}"/>
+    <!-- Side Headset Ears -->
+    <ellipse cx="10.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
+    <ellipse cx="53.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
+    <!-- Chibi Body -->
+    <ellipse cx="32" cy="58" rx="14" ry="8.5" fill="url(#tdmBody3d)"/>
+    <!-- 3D Shaded Head -->
+    <ellipse cx="32" cy="34" rx="21" ry="18.5" fill="url(#tdmHead3d)" stroke="rgba(15,23,42,0.22)" stroke-width="1"/>
+    <!-- Glossy Top Highlight -->
+    <ellipse cx="25" cy="21" rx="8" ry="3.2" fill="#ffffff" opacity="0.65"/>
+    <!-- Visor Blush & Face -->
+    <ellipse cx="18.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
+    <ellipse cx="45.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
+    ${brows}${eyes}${mouth}${puff}
+  </svg>`;
+  }
+  var ACTION_REACTIONS = {
+    idle: { mood: "cute", text: "Ready!" },
+    click: { mood: "cute", text: "Boop!" },
+    scroll: { mood: "cute", text: "Weeee~" },
+    zoom: { mood: "funny", text: "WHOA!" },
+    navigate: { mood: "funny", text: "Zooming!" },
+    select: { mood: "cute", text: "Ooh shiny!" },
+    success: { mood: "cute", text: "Nice!" },
+    error: { mood: "angry", text: "Grrr!" }
+  };
+  function createAnimeMascot(shadowRoot) {
+    const style = document.createElement("style");
+    style.textContent = MASCOT_CSS;
+    shadowRoot.appendChild(style);
+    const wrap = document.createElement("div");
+    wrap.className = "tdm-mascot-wrap";
+    wrap.setAttribute("aria-hidden", "true");
+    const bubble = document.createElement("div");
+    bubble.className = "tdm-mascot-bubble";
+    const stage = document.createElement("div");
+    stage.className = "tdm-mascot-stage";
+    stage.innerHTML = buildMascotSvg("cute");
+    const shadowEl = document.createElement("div");
+    shadowEl.className = "tdm-mascot-shadow";
+    wrap.appendChild(bubble);
+    wrap.appendChild(stage);
+    wrap.appendChild(shadowEl);
+    shadowRoot.appendChild(wrap);
+    let enabled = false;
+    let preferredMood = "auto";
+    let hideTimer = null;
+    let actTimer = null;
+    function setEnabled(on) {
+      enabled = Boolean(on);
+      wrap.classList.toggle("enabled", enabled);
+    }
+    function setMood(mood) {
+      preferredMood = mood === "cute" || mood === "funny" || mood === "angry" ? mood : "auto";
+      const renderMood = preferredMood === "auto" ? "cute" : preferredMood;
+      stage.innerHTML = buildMascotSvg(renderMood);
+    }
+    function react(action, customText = "") {
+      if (!enabled) return;
+      const preset = ACTION_REACTIONS[action] || ACTION_REACTIONS.click;
+      const mood = preferredMood === "auto" ? preset.mood : preferredMood;
+      wrap.className = `tdm-mascot-wrap enabled mood-${mood}`;
+      stage.innerHTML = buildMascotSvg(mood);
+      stage.className = "tdm-mascot-stage";
+      void stage.offsetWidth;
+      stage.classList.add(`act-${action}`);
+      bubble.textContent = customText || preset.text;
+      bubble.classList.add("show");
+      clearTimeout(actTimer);
+      clearTimeout(hideTimer);
+      actTimer = setTimeout(() => {
+        stage.className = "tdm-mascot-stage";
+      }, 580);
+      hideTimer = setTimeout(() => {
+        bubble.classList.remove("show");
+      }, 1100);
+    }
+    return { setEnabled, setMood, react, isEnabled: () => enabled };
   }
 
   // src/chatbot-widget.js
@@ -2810,6 +3997,8 @@ ${lines.join("\n")}`);
       dailyLimit: 2e3,
       voicePauseSec: 0.7,
       executionMode: "hybrid",
+      liveAnimations: false,
+      mascotMood: "auto",
       stt: {
         mode: "auto",
         provider: "groq",
@@ -3777,6 +4966,39 @@ ${lines.join("\n")}`);
             border-radius: 999px; padding: 2px 7px; font-size: 0.65rem; font-weight: 700; cursor: pointer; outline: none;
         }
         .gcb-font-select:hover, .gcb-font-select:focus { border-color: var(--gcb-primary); color: #fff; }
+        /* Live Minimal Request \u2192 Response Pipeline Trace Strip */
+        .gcb-trace-strip {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+            margin: 2px 0 4px 36px; padding: 4px 8px; border-radius: 999px;
+            background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.18);
+            font-size: 0.62rem; line-height: 1.2; color: #94a3b8;
+            animation: gcbTraceIn 160ms ease-out;
+            width: fit-content; max-width: calc(100% - 44px);
+        }
+        .gcb-trace-step {
+            display: inline-flex; align-items: center; gap: 3px;
+            padding: 1px 6px; border-radius: 999px;
+            background: rgba(148, 163, 184, 0.08);
+            transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+        }
+        .gcb-trace-step .gcb-trace-dot {
+            width: 5px; height: 5px; border-radius: 50%; background: #64748b;
+        }
+        .gcb-trace-step.active { color: #e0f2fe; background: rgba(56, 189, 248, 0.18); }
+        .gcb-trace-step.active .gcb-trace-dot { background: var(--gcb-primary); animation: gcbTracePulse 900ms ease-in-out infinite; }
+        .gcb-trace-step.done { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+        .gcb-trace-step.done .gcb-trace-dot { background: #22c55e; }
+        .gcb-trace-step.warn { color: #fde68a; background: rgba(245, 158, 11, 0.15); }
+        .gcb-trace-step.warn .gcb-trace-dot { background: #f59e0b; }
+        .gcb-trace-step.err { color: #fca5a5; background: rgba(239, 68, 68, 0.15); }
+        .gcb-trace-step.err .gcb-trace-dot { background: #ef4444; }
+        .gcb-trace-sep { opacity: 0.4; font-size: 0.58rem; }
+        .gcb-trace-ms { margin-left: 4px; font-variant-numeric: tabular-nums; opacity: 0.78; color: #cbd5e1; }
+        @keyframes gcbTracePulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.55; } }
+        @keyframes gcbTraceIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) {
+            .gcb-trace-strip, .gcb-trace-step.active .gcb-trace-dot { animation: none !important; }
+        }
         .gcb-panel.docked {
             top: 0; bottom: 0; right: 0; height: 100dvh; max-height: 100dvh;
             width: clamp(340px, 34vw, 560px); border-radius: 0; border-right: none; border-top: none; border-bottom: none;
@@ -4791,6 +6013,13 @@ ${lines.join("\n")}`);
                     <option value="ai">\u{1F9E0} AI</option>
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local \xB7 0 tok</span>
+                <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u2728 Anim</button>
+                <select class="gcb-font-select" id="gcbMascotMood" title="Anime mascot mood: Auto, Cute, Funny, or Angry" aria-label="Anime mascot mood" style="display:none">
+                    <option value="auto">\u{1F3AD} Auto</option>
+                    <option value="cute">\u{1F338} Cute</option>
+                    <option value="funny">\u{1F61C} Funny</option>
+                    <option value="angry">\u{1F4A2} Angry</option>
+                </select>
                 <button class="gcb-usage-pill" id="gcbBuildPill" type="button" title="Build ${BUILD_INFO.builtAt} \u2014 Click to reload extension" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u21BB ${BUILD_INFO.builtShort}</button>
                 <span class="gcb-usage-pill" id="gcbBarTok">\u{1F512} LOCAL</span>
             </div>
@@ -5228,6 +6457,52 @@ ${lines.join("\n")}`);
     const buildPillBtn = $("gcbBuildPill");
     const fontSelect = $("gcbFontSizeSelect");
     const execModeSelect = $("gcbExecModeSelect");
+    const animeMascot = createAnimeMascot(shadow);
+    const animToggleBtn = $("gcbAnimToggle");
+    const mascotMoodSelect = $("gcbMascotMood");
+    const syncMascotUi = () => {
+      const on = Boolean(config.liveAnimations);
+      animeMascot.setEnabled(on);
+      animeMascot.setMood(config.mascotMood || "auto");
+      if (animToggleBtn) {
+        animToggleBtn.setAttribute("aria-pressed", String(on));
+        animToggleBtn.textContent = on ? "\u2728 Anim ON" : "\u2728 Anim";
+        animToggleBtn.style.borderColor = on ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.28)";
+      }
+      if (mascotMoodSelect) {
+        mascotMoodSelect.style.display = on ? "" : "none";
+        mascotMoodSelect.value = config.mascotMood || "auto";
+      }
+    };
+    animToggleBtn?.addEventListener("click", () => {
+      config.liveAnimations = !config.liveAnimations;
+      syncMascotUi();
+      saveConfig();
+      if (config.liveAnimations) animeMascot.react("success", "Hi! Ready!");
+    });
+    mascotMoodSelect?.addEventListener("change", () => {
+      config.mascotMood = mascotMoodSelect.value || "auto";
+      syncMascotUi();
+      saveConfig();
+      animeMascot.react(config.mascotMood === "angry" ? "error" : config.mascotMood === "funny" ? "zoom" : "click");
+    });
+    let _mascotScrollAt = 0;
+    document.addEventListener("click", () => animeMascot.react("click"), true);
+    document.addEventListener("selectionchange", () => {
+      const txt = String(window.getSelection?.() || "").trim();
+      if (txt.length > 2) animeMascot.react("select");
+    });
+    window.addEventListener("scroll", () => {
+      const now = Date.now();
+      if (now - _mascotScrollAt > 900) {
+        _mascotScrollAt = now;
+        animeMascot.react("scroll");
+      }
+    }, { passive: true, capture: true });
+    window.addEventListener("resize", () => animeMascot.react("zoom"), { passive: true });
+    window.addEventListener("hashchange", () => animeMascot.react("navigate"), { passive: true });
+    window.addEventListener("popstate", () => animeMascot.react("navigate"), { passive: true });
+    syncMascotUi();
     if (execModeSelect) {
       execModeSelect.value = normalizeExecMode(config.executionMode);
       execModeSelect.addEventListener("change", () => {
@@ -6323,6 +7598,60 @@ ${lines.join("\n")}`);
       return id;
     }
     let procHudTimer = null;
+    function createLiveTrace(initialStages = ["Intent", "Route", "Tools", "Verify"]) {
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const streamEl = activeMessagesEl();
+      const strip = document.createElement("div");
+      strip.className = "gcb-trace-strip";
+      strip.setAttribute("role", "status");
+      strip.setAttribute("aria-live", "polite");
+      const nodes = /* @__PURE__ */ new Map();
+      initialStages.forEach((name, idx) => {
+        if (idx > 0) {
+          const sep = document.createElement("span");
+          sep.className = "gcb-trace-sep";
+          sep.textContent = "\u203A";
+          strip.appendChild(sep);
+        }
+        const pill = document.createElement("span");
+        pill.className = "gcb-trace-step";
+        const dot = document.createElement("span");
+        dot.className = "gcb-trace-dot";
+        const txt = document.createElement("span");
+        txt.textContent = name;
+        pill.appendChild(dot);
+        pill.appendChild(txt);
+        strip.appendChild(pill);
+        nodes.set(name, { pill, txt });
+      });
+      const msEl = document.createElement("span");
+      msEl.className = "gcb-trace-ms";
+      msEl.textContent = "0ms";
+      strip.appendChild(msEl);
+      if (streamEl) {
+        streamEl.appendChild(strip);
+        streamEl.scrollTop = streamEl.scrollHeight;
+      }
+      const elapsed = () => Math.max(0, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0));
+      return {
+        set(stage, state = "active", labelOverride = "") {
+          const entry = nodes.get(stage);
+          if (entry) {
+            entry.pill.className = `gcb-trace-step ${state}`;
+            if (labelOverride) entry.txt.textContent = labelOverride;
+          }
+          msEl.textContent = `${elapsed()}ms`;
+        },
+        finish(ok = true, suffix = "") {
+          for (const [, entry] of nodes) {
+            if (entry.pill.classList.contains("active")) {
+              entry.pill.className = `gcb-trace-step ${ok ? "done" : "warn"}`;
+            }
+          }
+          msEl.textContent = `${elapsed()}ms${suffix ? ` \xB7 ${suffix}` : ""}`;
+        }
+      };
+    }
     function clearProcessHud() {
       if (procHudTimer) {
         clearInterval(procHudTimer);
@@ -6989,11 +8318,68 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
       }
       const userExecMode = normalizeExecMode(config.executionMode);
       if (execModeSelect && execModeSelect.value !== userExecMode) execModeSelect.value = userExecMode;
-      const intentDecision = !bypassTokenWarn && !pendingClickConfirm?.choices?.length ? routeLocalIntent(rawMsg, { mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false }) : null;
+      const unified = !bypassTokenWarn && !pendingClickConfirm?.choices?.length ? resolveVoiceAndChatInput(rawMsg, { isVoice: isVoiceListening, mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false }) : null;
+      if (unified?.input) rawMsg = unified.input;
+      const intentDecision = unified?.decision || null;
+      const sharedAgentMem = createSessionMemory();
+      const opTabIdForMem = getOperatorTabId();
+      const loadedMem = opTabIdForMem != null ? await sharedAgentMem.load(opTabIdForMem).catch(() => null) : null;
       if (intentDecision?.negated) {
         userInput.value = "";
         addMsg("user", rawMsg);
         addMsg("assistant", `\u{1F6E1}\uFE0F **Skipped execution:** detected negation (*"${rawMsg}"*). Clarify what you'd like me to do instead. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        return;
+      }
+      if (intentDecision?.hasNegatedClause && intentDecision.intent === "inspect_form") {
+        const tabId = getOperatorTabId();
+        userInput.value = "";
+        setAiIndicator("local", "Local Form Inspect \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const inpRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "inputs" }).catch(() => null);
+        const items = inpRes?.ok && Array.isArray(inpRes.data?.items) ? inpRes.data.items : [];
+        const lines = items.slice(0, 15).map((f) => `- <${f.tag}${f.type ? ` type="${f.type}"` : ""}> **${f.label || f.name || f.selector}** = \`${redactSecretValue(f.value, f)}\``);
+        addMsg("assistant", `\u{1F6E1}\uFE0F **Respected negation** (did not submit/click).
+**Form Inspection (${items.length} field(s)):**
+${lines.join("\n") || "No visible fields found."} *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        return;
+      }
+      if (intentDecision?.entities?.refersToLastElement && loadedMem?.selectedElement?.selector && userExecMode !== "ai") {
+        const elMem = loadedMem.selectedElement;
+        const policy = validateAction({ type: "clickSelector", selector: elMem.selector, text: elMem.text || "", isDestructive: elMem.isDestructive });
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        if (!policy.allowed || policy.requiresApproval) {
+          appendConfirmClickCard([elMem], opTabIdForMem, elMem.text || elMem.selector);
+          addMsg("assistant", `\u{1F512} Approval required before clicking remembered element **${elMem.text || elMem.selector}**.`);
+          return;
+        }
+        const cRes = await sendBg({ action: "operatorElementAction", tabId: opTabIdForMem, op: "click", selector: elMem.selector });
+        addMsg("assistant", cRes?.ok ? `\u2705 Clicked remembered element **${elMem.text || elMem.selector}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Could not click remembered element: ${cRes?.error || "failed"}`);
+        return;
+      }
+      if (intentDecision?.intent === "recover_resume") {
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        if (loadedMem?.lastFailedApi) {
+          addMsg("assistant", `\u{1F504} **Last recorded failure:** \`${loadedMem.lastFailedApi.method} ${loadedMem.lastFailedApi.url}\` \u2192 **${loadedMem.lastFailedApi.statusCode ?? "ERR"}** (${loadedMem.lastFailedApi.error || "no detail"}).
+Provide the corrected value or switch to **\u26A1 Auto** for AI-assisted recovery. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        } else {
+          addMsg("assistant", `\u2139\uFE0F No failed step is recorded in current tab memory. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        }
+        return;
+      }
+      if (intentDecision?.intent === "conditional_submit" && intentDecision.condition) {
+        const tabId = getOperatorTabId();
+        userInput.value = "";
+        addMsg("user", rawMsg);
+        const inpRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "inputs" }).catch(() => null);
+        const snap = buildSemanticSnapshot({ inputs: inpRes?.ok && Array.isArray(inpRes.data?.items) ? inpRes.data.items : [] });
+        const cond = evaluateStepCondition(intentDecision.condition, snap);
+        if (!cond.ok) {
+          addMsg("assistant", `\u23F8\uFE0F **Submission blocked:** ${cond.reason}. Fix the highlighted fields first. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+          return;
+        }
+        addMsg("assistant", `\u2705 **All visible required fields appear valid.** Please confirm submit in the page or via a confirmation card before mutating state. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
         return;
       }
       const skipLocalWaterfall = userExecMode === "ai" && intentDecision?.source !== "exact";
@@ -7003,9 +8389,15 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
         userInput.value = "";
         setAiIndicator("local", "Local Security Audit \xB7 0 tok");
         addMsg("user", rawMsg);
+        const secTrace = createLiveTrace(["Intent", "Route", "Tools", "Verify"]);
+        secTrace.set("Intent", "done", apiFilter ? `security:${apiFilter}` : "security_audit");
+        secTrace.set("Route", "done", "Offline \xB7 0 tok");
+        secTrace.set("Tools", "active", "getAPIs");
         showProcessHud("SEC", apiFilter ? `Scanning captured "${apiFilter}" traffic\u2026` : "Running passive security audit\u2026");
         const apiRes = await sendBg({ action: "getAPIs", tabId, sinceSeq: 0 }).catch(() => null);
         const allReqs = apiRes?.ok && Array.isArray(apiRes.requests) ? apiRes.requests : [];
+        secTrace.set("Tools", "done", `APIs:${allReqs.length}`);
+        secTrace.set("Verify", "active");
         const filtered = apiFilter ? allReqs.filter((r) => `${r.url || ""} ${r.method || ""} ${JSON.stringify(r.requestBody || "")}`.toLowerCase().includes(apiFilter)) : allReqs;
         const targetReqs = filtered.length ? filtered : allReqs;
         let pageFindings = "";
@@ -7036,6 +8428,7 @@ ${filterNote}. *Note: passive traffic analysis flags potential weaknesses that s
         const body = findings.length ? findings.slice(0, 12).map((f) => `- **[${String(f.severity || "info").toUpperCase()}]** ${f.title || f.rule || "Finding"}${f.url ? ` \u2014 \`${String(f.url).slice(0, 80)}\`` : ""}${f.evidence ? ` *(evidence: \`${String(f.evidence).slice(0, 60)}\`)*` : ""}`).join("\n") : "\u2705 No obvious passive issues flagged in the analyzed traffic.";
         addMsg("assistant", `${header}
 ${body}${pageFindings}`);
+        secTrace.finish(true, `${findings.length} finding${findings.length === 1 ? "" : "s"}`);
         return;
       }
       if (pendingClickConfirm?.choices?.length) {
@@ -7094,6 +8487,11 @@ ${body}${pageFindings}`);
         return;
       }
       if (!skipLocalWaterfall && !bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
+        const pol = validateAction({ type: "fill", fieldQuery: "auto_fill_form", value: "[sample]" });
+        if (!pol.allowed) {
+          addMsg("assistant", `\u{1F6D1} Blocked: ${pol.reason}`);
+          return;
+        }
         userInput.value = "";
         setAiIndicator("local", "Local Auto-Fill \xB7 0 tok");
         addMsg("user", rawMsg);
@@ -7506,6 +8904,7 @@ ${jsonPreview.slice(0, 1600)}
         const dir = arg.replace(/^to\s+/i, "").toLowerCase();
         userInput.value = "";
         setAiIndicator("local", "Local Scroll \xB7 0 tok");
+        animeMascot.react("scroll");
         addMsg("user", rawMsg);
         const sRes = await sendBg({ action: "aiScrollPage", tabId: getOperatorTabId(), dir: isDir ? dir : "down", targetText: isDir ? "" : arg.replace(/^to\s+/i, "") });
         addMsg("assistant", sRes?.ok ? `\u2195\uFE0F **${sRes.msg}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${sRes?.error || "Scroll failed"}`);
@@ -7524,6 +8923,7 @@ ${jsonPreview.slice(0, 1600)}
         }
         userInput.value = "";
         setAiIndicator("local", "Local Zoom \xB7 0 tok");
+        animeMascot.react("zoom");
         addMsg("user", rawMsg);
         const zRes = await sendBg({ action: "aiZoomPage", tabId: getOperatorTabId(), mode, factor });
         addMsg("assistant", zRes?.ok ? `\u{1F50E} **Page zoom set to ${zRes.pct}%** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${zRes?.error || "Zoom failed"}`);
@@ -7588,6 +8988,13 @@ ${preview}
       if (isCheckboxIntent) {
         const verb = chkM[1].toLowerCase();
         const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
+        const chkPolicy = validateAction({ type: "clickText", query: chkM[2].trim() });
+        if (!chkPolicy.allowed || chkPolicy.requiresApproval) {
+          userInput.value = "";
+          addMsg("user", rawMsg);
+          addMsg("assistant", `\u{1F512} Approval required before toggling **${chkM[2].trim()}** (${chkPolicy.reason || "high risk"}).`);
+          return;
+        }
         userInput.value = "";
         setAiIndicator("local", "Local Toggle \xB7 0 tok");
         addMsg("user", rawMsg);
@@ -8202,11 +9609,21 @@ Answer concisely.`;
       const prov = config.activeProvider || "gemini";
       const apiKey = config.keys[prov] || "";
       const aiAvailable = prov === "ollama" || prov === "custom" ? Boolean(prov === "ollama" || config.endpoints?.custom) : Boolean(apiKey && apiKey.trim());
+      const sensitiveCheck = detectSensitiveDataInText(`${userRawMsg}
+${lastExtractedSnippet?.text || ""}`);
+      const plannedTools = selectToolsForGoal({
+        goal: userRawMsg,
+        intentDecision,
+        mode: userExecMode,
+        noNetwork: userExecMode === "offline",
+        aiAvailable
+      });
+      void buildTaskPlan({ goal: userRawMsg, intentDecision, selectedTools: plannedTools, mode: userExecMode });
       const execRoute = selectExecutionMode({
         userMode: userExecMode,
         localIntent: intentDecision,
         aiAvailable,
-        hasSensitiveData: false
+        hasSensitiveData: sensitiveCheck.hasSensitive
       });
       if (!execRoute.allowExternalAi) {
         userInput.value = "";
@@ -8275,7 +9692,7 @@ Or switch the mode selector to **\u26A1 Auto** for AI assistance.`);
         return;
       }
       const sess = getActiveSession();
-      const includeMemory = !operatorMode && config.includeMemory !== false;
+      const includeMemory = config.includeMemory !== false;
       const ctxParts = [];
       if (contextChipsCtrl?.isEnabled("activeTab") && window.TDM?.state?.tabUrl) {
         ctxParts.push(`Active Tab: ${window.TDM.state.tabUrl}`);
@@ -8317,7 +9734,7 @@ ${tb.rows.slice(0, 60).map((r) => r.join(" | ")).join("\n")}`).join("\n\n");
           }
         }
         if (lastExtractedSnippet?.text) {
-          ctxBlocks.push(wrapUntrustedPageData(`extracted:${lastExtractedSnippet.name}`, lastExtractedSnippet.text, 4200));
+          ctxBlocks.push(wrapUntrustedPageData(`extracted:${lastExtractedSnippet.name}`, sanitizeForAiDisclosure(lastExtractedSnippet.text, 4200), 4200));
         }
         const [mapRes, inpRes] = await Promise.all([
           sendBg({ action: "aiGetActionMap", tabId: opTid }),
@@ -8426,7 +9843,7 @@ Use these exact, verified numbers and facts to answer the user query accurately 
         }
       }
       addMsg("user", userRawMsg, "text", null, null, null, liveToolBadge || ragBadge);
-      const historyTurns = includeMemory ? sess.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })) : [{ role: "user", content: rawMsg }];
+      const historyTurns = includeMemory ? sess.messages.filter((m) => m.role !== "system").slice(operatorMode ? -6 : -20).map((m) => ({ role: m.role, content: sanitizeForAiDisclosure(m.content, 1200) })) : [{ role: "user", content: rawMsg }];
       const temporalNotice = `[SYSTEM NOTICE: CURRENT REAL-TIME TEMPORAL & GEOGRAPHIC CONTEXT]
 Today's Date: ${clientContext.date}
 Current Time: ${clientContext.time} (${clientContext.timezone})
@@ -8448,6 +9865,8 @@ You are STARAGENT with live real-time internet search and zero-key API tools ena
         const agentMemory = createSessionMemory();
         const abortCtrl = new AbortController();
         const streamEl = activeMessagesEl();
+        const execTrace = createLiveTrace(["Observe", "Validate", "Execute", "Verify", "Replan"]);
+        execTrace.set("Observe", "active");
         let progressBar = null;
         let progressTxt = null;
         let stopBtn = null;
@@ -8574,6 +9993,7 @@ Remaining steps: ${JSON.stringify(remaining.slice(0, 4))}
               return r || { ok: false, error: "No response" };
             }
             if (act.type === "click" && act.item) {
+              await agentMemory.save(opTid, { selectedElement: { selector: act.item.selector, text: act.item.text, frameId: act.item.frameId || 0, isDestructive: Boolean(act.item.isDestructive) } });
               await executeConfirmedClick({ ...act.item, tabId: opTid, query: act.item.text });
               logs.push(`\u2705 Clicked **${act.item.text || act.item.selector}**`);
               return { ok: true };
@@ -8619,13 +10039,28 @@ Remaining steps: ${JSON.stringify(remaining.slice(0, 4))}
             return { ok: true };
           },
           onProgress: (ev) => {
-            if (!progressTxt) return;
             if (ev.type === "executing") {
-              progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}\u2026`;
+              execTrace.set("Observe", "done");
+              execTrace.set("Validate", "done");
+              execTrace.set("Execute", "active", ev.step.type);
+              if (progressTxt) progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}\u2026`;
+            } else if (ev.type === "step_ok") {
+              execTrace.set("Execute", "done");
+              execTrace.set("Verify", "done");
+              animeMascot.react("success");
+            } else if (ev.type === "step_failed") {
+              execTrace.set("Verify", "err");
+              animeMascot.react("error", "Oops!");
             } else if (ev.type === "replanning") {
-              progressTxt.textContent = `Replanning (${ev.replan}/${ev.maxReplans})\u2026`;
+              execTrace.set("Replan", "active", `Replan ${ev.replan}/${ev.maxReplans}`);
+              if (progressTxt) progressTxt.textContent = `Replanning (${ev.replan}/${ev.maxReplans})\u2026`;
+            } else if (ev.type === "approval_required" || ev.type === "blocked") {
+              execTrace.set("Validate", "warn");
             } else if (ev.type === "done") {
-              progressTxt.textContent = ev.ok ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})` : `Stopped: ${ev.status}${ev.reason ? ` \u2014 ${ev.reason}` : ""}`;
+              execTrace.finish(Boolean(ev.ok), ev.status);
+              if (progressTxt) {
+                progressTxt.textContent = ev.ok ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})` : `Stopped: ${ev.status}${ev.reason ? ` \u2014 ${ev.reason}` : ""}`;
+              }
               if (stopBtn) stopBtn.remove();
             }
           }

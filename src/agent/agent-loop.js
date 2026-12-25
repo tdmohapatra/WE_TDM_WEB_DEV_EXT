@@ -1,7 +1,37 @@
 /* ── Star Agent V2: Closed-Loop Execution Engine & Scoped MV3 Session Memory ── */
-import { validateAction, redactSecretValue } from './policy-validator.js';
+import { validateAction, redactSecretValue, sanitizeForAiDisclosure } from './policy-validator.js';
 
 const MEM_PREFIX = 'tdm_agent_mem_';
+const DEFAULT_MEM_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Evaluate an optional step precondition before executing a state-changing step.
+ * @param {any} condition
+ * @param {any} observation
+ * @returns {{ ok: boolean, reason?: string }}
+ */
+export function evaluateStepCondition(condition, observation) {
+  if (!condition || typeof condition !== 'object') return { ok: true };
+  if (condition.type === 'all_fields_valid') {
+    const inputs = Array.isArray(observation?.inputs) ? observation.inputs : [];
+    const invalid = inputs.filter((/** @type {any} */ f) => f && (f.invalid || (f.required && !String(f.value || '').trim())));
+    if (invalid.length > 0) {
+      return { ok: false, reason: `Precondition failed: ${invalid.length} required/invalid field(s) remain` };
+    }
+    return { ok: true };
+  }
+  if (condition.type === 'text_present' && condition.text) {
+    const body = String(observation?.summary || '').toLowerCase();
+    const ok = body.includes(String(condition.text).toLowerCase());
+    return ok ? { ok: true } : { ok: false, reason: `Expected text "${condition.text}" not visible` };
+  }
+  if (condition.type === 'api_status' && typeof condition.status === 'number') {
+    const failed = observation?.apiSummary?.recentFailed || [];
+    const ok = failed.length === 0 || failed.every((/** @type {any} */ a) => Number(a.statusCode) === condition.status);
+    return ok ? { ok: true } : { ok: false, reason: `Expected API status ${condition.status}` };
+  }
+  return { ok: true };
+}
 
 /**
  * Strip query secrets, tokens, emails, cards, and full response bodies before sending a failed API
@@ -98,6 +128,10 @@ export function createSessionMemory(storageArea = null) {
       rec = memFallback.get(key) || null;
     }
     if (!rec) return null;
+    if (typeof rec.updatedAt === 'number' && Date.now() - rec.updatedAt > DEFAULT_MEM_TTL_MS) {
+      await clear(tabId);
+      return null;
+    }
     if (expectedOrigin && rec.origin && rec.origin.toLowerCase() !== expectedOrigin.toLowerCase()) {
       return null;
     }
@@ -108,9 +142,19 @@ export function createSessionMemory(storageArea = null) {
   async function save(tabId, patch) {
     const key = keyFor(tabId);
     const existing = (await load(tabId)) || {};
+    const safePatch = { ...patch };
+    if (Array.isArray(safePatch.recentTurns)) {
+      safePatch.recentTurns = safePatch.recentTurns.slice(-8).map((t) => ({
+        role: t.role === 'assistant' ? 'assistant' : 'user',
+        content: sanitizeForAiDisclosure(t.content, 400),
+      }));
+    }
+    if (Array.isArray(safePatch.toolHistory)) {
+      safePatch.toolHistory = safePatch.toolHistory.slice(-20);
+    }
     const next = {
       ...existing,
-      ...patch,
+      ...safePatch,
       updatedAt: Date.now(),
     };
     memFallback.set(key, next);
@@ -255,6 +299,14 @@ export async function runAgentLoop(cfg) {
     }
 
     const step = validation.action;
+    if (step.condition) {
+      const condCheck = evaluateStepCondition(step.condition, observation);
+      if (!condCheck.ok) {
+        history.push({ step, status: 'skipped_condition', reason: condCheck.reason });
+        emit({ type: 'condition_failed', step, reason: condCheck.reason, stepCount });
+        return finish('blocked', false, condCheck.reason || 'Step precondition failed', observation);
+      }
+    }
     if (validation.requiresApproval) {
       if (!cfg.requestApproval) {
         history.push({ step, status: 'approval_required', reason: validation.reason });

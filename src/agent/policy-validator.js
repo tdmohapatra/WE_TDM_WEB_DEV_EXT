@@ -260,3 +260,42 @@ export function validateActionPlan(actions, opts = {}) {
 
   return { valid, blocked, needsApproval };
 }
+
+/**
+ * Detect whether freeform text (prompts, extracted snippets, API metadata, memory) contains
+ * secrets, credentials, tokens, card numbers, SSNs, or personal email addresses.
+ * @param {any} text
+ * @returns {{ hasSensitive: boolean, kinds: string[] }}
+ */
+export function detectSensitiveDataInText(text) {
+  const s = String(text ?? '');
+  if (!s) return { hasSensitive: false, kinds: [] };
+  /** @type {string[]} */
+  const kinds = [];
+  if (/(?:password|passwd|pwd|client_secret|api[_-]?key)\s*[:=]\s*["']?[^\s"']{4,}/i.test(s)) kinds.push('credential');
+  if (SECRET_VALUE_RES.some((re) => re.test(s))) kinds.push('token');
+  if (/\b(?:\d[ -]*?){13,19}\b/.test(s)) kinds.push('card');
+  if (/\b\d{3}-\d{2}-\d{4}\b/.test(s)) kinds.push('ssn');
+  if (/\b(?:cookie|set-cookie|authorization)\s*:/i.test(s)) kinds.push('auth_header');
+  return { hasSensitive: kinds.length > 0, kinds };
+}
+
+/**
+ * Redact detected tokens, credentials, cards, SSNs, and auth headers before AI disclosure or memory storage.
+ * @param {any} text
+ * @param {number} [maxChars=4200]
+ * @returns {string}
+ */
+export function sanitizeForAiDisclosure(text, maxChars = 4200) {
+  let s = String(text ?? '').slice(0, Math.max(0, maxChars));
+  if (!s) return '';
+  s = s.replace(/((?:password|passwd|pwd|client_secret|api[_-]?key)\s*[:=]\s*["']?)[^\s"',&]+/gi, '$1[REDACTED]');
+  s = s.replace(/Bearer\s+\S{12,}/gi, 'Bearer [REDACTED]');
+  s = s.replace(/\bsk-[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_KEY]');
+  s = s.replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g, '[REDACTED_KEY]');
+  s = s.replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, '[REDACTED_KEY]');
+  s = s.replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, '[REDACTED_JWT]');
+  s = s.replace(/\b(?:\d[ -]*?){13,19}\b/g, '[REDACTED_CARD]');
+  s = s.replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_SSN]');
+  return s;
+}

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "TDM_WEB_DEV_EXT",
-  "version": "1.0.0",
-  "version_name": "TDM-WEB_DEV_EXT_V.1.0",
+  "version": "1.1.0",
+  "version_name": "TDM-WEB_DEV_EXT_V.1.1",
   "description": "Network explorer, API workspace (collections, runner, mocks, contracts), performance lab, security center, STARAGENT AI, automation studio and developer toolbox.",
   "permissions": ["storage", "activeTab", "scripting", "contextMenus", "cookies"],
   "host_permissions": ["<all_urls>"],

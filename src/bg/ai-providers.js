@@ -2,7 +2,13 @@ import { performAgenticWebSearch } from './web-search.js';
 import { resolveCopilotRequestConfig, resolveCustomEndpointRequestConfig } from '../chatbot/providers.js';
 
 /* ── Multi-Provider AI Helpers ── */
-export async function callAiCompletion({ provider = 'gemini', apiKey, model, endpointUrl = '', messages, temperature = 0.7, webSearch = false, clientContext = null, jsonMode = false, responseSchema = null }) {
+export async function callAiCompletion({ provider = 'gemini', apiKey, model, endpointUrl = '', messages, temperature = 0.7, webSearch = false, clientContext = null, jsonMode = false, responseSchema = null, timeoutMs = 30000, signal = null }) {
+  const timeoutCtrl = new AbortController();
+  const timeoutId = setTimeout(() => timeoutCtrl.abort(new Error(`AI request timed out after ${timeoutMs}ms`)), Math.max(1000, timeoutMs));
+  const combinedSignal = signal
+    ? (typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeoutCtrl.signal]) : signal)
+    : timeoutCtrl.signal;
+  try {
   if (provider !== 'ollama' && provider !== 'custom' && (!apiKey || !apiKey.trim())) {
     throw new Error(`API key for ${provider.toUpperCase()} is missing. Please set it in AI Settings.`);
   }
@@ -89,6 +95,7 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
       method: 'POST',
       headers: geminiHeaders,
       body: JSON.stringify(payload),
+      signal: combinedSignal,
     });
 
     if (!res.ok && (payload.tools || payload.generationConfig.responseMimeType)) {
@@ -100,6 +107,7 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
         method: 'POST',
         headers: geminiHeaders,
         body: JSON.stringify(payload),
+        signal: combinedSignal,
       });
     }
 
@@ -232,6 +240,7 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
     method: 'POST',
     headers,
     body: JSON.stringify(reqBody),
+    signal: combinedSignal,
   });
 
   if (!res.ok && reqBody.response_format) {
@@ -241,6 +250,7 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
       method: 'POST',
       headers,
       body: JSON.stringify(reqBody),
+      signal: combinedSignal,
     });
   }
 
@@ -262,6 +272,9 @@ export async function callAiCompletion({ provider = 'gemini', apiKey, model, end
     usage: data.usage || { total_tokens: 0, prompt_tokens: 0, completion_tokens: 0 },
     grounding,
   };
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 /* ── Multi-Provider Image / Visual Graphic Generation ── */

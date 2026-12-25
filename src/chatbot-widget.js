@@ -11,12 +11,15 @@ import { createContextChipsController, FONT_SIZE_PRESETS, resolveFontSizePx } fr
 import { escapeHtml, isSafeImageUrl, sanitizeSvg, inlineFmt } from './chatbot/markdown.js';
 import { createTabBarController, appendOperatorElementsCard, appendOperatorImagesCard, appendOperatorApisCard, appendOperatorContactsCard, appendOperatorErrorsCard, appendOperatorScreenshotCard, appendOperatorStorageCard, appendOperatorAuditCard, appendOperatorQaCard, appendOperatorCrawlCard, appendOperatorUploadCard, appendOperatorElementDetailCard, appendOperatorWebDataCard, appendOperatorJsonResultCard, appendOperatorRevealedCard } from './chatbot/operator-ui.js';
 import { BUILD_INFO } from './build-meta.js';
-import { isDestructiveTarget, redactSecretValue, validateActionPlan, wrapUntrustedPageData } from './agent/policy-validator.js';
-import { createSessionMemory, runAgentLoop } from './agent/agent-loop.js';
+import { isDestructiveTarget, redactSecretValue, validateAction, validateActionPlan, detectSensitiveDataInText, sanitizeForAiDisclosure, wrapUntrustedPageData } from './agent/policy-validator.js';
+import { createSessionMemory, runAgentLoop, evaluateStepCondition } from './agent/agent-loop.js';
 import { buildSemanticSnapshot, formatSnapshotForPrompt } from './agent/semantic-observer.js';
 import { groundTargetElement } from './agent/element-grounder.js';
-import { routeLocalIntent } from './agent/local-intent-router.js';
+import { resolveVoiceAndChatInput } from './agent/local-intent-router.js';
 import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-router.js';
+import { selectToolsForGoal } from './agent/tool-selector.js';
+import { buildTaskPlan } from './agent/task-planner.js';
+import { createAnimeMascot } from './chatbot/anime-mascot.js';
 
 (function () {
     "use strict";
@@ -143,6 +146,8 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
         dailyLimit: 2000,
         voicePauseSec: 0.7,
         executionMode: "hybrid",
+        liveAnimations: false,
+        mascotMood: "auto",
         stt: {
             mode: "auto",
             provider: "groq",
@@ -1084,6 +1089,39 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
             border-radius: 999px; padding: 2px 7px; font-size: 0.65rem; font-weight: 700; cursor: pointer; outline: none;
         }
         .gcb-font-select:hover, .gcb-font-select:focus { border-color: var(--gcb-primary); color: #fff; }
+        /* Live Minimal Request → Response Pipeline Trace Strip */
+        .gcb-trace-strip {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+            margin: 2px 0 4px 36px; padding: 4px 8px; border-radius: 999px;
+            background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.18);
+            font-size: 0.62rem; line-height: 1.2; color: #94a3b8;
+            animation: gcbTraceIn 160ms ease-out;
+            width: fit-content; max-width: calc(100% - 44px);
+        }
+        .gcb-trace-step {
+            display: inline-flex; align-items: center; gap: 3px;
+            padding: 1px 6px; border-radius: 999px;
+            background: rgba(148, 163, 184, 0.08);
+            transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+        }
+        .gcb-trace-step .gcb-trace-dot {
+            width: 5px; height: 5px; border-radius: 50%; background: #64748b;
+        }
+        .gcb-trace-step.active { color: #e0f2fe; background: rgba(56, 189, 248, 0.18); }
+        .gcb-trace-step.active .gcb-trace-dot { background: var(--gcb-primary); animation: gcbTracePulse 900ms ease-in-out infinite; }
+        .gcb-trace-step.done { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+        .gcb-trace-step.done .gcb-trace-dot { background: #22c55e; }
+        .gcb-trace-step.warn { color: #fde68a; background: rgba(245, 158, 11, 0.15); }
+        .gcb-trace-step.warn .gcb-trace-dot { background: #f59e0b; }
+        .gcb-trace-step.err { color: #fca5a5; background: rgba(239, 68, 68, 0.15); }
+        .gcb-trace-step.err .gcb-trace-dot { background: #ef4444; }
+        .gcb-trace-sep { opacity: 0.4; font-size: 0.58rem; }
+        .gcb-trace-ms { margin-left: 4px; font-variant-numeric: tabular-nums; opacity: 0.78; color: #cbd5e1; }
+        @keyframes gcbTracePulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.55; } }
+        @keyframes gcbTraceIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) {
+            .gcb-trace-strip, .gcb-trace-step.active .gcb-trace-dot { animation: none !important; }
+        }
         .gcb-panel.docked {
             top: 0; bottom: 0; right: 0; height: 100dvh; max-height: 100dvh;
             width: clamp(340px, 34vw, 560px); border-radius: 0; border-right: none; border-top: none; border-bottom: none;
@@ -2102,6 +2140,13 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
                     <option value="ai">🧠 AI</option>
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local · 0 tok</span>
+                <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">✨ Anim</button>
+                <select class="gcb-font-select" id="gcbMascotMood" title="Anime mascot mood: Auto, Cute, Funny, or Angry" aria-label="Anime mascot mood" style="display:none">
+                    <option value="auto">🎭 Auto</option>
+                    <option value="cute">🌸 Cute</option>
+                    <option value="funny">😜 Funny</option>
+                    <option value="angry">💢 Angry</option>
+                </select>
                 <button class="gcb-usage-pill" id="gcbBuildPill" type="button" title="Build ${BUILD_INFO.builtAt} — Click to reload extension" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">↻ ${BUILD_INFO.builtShort}</button>
                 <span class="gcb-usage-pill" id="gcbBarTok">🔒 LOCAL</span>
             </div>
@@ -2536,6 +2581,50 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
     const buildPillBtn = $("gcbBuildPill");
     const fontSelect = $("gcbFontSizeSelect");
     const execModeSelect = $("gcbExecModeSelect");
+    const animeMascot = createAnimeMascot(shadow);
+    const animToggleBtn = $("gcbAnimToggle");
+    const mascotMoodSelect = $("gcbMascotMood");
+    const syncMascotUi = () => {
+        const on = Boolean(config.liveAnimations);
+        animeMascot.setEnabled(on);
+        animeMascot.setMood(config.mascotMood || "auto");
+        if (animToggleBtn) {
+            animToggleBtn.setAttribute("aria-pressed", String(on));
+            animToggleBtn.textContent = on ? "✨ Anim ON" : "✨ Anim";
+            animToggleBtn.style.borderColor = on ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.28)";
+        }
+        if (mascotMoodSelect) {
+            mascotMoodSelect.style.display = on ? "" : "none";
+            mascotMoodSelect.value = config.mascotMood || "auto";
+        }
+    };
+    animToggleBtn?.addEventListener("click", () => {
+        config.liveAnimations = !config.liveAnimations;
+        syncMascotUi();
+        saveConfig();
+        if (config.liveAnimations) animeMascot.react("success", "Hi! Ready!");
+    });
+    mascotMoodSelect?.addEventListener("change", () => {
+        config.mascotMood = mascotMoodSelect.value || "auto";
+        syncMascotUi();
+        saveConfig();
+        animeMascot.react(config.mascotMood === "angry" ? "error" : config.mascotMood === "funny" ? "zoom" : "click");
+    });
+    // Live UI action listeners (throttled scroll so it stays silky smooth)
+    let _mascotScrollAt = 0;
+    document.addEventListener("click", () => animeMascot.react("click"), true);
+    document.addEventListener("selectionchange", () => {
+        const txt = String(window.getSelection?.() || "").trim();
+        if (txt.length > 2) animeMascot.react("select");
+    });
+    window.addEventListener("scroll", () => {
+        const now = Date.now();
+        if (now - _mascotScrollAt > 900) { _mascotScrollAt = now; animeMascot.react("scroll"); }
+    }, { passive: true, capture: true });
+    window.addEventListener("resize", () => animeMascot.react("zoom"), { passive: true });
+    window.addEventListener("hashchange", () => animeMascot.react("navigate"), { passive: true });
+    window.addEventListener("popstate", () => animeMascot.react("navigate"), { passive: true });
+    syncMascotUi();
     if (execModeSelect) {
         execModeSelect.value = normalizeExecMode(config.executionMode);
         execModeSelect.addEventListener("change", () => {
@@ -3663,6 +3752,61 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
     }
 
     let procHudTimer = null;
+    function createLiveTrace(initialStages = ["Intent", "Route", "Tools", "Verify"]) {
+        const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const streamEl = activeMessagesEl();
+        const strip = document.createElement("div");
+        strip.className = "gcb-trace-strip";
+        strip.setAttribute("role", "status");
+        strip.setAttribute("aria-live", "polite");
+        const nodes = new Map();
+        initialStages.forEach((name, idx) => {
+            if (idx > 0) {
+                const sep = document.createElement("span");
+                sep.className = "gcb-trace-sep";
+                sep.textContent = "›";
+                strip.appendChild(sep);
+            }
+            const pill = document.createElement("span");
+            pill.className = "gcb-trace-step";
+            const dot = document.createElement("span");
+            dot.className = "gcb-trace-dot";
+            const txt = document.createElement("span");
+            txt.textContent = name;
+            pill.appendChild(dot);
+            pill.appendChild(txt);
+            strip.appendChild(pill);
+            nodes.set(name, { pill, txt });
+        });
+        const msEl = document.createElement("span");
+        msEl.className = "gcb-trace-ms";
+        msEl.textContent = "0ms";
+        strip.appendChild(msEl);
+        if (streamEl) {
+            streamEl.appendChild(strip);
+            streamEl.scrollTop = streamEl.scrollHeight;
+        }
+        const elapsed = () => Math.max(0, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0));
+        return {
+            set(stage, state = "active", labelOverride = "") {
+                const entry = nodes.get(stage);
+                if (entry) {
+                    entry.pill.className = `gcb-trace-step ${state}`;
+                    if (labelOverride) entry.txt.textContent = labelOverride;
+                }
+                msEl.textContent = `${elapsed()}ms`;
+            },
+            finish(ok = true, suffix = "") {
+                for (const [, entry] of nodes) {
+                    if (entry.pill.classList.contains("active")) {
+                        entry.pill.className = `gcb-trace-step ${ok ? "done" : "warn"}`;
+                    }
+                }
+                msEl.textContent = `${elapsed()}ms${suffix ? ` · ${suffix}` : ""}`;
+            },
+        };
+    }
+
     function clearProcessHud() {
         if (procHudTimer) { clearInterval(procHudTimer); procHudTimer = null; }
         setAiIndicator("local", "Local · 0 tok", false);
@@ -4394,16 +4538,74 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
             return;
         }
 
-        // Scored Local Intent Router (Auto/Hybrid default | Offline Only | AI Assisted)
+        // Shared Voice & Chat Entry Pipeline + Scored Local Intent Router (Auto/Hybrid default | Offline Only | AI Assisted)
         const userExecMode = normalizeExecMode(config.executionMode);
         if (execModeSelect && execModeSelect.value !== userExecMode) execModeSelect.value = userExecMode;
-        const intentDecision = !bypassTokenWarn && !pendingClickConfirm?.choices?.length
-            ? routeLocalIntent(rawMsg, { mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false })
+        const unified = !bypassTokenWarn && !pendingClickConfirm?.choices?.length
+            ? resolveVoiceAndChatInput(rawMsg, { isVoice: isVoiceListening, mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false })
             : null;
+        if (unified?.input) rawMsg = unified.input;
+        const intentDecision = unified?.decision || null;
+        const sharedAgentMem = createSessionMemory();
+        const opTabIdForMem = getOperatorTabId();
+        const loadedMem = opTabIdForMem != null ? await sharedAgentMem.load(opTabIdForMem).catch(() => null) : null;
         if (intentDecision?.negated) {
             userInput.value = "";
             addMsg("user", rawMsg);
             addMsg("assistant", `🛡️ **Skipped execution:** detected negation (*"${rawMsg}"*). Clarify what you'd like me to do instead. *(🖥️ Local · 0 tok)*`);
+            return;
+        }
+        // Mixed negation ("Find login but don't click it", "Don't submit anything; just inspect the form")
+        if (intentDecision?.hasNegatedClause && intentDecision.intent === "inspect_form") {
+            const tabId = getOperatorTabId();
+            userInput.value = "";
+            setAiIndicator("local", "Local Form Inspect · 0 tok");
+            addMsg("user", rawMsg);
+            const inpRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "inputs" }).catch(() => null);
+            const items = inpRes?.ok && Array.isArray(inpRes.data?.items) ? inpRes.data.items : [];
+            const lines = items.slice(0, 15).map((f) => `- <${f.tag}${f.type ? ` type="${f.type}"` : ""}> **${f.label || f.name || f.selector}** = \`${redactSecretValue(f.value, f)}\``);
+            addMsg("assistant", `🛡️ **Respected negation** (did not submit/click).\n**Form Inspection (${items.length} field(s)):**\n${lines.join("\n") || "No visible fields found."} *(🖥️ Local · 0 tok)*`);
+            return;
+        }
+        // Contextual "Click it" using session memory selectedElement
+        if (intentDecision?.entities?.refersToLastElement && loadedMem?.selectedElement?.selector && userExecMode !== "ai") {
+            const elMem = loadedMem.selectedElement;
+            const policy = validateAction({ type: "clickSelector", selector: elMem.selector, text: elMem.text || "", isDestructive: elMem.isDestructive });
+            userInput.value = "";
+            addMsg("user", rawMsg);
+            if (!policy.allowed || policy.requiresApproval) {
+                appendConfirmClickCard([elMem], opTabIdForMem, elMem.text || elMem.selector);
+                addMsg("assistant", `🔒 Approval required before clicking remembered element **${elMem.text || elMem.selector}**.`);
+                return;
+            }
+            const cRes = await sendBg({ action: "operatorElementAction", tabId: opTabIdForMem, op: "click", selector: elMem.selector });
+            addMsg("assistant", cRes?.ok ? `✅ Clicked remembered element **${elMem.text || elMem.selector}** *(🖥️ Local · 0 tok)*` : `⚠️ Could not click remembered element: ${cRes?.error || "failed"}`);
+            return;
+        }
+        // Recovery / resume ("Fix the failed step and continue")
+        if (intentDecision?.intent === "recover_resume") {
+            userInput.value = "";
+            addMsg("user", rawMsg);
+            if (loadedMem?.lastFailedApi) {
+                addMsg("assistant", `🔄 **Last recorded failure:** \`${loadedMem.lastFailedApi.method} ${loadedMem.lastFailedApi.url}\` → **${loadedMem.lastFailedApi.statusCode ?? "ERR"}** (${loadedMem.lastFailedApi.error || "no detail"}).\nProvide the corrected value or switch to **⚡ Auto** for AI-assisted recovery. *(🖥️ Local · 0 tok)*`);
+            } else {
+                addMsg("assistant", `ℹ️ No failed step is recorded in current tab memory. *(🖥️ Local · 0 tok)*`);
+            }
+            return;
+        }
+        // Conditional submit ("Submit the form only if all fields are valid")
+        if (intentDecision?.intent === "conditional_submit" && intentDecision.condition) {
+            const tabId = getOperatorTabId();
+            userInput.value = "";
+            addMsg("user", rawMsg);
+            const inpRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "inputs" }).catch(() => null);
+            const snap = buildSemanticSnapshot({ inputs: inpRes?.ok && Array.isArray(inpRes.data?.items) ? inpRes.data.items : [] });
+            const cond = evaluateStepCondition(intentDecision.condition, snap);
+            if (!cond.ok) {
+                addMsg("assistant", `⏸️ **Submission blocked:** ${cond.reason}. Fix the highlighted fields first. *(🖥️ Local · 0 tok)*`);
+                return;
+            }
+            addMsg("assistant", `✅ **All visible required fields appear valid.** Please confirm submit in the page or via a confirmation card before mutating state. *(🖥️ Local · 0 tok)*`);
             return;
         }
         // In explicit AI Assisted mode, skip local non-exact waterfall so AI plans/reasons directly
@@ -4414,9 +4616,15 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
             userInput.value = "";
             setAiIndicator("local", "Local Security Audit · 0 tok");
             addMsg("user", rawMsg);
+            const secTrace = createLiveTrace(["Intent", "Route", "Tools", "Verify"]);
+            secTrace.set("Intent", "done", apiFilter ? `security:${apiFilter}` : "security_audit");
+            secTrace.set("Route", "done", "Offline · 0 tok");
+            secTrace.set("Tools", "active", "getAPIs");
             showProcessHud("SEC", apiFilter ? `Scanning captured "${apiFilter}" traffic…` : "Running passive security audit…");
             const apiRes = await sendBg({ action: "getAPIs", tabId, sinceSeq: 0 }).catch(() => null);
             const allReqs = apiRes?.ok && Array.isArray(apiRes.requests) ? apiRes.requests : [];
+            secTrace.set("Tools", "done", `APIs:${allReqs.length}`);
+            secTrace.set("Verify", "active");
             const filtered = apiFilter
                 ? allReqs.filter((r) => `${r.url || ""} ${r.method || ""} ${JSON.stringify(r.requestBody || "")}`.toLowerCase().includes(apiFilter))
                 : allReqs;
@@ -4448,6 +4656,7 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
                 ? findings.slice(0, 12).map((f) => `- **[${String(f.severity || "info").toUpperCase()}]** ${f.title || f.rule || "Finding"}${f.url ? ` — \`${String(f.url).slice(0, 80)}\`` : ""}${f.evidence ? ` *(evidence: \`${String(f.evidence).slice(0, 60)}\`)*` : ""}`).join("\n")
                 : "✅ No obvious passive issues flagged in the analyzed traffic.";
             addMsg("assistant", `${header}\n${body}${pageFindings}`);
+            secTrace.finish(true, `${findings.length} finding${findings.length === 1 ? "" : "s"}`);
             return;
         }
 
@@ -4510,6 +4719,8 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
 
         // One-click Auto-Fill Entire Form ("auto-fill form", "fill entire form")
         if (!skipLocalWaterfall && !bypassTokenWarn && /^(?:auto[\s-]?fill|fill)\s+(?:entire|all|the)?\s*forms?$/i.test(rawMsg)) {
+            const pol = validateAction({ type: "fill", fieldQuery: "auto_fill_form", value: "[sample]" });
+            if (!pol.allowed) { addMsg("assistant", `🛑 Blocked: ${pol.reason}`); return; }
             userInput.value = "";
             setAiIndicator("local", "Local Auto-Fill · 0 tok");
             addMsg("user", rawMsg);
@@ -4909,6 +5120,7 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
             const dir = arg.replace(/^to\s+/i, "").toLowerCase();
             userInput.value = "";
             setAiIndicator("local", "Local Scroll · 0 tok");
+            animeMascot.react("scroll");
             addMsg("user", rawMsg);
             const sRes = await sendBg({ action: "aiScrollPage", tabId: getOperatorTabId(), dir: isDir ? dir : "down", targetText: isDir ? "" : arg.replace(/^to\s+/i, "") });
             addMsg("assistant", sRes?.ok ? `↕️ **${sRes.msg}** *(🖥️ Local · 0 tok)*` : `⚠️ ${sRes?.error || "Scroll failed"}`);
@@ -4929,6 +5141,7 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
             }
             userInput.value = "";
             setAiIndicator("local", "Local Zoom · 0 tok");
+            animeMascot.react("zoom");
             addMsg("user", rawMsg);
             const zRes = await sendBg({ action: "aiZoomPage", tabId: getOperatorTabId(), mode, factor });
             addMsg("assistant", zRes?.ok
@@ -5009,6 +5222,13 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
         if (isCheckboxIntent) {
             const verb = chkM[1].toLowerCase();
             const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
+            const chkPolicy = validateAction({ type: "clickText", query: chkM[2].trim() });
+            if (!chkPolicy.allowed || chkPolicy.requiresApproval) {
+                userInput.value = "";
+                addMsg("user", rawMsg);
+                addMsg("assistant", `🔒 Approval required before toggling **${chkM[2].trim()}** (${chkPolicy.reason || "high risk"}).`);
+                return;
+            }
             userInput.value = "";
             setAiIndicator("local", "Local Toggle · 0 tok");
             addMsg("user", rawMsg);
@@ -5611,11 +5831,20 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
         const prov = config.activeProvider || "gemini";
         const apiKey = config.keys[prov] || "";
         const aiAvailable = prov === "ollama" || prov === "custom" ? Boolean(prov === "ollama" || config.endpoints?.custom) : Boolean(apiKey && apiKey.trim());
+        const sensitiveCheck = detectSensitiveDataInText(`${userRawMsg}\n${lastExtractedSnippet?.text || ""}`);
+        const plannedTools = selectToolsForGoal({
+            goal: userRawMsg,
+            intentDecision,
+            mode: userExecMode,
+            noNetwork: userExecMode === "offline",
+            aiAvailable,
+        });
+        void buildTaskPlan({ goal: userRawMsg, intentDecision, selectedTools: plannedTools, mode: userExecMode });
         const execRoute = selectExecutionMode({
             userMode: userExecMode,
             localIntent: intentDecision,
             aiAvailable,
-            hasSensitiveData: false,
+            hasSensitiveData: sensitiveCheck.hasSensitive,
         });
         if (!execRoute.allowExternalAi) {
             userInput.value = "";
@@ -5684,7 +5913,8 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
         }
 
         const sess = getActiveSession();
-        const includeMemory = !operatorMode && config.includeMemory !== false;
+        // Keep full memory in Chat Mode; keep compact sanitized recent turns (last 6) in Operator Mode
+        const includeMemory = config.includeMemory !== false;
 
         // Attach enabled context chips (Active Tab / Selected Request / Page Errors)
         const ctxParts = [];
@@ -5724,7 +5954,7 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
                 }
             }
             if (lastExtractedSnippet?.text) {
-                ctxBlocks.push(wrapUntrustedPageData(`extracted:${lastExtractedSnippet.name}`, lastExtractedSnippet.text, 4200));
+                ctxBlocks.push(wrapUntrustedPageData(`extracted:${lastExtractedSnippet.name}`, sanitizeForAiDisclosure(lastExtractedSnippet.text, 4200), 4200));
             }
             const [mapRes, inpRes] = await Promise.all([
                 sendBg({ action: "aiGetActionMap", tabId: opTid }),
@@ -5857,7 +6087,7 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
 
         // Memory Synchronization: Only includes non-system messages currently in sess.messages
         const historyTurns = includeMemory
-            ? sess.messages.filter(m => m.role !== 'system').map(m => ({ role: m.role, content: m.content }))
+            ? sess.messages.filter(m => m.role !== 'system').slice(operatorMode ? -6 : -20).map(m => ({ role: m.role, content: sanitizeForAiDisclosure(m.content, 1200) }))
             : [{ role: "user", content: rawMsg }];
 
         const temporalNotice = `[SYSTEM NOTICE: CURRENT REAL-TIME TEMPORAL & GEOGRAPHIC CONTEXT]\n` +
@@ -5881,6 +6111,8 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
             const agentMemory = createSessionMemory();
             const abortCtrl = new AbortController();
             const streamEl = activeMessagesEl();
+            const execTrace = createLiveTrace(["Observe", "Validate", "Execute", "Verify", "Replan"]);
+            execTrace.set("Observe", "active");
 
             // Live step progress bar with Stop button
             let progressBar = null;
@@ -6012,6 +6244,7 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
                         return r || { ok: false, error: "No response" };
                     }
                     if (act.type === "click" && act.item) {
+                        await agentMemory.save(opTid, { selectedElement: { selector: act.item.selector, text: act.item.text, frameId: act.item.frameId || 0, isDestructive: Boolean(act.item.isDestructive) } });
                         await executeConfirmedClick({ ...act.item, tabId: opTid, query: act.item.text });
                         logs.push(`✅ Clicked **${act.item.text || act.item.selector}**`);
                         return { ok: true };
@@ -6053,15 +6286,30 @@ import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-rou
                     return { ok: true };
                 },
                 onProgress: (ev) => {
-                    if (!progressTxt) return;
                     if (ev.type === "executing") {
-                        progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}…`;
+                        execTrace.set("Observe", "done");
+                        execTrace.set("Validate", "done");
+                        execTrace.set("Execute", "active", ev.step.type);
+                        if (progressTxt) progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}…`;
+                    } else if (ev.type === "step_ok") {
+                        execTrace.set("Execute", "done");
+                        execTrace.set("Verify", "done");
+                        animeMascot.react("success");
+                    } else if (ev.type === "step_failed") {
+                        execTrace.set("Verify", "err");
+                        animeMascot.react("error", "Oops!");
                     } else if (ev.type === "replanning") {
-                        progressTxt.textContent = `Replanning (${ev.replan}/${ev.maxReplans})…`;
+                        execTrace.set("Replan", "active", `Replan ${ev.replan}/${ev.maxReplans}`);
+                        if (progressTxt) progressTxt.textContent = `Replanning (${ev.replan}/${ev.maxReplans})…`;
+                    } else if (ev.type === "approval_required" || ev.type === "blocked") {
+                        execTrace.set("Validate", "warn");
                     } else if (ev.type === "done") {
-                        progressTxt.textContent = ev.ok
-                            ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})`
-                            : `Stopped: ${ev.status}${ev.reason ? ` — ${ev.reason}` : ""}`;
+                        execTrace.finish(Boolean(ev.ok), ev.status);
+                        if (progressTxt) {
+                            progressTxt.textContent = ev.ok
+                                ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})`
+                                : `Stopped: ${ev.status}${ev.reason ? ` — ${ev.reason}` : ""}`;
+                        }
                         if (stopBtn) stopBtn.remove();
                     }
                 },

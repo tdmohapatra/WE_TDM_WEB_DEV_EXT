@@ -4,6 +4,26 @@ All notable changes to **TDM Web Dev Extension** are documented here.
 
 ---
 
+## `TDM-WEB_DEV_EXT_V.1.1` (`1.1.0`) — 2026-12-26
+
+### Added
+- **Universal Tool Orchestration (`src/agent/`):**
+  - `tool-registry.js` (28 real extension tools with schemas, risk tiers, permissions, timeouts, retry rules, `noNetwork` enforcement, and `validateToolCall`).
+  - `api-connector-registry.js` (14 authorized external connectors matching `src/bg/data-tools.js` domains with `isConnectorAllowed`).
+  - `tool-selector.js` (`selectToolsForGoal` splitting parallel read-only vs sequential mutating tools + missing-data detection).
+  - `task-planner.js` (`buildTaskPlan` with dependencies & conditional steps + `formatEvidenceReport` separating `OBSERVED` / `INFERRED` / `UNVERIFIED`).
+- **Dual STT Engine (Browser + API Whisper/Gemini)** in `src/bg/ai-providers.js`, `src/background.js`, and Star Agent Settings (`Auto` / `Browser` / `API`).
+- **Scored Local Intent Router & Offline `security_audit` Route** (`src/agent/local-intent-router.js`) with **210/210** regression commands, clause-level negation, stop-word fixes, `recover_resume`, `inspect_form`, `page_audit`, `conditional_submit`, and shared voice/chat normalization (`resolveVoiceAndChatInput`).
+- **3-Mode Execution Selector (`⚡ Auto` / `🔒 Offline` / `🧠 AI`)** (`src/agent/intelligence-router.js` + `#gcbExecModeSelect`) with strict `Offline Only` enforcement.
+- **Compact Operator Mode Memory, TTL & Live Sensitive-Data Detection:** `recentTurns` (sanitized, bounded) in Operator Mode, `detectSensitiveDataInText`, `sanitizeForAiDisclosure`, `evaluateStepCondition`, and 30s `AbortSignal` timeouts on `callAiCompletion`.
+- **Visual Style & Nearby-Text Grounding** (`colorHint` + `nearbyText` in `src/agent/element-grounder.js`).
+- **Real-Time Minimal Pipeline Trace Strip** (`.gcb-trace-strip`, `createLiveTrace`, `prefers-reduced-motion` support) in `src/chatbot-widget.js`.
+- **3D-Styled Mini Anime Mascot Companion** (`src/chatbot/anime-mascot.js`) behind `✨ Anim` toggle with `Auto` / `Cute` / `Funny` / `Angry` moods reacting to clicks, scrolls, zooms, navigation, text selection, and errors.
+- **GitLab CI/CD Pipeline** (`.gitlab-ci.yml`) mirroring `.github/workflows/ci.yml` (`verify` → `package`).
+- **Tests:** Expanded to **71/71 unit tests** (`tests/tool-orchestration.test.js`, `tests/intent-router.test.js`).
+
+---
+
 ## `TDM-WEB_DEV_EXT_V.1.0` (`1.0.0`) — 2026-12-25
 
 ### Added
