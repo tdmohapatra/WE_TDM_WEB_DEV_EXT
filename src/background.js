@@ -101,13 +101,16 @@ function scheduleSaveToSession(tabId) {
       const dirty = dirtyIds.get(tabId);
       dirtyIds.delete(tabId);
       if (!dirty || !dirty.size) return;
-      const byId = new Map(list.map((r) => [r.id, r]));
       const toPut = [];
-      const toDelete = [];
-      for (const id of dirty) {
-        const rec = byId.get(id);
-        if (rec) toPut.push(rec); else toDelete.push(id);
+      const remaining = new Set(dirty);
+      for (let i = 0; i < list.length && remaining.size > 0; i++) {
+        const rec = list[i];
+        if (remaining.has(rec.id)) {
+          toPut.push(rec);
+          remaining.delete(rec.id);
+        }
       }
+      const toDelete = Array.from(remaining);
       await idbPutMany(tabId, toPut);
       await idbDeleteKeys(tabId, toDelete);
     } catch (err) { recordDiagError('idbFlush', err); }
@@ -309,20 +312,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
-  if (msg.action === 'captureAPI') {
-    const tabId = msg.tabId || sender.tab?.id;
-    if (!tabId) { sendResponse({ ok: false, error: 'No tab id' }); return true; }
-    if (capturePaused) { sendResponse({ ok: true, skipped: 'paused' }); return true; }
-    if (blockedUrls.has(normUrl(msg.request?.url || ''))) {
-      sendResponse({ ok: true, skipped: 'blocked' });
-      return true;
-    }
-
-    const req = msg.request;
-    if (!req) { sendResponse({ ok: false }); return true; }
-    if (!captureAllowedByFilters(req)) { sendResponse({ ok: true, skipped: 'filtered' }); return true; }
-
-    const list = getTabListSync(tabId);
+  function handleCaptureApi(tabId, req, list) {
+    if (!req) return false;
+    if (blockedUrls.has(normUrl(req.url || ''))) return false;
+    if (!captureAllowedByFilters(req)) return false;
 
     // 1. Check by ID first
     let i = list.findIndex((r) => r.id === req.id);
@@ -342,7 +335,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     const seq = nextSeq(tabId);
     if (i >= 0) {
-      // Merge updates without losing previously collected data
       const existing = list[i];
       list[i] = {
         ...existing,
@@ -365,9 +357,36 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       list.unshift(req);
       markDirty(tabId, req.id);
     }
+    return true;
+  }
 
-    applyRetention(tabId, list);
-    scheduleSaveToSession(tabId);
+  if (msg.action === 'captureAPIBatch' && Array.isArray(msg.requests)) {
+    const tabId = msg.tabId || sender.tab?.id;
+    if (!tabId) { sendResponse({ ok: false, error: 'No tab id' }); return true; }
+    if (capturePaused) { sendResponse({ ok: true, skipped: 'paused' }); return true; }
+    const list = getTabListSync(tabId);
+    let captured = 0;
+    for (const req of msg.requests) {
+      if (handleCaptureApi(tabId, req, list)) captured++;
+    }
+    if (captured > 0) {
+      applyRetention(tabId, list);
+      scheduleSaveToSession(tabId);
+    }
+    sendResponse({ ok: true, captured });
+    return true;
+  }
+
+  if (msg.action === 'captureAPI') {
+    const tabId = msg.tabId || sender.tab?.id;
+    if (!tabId) { sendResponse({ ok: false, error: 'No tab id' }); return true; }
+    if (capturePaused) { sendResponse({ ok: true, skipped: 'paused' }); return true; }
+    if (!msg.request) { sendResponse({ ok: false }); return true; }
+    const list = getTabListSync(tabId);
+    if (handleCaptureApi(tabId, msg.request, list)) {
+      applyRetention(tabId, list);
+      scheduleSaveToSession(tabId);
+    }
     sendResponse({ ok: true });
     return true;
   }
@@ -579,6 +598,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   /* Events raised by content.js (picker result, recorder step) → broadcast to inspector windows */
   if (msg.action === 'tdmPageEvent' && sender.tab?.id) {
     try { chrome.runtime.sendMessage({ action: 'tdmPageEvent', tabId: sender.tab.id, event: msg.event, payload: msg.payload }).catch(() => {}); } catch (_) {}
+    sendResponse({ ok: true });
+    return true;
+  }
+  if (msg.action === 'tdmPageEventBatch' && sender.tab?.id && Array.isArray(msg.events)) {
+    for (const ev of msg.events) {
+      try { chrome.runtime.sendMessage({ action: 'tdmPageEvent', tabId: sender.tab.id, event: ev.event, payload: ev.payload }).catch(() => {}); } catch (_) {}
+    }
     sendResponse({ ok: true });
     return true;
   }

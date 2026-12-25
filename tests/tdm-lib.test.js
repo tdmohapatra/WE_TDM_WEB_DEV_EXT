@@ -304,3 +304,30 @@ test('decodeJwtPayload returns claims plus alg', () => {
   assert.equal(p.alg, 'HS256');
   assert.equal(L.decodeJwtPayload('nope'), null);
 });
+
+test('exportHar and importHar round-trip HAR 1.2 entries', () => {
+  const reqs = [
+    { id: 'r1', method: 'POST', url: 'https://api.example.com/items', requestHeaders: { 'content-type': 'application/json' }, requestBody: '{"a":1}', statusCode: 201, statusText: 'Created', responseHeaders: { 'x-id': '42' }, responseBody: '{"ok":true}', responseTime: 120, timestamp: 1700000000000 },
+  ];
+  const har = L.exportHar(reqs);
+  assert.equal(har.log.version, '1.2');
+  assert.equal(L.detectImportFormat(JSON.stringify(har)), 'har');
+  const imported = L.importHar(har);
+  assert.equal(imported.length, 1);
+  assert.equal(imported[0].method, 'POST');
+  assert.equal(imported[0].url, 'https://api.example.com/items');
+  assert.equal(imported[0].statusCode, 201);
+  assert.equal(imported[0].responseTime, 120);
+});
+
+test('compareRequests detects status, latency regressions, and JSON body diffs', () => {
+  const a = { statusCode: 200, responseTime: 100, responseBody: { ok: true, count: 1 } };
+  const b = { statusCode: 500, responseTime: 250, responseBody: { ok: false, count: 2 } };
+  const diff = L.compareRequests(a, b);
+  assert.equal(diff.statusChanged, true);
+  assert.equal(diff.statusRegression, true);
+  assert.equal(diff.latencyRegression, true);
+  assert.equal(diff.latencyDeltaMs, 150);
+  assert.equal(diff.bodyDiff.kind, 'json');
+  assert.ok(diff.bodyDiff.changes.length > 0);
+});

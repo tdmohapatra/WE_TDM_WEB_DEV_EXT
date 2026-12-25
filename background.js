@@ -1425,26 +1425,27 @@ ${tail}
       Object.assign(console, orig);
     }
   }
-  function pageQueryElements(kind) {
-    const collectAll = (root, sel2) => {
-      const out = [];
-      try {
-        out.push(...Array.from(root.querySelectorAll(sel2)));
-        for (const el of Array.from(root.querySelectorAll("*"))) {
-          if (el.shadowRoot) out.push(...collectAll(el.shadowRoot, sel2));
-        }
-        if ("querySelectorAll" in root) {
-          for (const frame of Array.from(root.querySelectorAll("iframe"))) {
-            try {
-              if (frame.contentDocument) out.push(...collectAll(frame.contentDocument, sel2));
-            } catch (_) {
-            }
+  function collectDeep(root, sel) {
+    const out = [];
+    try {
+      out.push(...root.querySelectorAll(sel));
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot) out.push(...collectDeep(el.shadowRoot, sel));
+      }
+      if ("querySelectorAll" in root) {
+        for (const frame of root.querySelectorAll("iframe")) {
+          try {
+            if (frame.contentDocument) out.push(...collectDeep(frame.contentDocument, sel));
+          } catch (_) {
           }
         }
-      } catch (_) {
       }
-      return out;
-    };
+    } catch (_) {
+    }
+    return out;
+  }
+  function pageQueryElements(kind) {
+    const collectAll = collectDeep;
     const cssSelector = (el) => {
       if (el.id) return `#${CSS.escape(el.id)}`;
       const name = el.getAttribute("name");
@@ -1690,7 +1691,7 @@ ${tail}
     const findDeep = (root) => {
       const hit = root.querySelector(selector);
       if (hit) return hit;
-      for (const el of Array.from(root.querySelectorAll("*"))) {
+      for (const el of root.querySelectorAll("*")) {
         if (el.shadowRoot) {
           const sub = findDeep(el.shadowRoot);
           if (sub) return sub;
@@ -1885,25 +1886,7 @@ ${tail}
       }
       return s;
     };
-    const collectInputsDeep = (root) => {
-      const out = [];
-      try {
-        out.push(...Array.from(root.querySelectorAll("input, textarea, select")));
-        for (const el of Array.from(root.querySelectorAll("*"))) {
-          if (el.shadowRoot) out.push(...collectInputsDeep(el.shadowRoot));
-        }
-        if ("querySelectorAll" in root) {
-          for (const frame of Array.from(root.querySelectorAll("iframe"))) {
-            try {
-              if (frame.contentDocument) out.push(...collectInputsDeep(frame.contentDocument));
-            } catch (_) {
-            }
-          }
-        }
-      } catch (_) {
-      }
-      return out;
-    };
+    const collectInputsDeep = (root) => collectDeep(root, "input, textarea, select");
     const fields = collectInputsDeep(document).filter((el) => {
       const inp = (
         /** @type {HTMLInputElement} */
@@ -2756,14 +2739,16 @@ ${tail}
         const dirty = dirtyIds.get(tabId);
         dirtyIds.delete(tabId);
         if (!dirty || !dirty.size) return;
-        const byId = new Map(list.map((r) => [r.id, r]));
         const toPut = [];
-        const toDelete = [];
-        for (const id of dirty) {
-          const rec = byId.get(id);
-          if (rec) toPut.push(rec);
-          else toDelete.push(id);
+        const remaining = new Set(dirty);
+        for (let i = 0; i < list.length && remaining.size > 0; i++) {
+          const rec = list[i];
+          if (remaining.has(rec.id)) {
+            toPut.push(rec);
+            remaining.delete(rec.id);
+          }
         }
+        const toDelete = Array.from(remaining);
         await idbPutMany(tabId, toPut);
         await idbDeleteKeys(tabId, toDelete);
       } catch (err) {
@@ -2951,30 +2936,10 @@ ${tail}
       })();
       return true;
     }
-    if (msg.action === "captureAPI") {
-      const tabId = msg.tabId || sender.tab?.id;
-      if (!tabId) {
-        sendResponse({ ok: false, error: "No tab id" });
-        return true;
-      }
-      if (capturePaused) {
-        sendResponse({ ok: true, skipped: "paused" });
-        return true;
-      }
-      if (blockedUrls.has(normUrl(msg.request?.url || ""))) {
-        sendResponse({ ok: true, skipped: "blocked" });
-        return true;
-      }
-      const req = msg.request;
-      if (!req) {
-        sendResponse({ ok: false });
-        return true;
-      }
-      if (!captureAllowedByFilters(req)) {
-        sendResponse({ ok: true, skipped: "filtered" });
-        return true;
-      }
-      const list = getTabListSync(tabId);
+    function handleCaptureApi(tabId, req, list) {
+      if (!req) return false;
+      if (blockedUrls.has(normUrl(req.url || ""))) return false;
+      if (!captureAllowedByFilters(req)) return false;
       let i = list.findIndex((r) => r.id === req.id);
       if (i < 0 && req.url) {
         const incomingDevtools = !!req.fromDevTools;
@@ -3006,8 +2971,49 @@ ${tail}
         list.unshift(req);
         markDirty(tabId, req.id);
       }
-      applyRetention(tabId, list);
-      scheduleSaveToSession(tabId);
+      return true;
+    }
+    if (msg.action === "captureAPIBatch" && Array.isArray(msg.requests)) {
+      const tabId = msg.tabId || sender.tab?.id;
+      if (!tabId) {
+        sendResponse({ ok: false, error: "No tab id" });
+        return true;
+      }
+      if (capturePaused) {
+        sendResponse({ ok: true, skipped: "paused" });
+        return true;
+      }
+      const list = getTabListSync(tabId);
+      let captured = 0;
+      for (const req of msg.requests) {
+        if (handleCaptureApi(tabId, req, list)) captured++;
+      }
+      if (captured > 0) {
+        applyRetention(tabId, list);
+        scheduleSaveToSession(tabId);
+      }
+      sendResponse({ ok: true, captured });
+      return true;
+    }
+    if (msg.action === "captureAPI") {
+      const tabId = msg.tabId || sender.tab?.id;
+      if (!tabId) {
+        sendResponse({ ok: false, error: "No tab id" });
+        return true;
+      }
+      if (capturePaused) {
+        sendResponse({ ok: true, skipped: "paused" });
+        return true;
+      }
+      if (!msg.request) {
+        sendResponse({ ok: false });
+        return true;
+      }
+      const list = getTabListSync(tabId);
+      if (handleCaptureApi(tabId, msg.request, list)) {
+        applyRetention(tabId, list);
+        scheduleSaveToSession(tabId);
+      }
       sendResponse({ ok: true });
       return true;
     }
@@ -3234,6 +3240,17 @@ ${tail}
         chrome.runtime.sendMessage({ action: "tdmPageEvent", tabId: sender.tab.id, event: msg.event, payload: msg.payload }).catch(() => {
         });
       } catch (_) {
+      }
+      sendResponse({ ok: true });
+      return true;
+    }
+    if (msg.action === "tdmPageEventBatch" && sender.tab?.id && Array.isArray(msg.events)) {
+      for (const ev of msg.events) {
+        try {
+          chrome.runtime.sendMessage({ action: "tdmPageEvent", tabId: sender.tab.id, event: ev.event, payload: ev.payload }).catch(() => {
+          });
+        } catch (_) {
+        }
       }
       sendResponse({ ok: true });
       return true;

@@ -9,6 +9,21 @@
 .app-shell { display: flex; flex: 1; min-height: 0; height: 100%; }
 .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
+/* Screen-size & layout modes (small, medium, full, minimized) */
+:root[data-layout="full"] .app-shell { width: 100vw; height: 100vh; }
+:root[data-layout="minimized"] .sidebar { width: 46px; }
+:root[data-layout="minimized"] .nav-label,
+:root[data-layout="minimized"] .sidebar-brand-text,
+:root[data-layout="minimized"] .status-bar { display: none; }
+:root[data-layout="minimized"] .nav-item { justify-content: center; padding: 0; }
+@media (max-width: 720px) {
+  .sidebar { width: 46px; }
+  .sidebar .nav-label, .sidebar .sidebar-brand-text { display: none; }
+  .sidebar .nav-item { justify-content: center; padding: 0; }
+  .sidebar .nav-badge { position: absolute; top: 4px; right: 6px; }
+  .module-host { padding: 10px 12px 16px; }
+}
+
 .sidebar {
   width: clamp(148px, 14vw, 176px);
   flex-shrink: 0;

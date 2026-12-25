@@ -1149,6 +1149,111 @@
     };
   }
 
+  /* ─────────────────────────── HAR 1.2 Import / Export & Request Diff ─────────────────────────── */
+  function importHar(harOrText) {
+    const obj = typeof harOrText === 'string' ? JSON.parse(harOrText) : harOrText;
+    const entries = obj?.log?.entries;
+    if (!Array.isArray(entries)) return [];
+    const headersToObj = (arr) => {
+      const out = {};
+      for (const h of (arr || [])) if (h && h.name) out[h.name] = h.value ?? '';
+      return out;
+    };
+    return entries.map((e, idx) => {
+      const req = e.request || {};
+      const res = e.response || {};
+      const reqBody = req.postData?.text ?? null;
+      const resBody = res.content?.text ?? null;
+      return {
+        id: `har_${idx}_${Date.now().toString(36)}`,
+        method: String(req.method || 'GET').toUpperCase(),
+        url: req.url || '',
+        requestHeaders: headersToObj(req.headers),
+        requestBody: reqBody,
+        statusCode: res.status || 0,
+        statusText: res.statusText || '',
+        responseHeaders: headersToObj(res.headers),
+        responseBody: resBody,
+        responseTime: typeof e.time === 'number' ? Math.round(e.time) : 0,
+        timestamp: e.startedDateTime ? Date.parse(e.startedDateTime) || Date.now() : Date.now(),
+        type: 'fetch',
+      };
+    });
+  }
+
+  function exportHar(requests, meta = {}) {
+    const objToHeaders = (o) => Object.entries(o || {}).map(([name, value]) => ({ name, value: String(value ?? '') }));
+    const entries = (requests || []).map((r) => {
+      const reqBodyStr = r.requestBody == null ? '' : (typeof r.requestBody === 'string' ? r.requestBody : JSON.stringify(r.requestBody));
+      const resBodyStr = r.responseBody == null ? '' : (typeof r.responseBody === 'string' ? r.responseBody : JSON.stringify(r.responseBody));
+      const time = Number(r.responseTime) || 0;
+      return {
+        startedDateTime: new Date(r.timestamp || Date.now()).toISOString(),
+        time,
+        request: {
+          method: String(r.method || 'GET').toUpperCase(),
+          url: r.url || '',
+          httpVersion: 'HTTP/1.1',
+          headers: objToHeaders(r.requestHeaders),
+          queryString: [],
+          cookies: [],
+          headersSize: -1,
+          bodySize: reqBodyStr.length,
+          ...(reqBodyStr ? { postData: { mimeType: 'application/json', text: reqBodyStr } } : {}),
+        },
+        response: {
+          status: Number(r.statusCode) || 0,
+          statusText: r.statusText || '',
+          httpVersion: 'HTTP/1.1',
+          headers: objToHeaders(r.responseHeaders),
+          cookies: [],
+          content: { size: resBodyStr.length, mimeType: 'application/json', text: resBodyStr },
+          redirectURL: '',
+          headersSize: -1,
+          bodySize: resBodyStr.length,
+        },
+        cache: {},
+        timings: { send: 0, wait: time, receive: 0 },
+      };
+    });
+    return {
+      log: {
+        version: '1.2',
+        creator: { name: meta.name || 'TDM Web Dev Extension', version: meta.version || '2.0.0' },
+        entries,
+      },
+    };
+  }
+
+  function compareRequests(reqA, reqB) {
+    const statusA = Number(reqA?.statusCode) || 0;
+    const statusB = Number(reqB?.statusCode) || 0;
+    const timeA = Number(reqA?.responseTime) || 0;
+    const timeB = Number(reqB?.responseTime) || 0;
+    const bodyA = reqA?.responseBody;
+    const bodyB = reqB?.responseBody;
+    let bodyDiff = null;
+    if (bodyA != null && bodyB != null && typeof bodyA === 'object' && typeof bodyB === 'object') {
+      bodyDiff = { kind: 'json', changes: jsonDiff(bodyA, bodyB) };
+    } else {
+      const strA = bodyA == null ? '' : (typeof bodyA === 'string' ? bodyA : JSON.stringify(bodyA, null, 2));
+      const strB = bodyB == null ? '' : (typeof bodyB === 'string' ? bodyB : JSON.stringify(bodyB, null, 2));
+      bodyDiff = { kind: 'line', changes: lineDiff(strA, strB) };
+    }
+    const latencyDeltaMs = timeB - timeA;
+    const latencyRegression = timeA > 0 && timeB > timeA * 1.5 && latencyDeltaMs > 50;
+    const statusRegression = statusA > 0 && statusA < 400 && statusB >= 400;
+    return {
+      statusChanged: statusA !== statusB,
+      statusA,
+      statusB,
+      latencyDeltaMs,
+      latencyRegression,
+      statusRegression,
+      bodyDiff,
+    };
+  }
+
   function escHtml(s) {
     return String(s ?? '').replace(/[&<>"']/g, (c) =>
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1159,8 +1264,8 @@
     escHtml, escAttr,
     percentiles, normalizeEndpoint, endpointStats, detectRegressions, bodySize, isApi, isError, fmtBytes,
     jsonPath, validateSchema, resolveRef, contractValidate, matchOpenApiPath,
-    parseCurl, importPostman, importOpenApi, importInsomnia, detectImportFormat, exampleFromSchema,
-    toCsv, toMarkdown, toJUnit, toInsomnia, debugReport, sessionCompare,
+    parseCurl, importPostman, importOpenApi, importInsomnia, importHar, exportHar, detectImportFormat, exampleFromSchema,
+    toCsv, toMarkdown, toJUnit, toInsomnia, debugReport, sessionCompare, compareRequests,
     SENSITIVE_PATTERNS, detectSensitiveData, maskSensitiveText, redactPII, maskValue, checkSecurityHeaders, securityAudit, decodeJwtPayload, luhn, severityRank,
     lineDiff, jsonDiff,
     evalAssertions, describeAssertion, extractVars, substituteVars, findMissingVars,

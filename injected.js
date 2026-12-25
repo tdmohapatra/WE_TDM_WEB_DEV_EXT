@@ -18,10 +18,22 @@
     if (!window.__API_HEADER_RULES__) window.__API_HEADER_RULES__ = [];
     const mockHits = {};
     let _rulePort = null;
+    function compileRules(rules) {
+      if (!Array.isArray(rules)) return [];
+      return rules.map((r) => {
+        if (r && r.matchType === "regex" && r.pattern) {
+          try {
+            return { ...r, _re: new RegExp(r.pattern, "i") };
+          } catch (_) {
+          }
+        }
+        return r;
+      });
+    }
     function applyRuleMessage(data) {
       if (!data) return;
-      if (data.__apiMockRules) window.__API_MOCK_RULES__ = data.mocks || [];
-      if (data.__apiHeaderRules) window.__API_HEADER_RULES__ = data.headerRules || [];
+      if (data.__apiMockRules) window.__API_MOCK_RULES__ = compileRules(data.mocks);
+      if (data.__apiHeaderRules) window.__API_HEADER_RULES__ = compileRules(data.headerRules);
       if (data.__apiCaptureCfg && data.cfg) Object.assign(CFG, data.cfg);
     }
     function onInitRulePort(e) {
@@ -33,35 +45,38 @@
       }
     }
     window.addEventListener("message", onInitRulePort);
-    function urlMatches(rule, url) {
-      const norm = (() => {
-        try {
-          const u = new URL(url);
-          return u.origin + u.pathname;
-        } catch (_) {
-          return url;
-        }
-      })();
+    function normalizeUrlForMatch(url) {
+      try {
+        const u = new URL(url);
+        return u.origin + u.pathname;
+      } catch (_) {
+        return url;
+      }
+    }
+    function urlMatches(rule, url, norm) {
+      const n = norm !== void 0 ? norm : normalizeUrlForMatch(url);
       const matchType = rule.matchType || "contains";
-      if (matchType === "exact") return rule.pattern === norm || rule.pattern === url;
+      if (matchType === "exact") return rule.pattern === n || rule.pattern === url;
       if (matchType === "regex") {
+        if (rule._re) return rule._re.test(url);
         try {
           return new RegExp(rule.pattern, "i").test(url);
         } catch (_) {
           return url.includes(rule.pattern);
         }
       }
-      return url.includes(rule.pattern) || norm.includes(rule.pattern);
+      return url.includes(rule.pattern) || n.includes(rule.pattern);
     }
     function applyHeaderRules(url, method = "GET", headers = {}) {
       const rules = window.__API_HEADER_RULES__;
       if (!rules || !rules.length) return headers;
       const reqMethod = String(method).toUpperCase();
+      const norm = normalizeUrlForMatch(url);
       const result = { ...headers };
       for (const r of rules) {
         if (!r.enabled) continue;
         if (r.method && r.method !== "ALL" && r.method !== reqMethod) continue;
-        if (!urlMatches(r, url)) continue;
+        if (!urlMatches(r, url, norm)) continue;
         if (!r.headerName) continue;
         if (r.action === "remove") {
           const targetKey = Object.keys(result).find((k) => k.toLowerCase() === r.headerName.toLowerCase());
@@ -98,10 +113,11 @@
       const rules = window.__API_MOCK_RULES__;
       if (!rules.length) return null;
       const reqMethod = String(method).toUpperCase();
+      const norm = normalizeUrlForMatch(url);
       return rules.find((m) => {
         if (!m.enabled) return false;
         if (m.method && m.method !== "ALL" && m.method !== reqMethod) return false;
-        if (!urlMatches(m, url)) return false;
+        if (!urlMatches(m, url, norm)) return false;
         return mockConditionsPass(m, headers, body);
       }) || null;
     }
@@ -497,11 +513,19 @@
       return _send.apply(this, arguments);
     };
     const _WS = window.WebSocket;
+    const _wsSockets = /* @__PURE__ */ new Map();
+    window.__API_INSPECTOR_REPLAY_WS__ = (rid, data) => {
+      const ws = _wsSockets.get(rid);
+      if (!ws || ws.readyState !== 1) return false;
+      ws.send(typeof data === "string" ? data : JSON.stringify(data));
+      return true;
+    };
     if (_WS) {
       window.WebSocket = new Proxy(_WS, {
         construct(Target, args) {
           const ws = new Target(...args);
           const rid = nextReqId("ws");
+          _wsSockets.set(rid, ws);
           const req = {
             id: rid,
             type: "websocket",
@@ -533,6 +557,7 @@
             post({ ...req });
           });
           ws.addEventListener("close", (e) => {
+            _wsSockets.delete(rid);
             req.statusText = `closed (${e.code})`;
             post({ ...req });
           });

@@ -1085,16 +1085,15 @@ import { BUILD_INFO } from './build-meta.js';
         .gcb-panel[data-mode="operator"] .gcb-quick-ops-dock { display: flex; }
         .gcb-panel.open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); pointer-events: all; }
         
-        /* Minimized State */
+        /* Minimized State — compact bar with header + live chat input */
         .gcb-panel.minimized {
-            height: 58px !important; min-height: 58px !important; max-height: 58px !important;
+            height: auto !important; min-height: 58px !important; max-height: 160px !important;
             border-radius: 14px !important; box-shadow: 0 8px 28px rgba(0,0,0,0.7) !important;
         }
         .gcb-panel.minimized .gcb-messages,
         .gcb-panel.minimized .gcb-templates-dropdown,
         .gcb-panel.minimized .gcb-active-tpl-bar,
         .gcb-panel.minimized .gcb-toolbar-row,
-        .gcb-panel.minimized .gcb-input-area,
         .gcb-panel.minimized .gcb-input-extras,
         .gcb-panel.minimized .gcb-usage-bar,
         .gcb-panel.minimized .gcb-tab-bar,
@@ -1103,6 +1102,10 @@ import { BUILD_INFO } from './build-meta.js';
         .gcb-panel.minimized .gcb-ops-drawer,
         .gcb-panel.minimized .gcb-overlay {
             display: none !important;
+        }
+        .gcb-panel.minimized .gcb-input-area {
+            padding: 8px 12px 10px !important;
+            border-top: 1px solid rgba(255,255,255,0.08) !important;
         }
         .gcb-panel.minimized .gcb-header {
             padding: 10px 14px !important;

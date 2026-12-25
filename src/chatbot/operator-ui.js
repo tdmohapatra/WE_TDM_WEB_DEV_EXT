@@ -44,6 +44,7 @@ function tryParseJson(val) {
 export function createTabBarController(sendBg, getTabId, setTabId, tabBarEl) {
   /** @type {Array<{id:number, title:string, url:string, active?:boolean}>} */
   let cachedTabs = [];
+  let lastFingerprint = '';
 
   async function refresh() {
     const res = await sendBg({ action: 'listTabs' });
@@ -53,6 +54,10 @@ export function createTabBarController(sendBg, getTabId, setTabId, tabBarEl) {
     const stillOpen = prevId != null && cachedTabs.some((t) => t.id === prevId);
     const currentId = stillOpen ? prevId : (cachedTabs.find((t) => t.active)?.id ?? cachedTabs[0]?.id ?? null);
     if (currentId !== prevId) setTabId(currentId);
+
+    const fp = `${currentId}|` + cachedTabs.map((t) => `${t.id}:${t.title || ''}:${t.url || ''}`).join('|');
+    if (fp === lastFingerprint) return cachedTabs;
+    lastFingerprint = fp;
 
     clearEl(tabBarEl);
     if (!cachedTabs.length) {

@@ -86,28 +86,35 @@ export async function pageExecConsole(code, lastApi) {
  * Traverses document, open shadowRoots, and same-origin iframes.
  * @param {string} kind
  */
-export function pageQueryElements(kind) {
-  /** @param {Document | ShadowRoot} root @param {string} sel @returns {Element[]} */
-  const collectAll = (root, sel) => {
-    /** @type {Element[]} */
-    const out = [];
-    try {
-      out.push(...Array.from(root.querySelectorAll(sel)));
-      for (const el of Array.from(root.querySelectorAll('*'))) {
-        if (el.shadowRoot) out.push(...collectAll(el.shadowRoot, sel));
-      }
-      if ('querySelectorAll' in root) {
-        for (const frame of Array.from(root.querySelectorAll('iframe'))) {
-          try {
-            if (frame.contentDocument) out.push(...collectAll(frame.contentDocument, sel));
-          } catch (_) {
-            /* cross-origin iframe */
-          }
+/**
+ * Collect elements matching `sel` across `root`, open shadow roots, and same-origin iframes.
+ * @param {Document | ShadowRoot} root
+ * @param {string} sel
+ * @returns {Element[]}
+ */
+function collectDeep(root, sel) {
+  /** @type {Element[]} */
+  const out = [];
+  try {
+    out.push(...root.querySelectorAll(sel));
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot) out.push(...collectDeep(el.shadowRoot, sel));
+    }
+    if ('querySelectorAll' in root) {
+      for (const frame of root.querySelectorAll('iframe')) {
+        try {
+          if (frame.contentDocument) out.push(...collectDeep(frame.contentDocument, sel));
+        } catch (_) {
+          /* cross-origin iframe */
         }
       }
-    } catch (_) {}
-    return out;
-  };
+    }
+  } catch (_) {}
+  return out;
+}
+
+export function pageQueryElements(kind) {
+  const collectAll = collectDeep;
 
   /** @param {Element} el */
   const cssSelector = (el) => {
@@ -375,7 +382,7 @@ export function pageElementAction(op, selector, value) {
   const findDeep = (root) => {
     const hit = root.querySelector(selector);
     if (hit) return hit;
-    for (const el of Array.from(root.querySelectorAll('*'))) {
+    for (const el of root.querySelectorAll('*')) {
       if (el.shadowRoot) {
         const sub = findDeep(el.shadowRoot);
         if (sub) return sub;
@@ -608,26 +615,7 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
     return s;
   };
 
-  /** @param {Document | ShadowRoot} root @returns {Element[]} */
-  const collectInputsDeep = (root) => {
-    /** @type {Element[]} */
-    const out = [];
-    try {
-      out.push(...Array.from(root.querySelectorAll('input, textarea, select')));
-      for (const el of Array.from(root.querySelectorAll('*'))) {
-        if (el.shadowRoot) out.push(...collectInputsDeep(el.shadowRoot));
-      }
-      if ('querySelectorAll' in root) {
-        for (const frame of Array.from(root.querySelectorAll('iframe'))) {
-          try {
-            if (frame.contentDocument) out.push(...collectInputsDeep(frame.contentDocument));
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
-    return out;
-  };
-
+  const collectInputsDeep = (root) => collectDeep(root, 'input, textarea, select');
   const fields = collectInputsDeep(document).filter((el) => {
     const inp = /** @type {HTMLInputElement} */ (el);
     if (inp.disabled) return false;

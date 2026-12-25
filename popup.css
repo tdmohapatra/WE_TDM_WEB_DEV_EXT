@@ -59,6 +59,49 @@
   --amber: #d97706;
 }
 
+/* OLED Night theme (low-glare, high-contrast WCAG AA+) */
+:root[data-theme="night"] {
+  --bg: #07080c;
+  --bg-1: #0d0f16;
+  --bg-2: #141722;
+  --bg-3: #1c2030;
+  --border: #1e2333;
+  --border-strong: #2b3248;
+  --text: #edf1f9;
+  --text-2: #94a0b8;
+  --text-3: #5d6982;
+  --accent: #818cf8;
+  --accent-bg: #1a1d3d;
+  --code-bg: #0b0d13;
+  --green: #34d399;
+  --blue: #60a5fa;
+  --orange: #fbbf24;
+  --red: #f87171;
+  --teal: #2dd4bf;
+  --amber: #f59e0b;
+}
+
+/* Warm Sepia theme (low blue-light for extended sessions) */
+:root[data-theme="sepia"] {
+  --bg: #f6f1e7;
+  --bg-1: #efe8da;
+  --bg-2: #e6decb;
+  --bg-3: #dcd2bc;
+  --border: #d8ccb4;
+  --border-strong: #c2b396;
+  --text: #2a2118;
+  --text-2: #5c4d3c;
+  --text-3: #877662;
+  --accent: #6d4c9f;
+  --accent-bg: #e7dff2;
+  --code-bg: #ebe3d3;
+}
+
+/* Font-size scaling presets */
+:root[data-font-size="small"] { font-size: 11px; }
+:root[data-font-size="medium"] { font-size: 12.5px; }
+:root[data-font-size="large"] { font-size: 14px; }
+
 :root[data-theme="light"] {
   --bg: #ffffff;
   --bg-1: #f8f9fb;
@@ -1573,3 +1616,44 @@ kbd {
   font-size: 12px;
 }
 .alert-rule-form { background: var(--bg-2); border-radius: 6px; padding: 8px 10px; }
+
+/* ── UI Polish: focus rings, tabular-nums, elevation & empty states ── */
+:root {
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+:root[data-theme="dark"],
+:root[data-theme="night"] {
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.status-badge,
+.req-time,
+.nav-badge {
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-state,
+.mocks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px 16px;
+  color: var(--text-3);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg-1);
+}

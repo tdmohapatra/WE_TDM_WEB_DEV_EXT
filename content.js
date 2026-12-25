@@ -911,7 +911,8 @@
       if (isTopFrame) {
         lastUrl = location.href;
         lastScrollY = scrollY;
-        spaTimer = setInterval(spaCheck, 300);
+        window.addEventListener("popstate", spaCheck);
+        window.addEventListener("hashchange", spaCheck);
         if (!resumed) recordStep({ type: "navigate", url: location.href, label: "Open " + location.href });
         else recordStep({ type: "navigate", url: location.href, implicit: true, label: "Wait for " + location.href });
       }
@@ -929,16 +930,26 @@
       document.removeEventListener("keydown", recKey, true);
       window.removeEventListener("scroll", recScroll, true);
       window.removeEventListener("pagehide", recPageHide, true);
-      clearInterval(spaTimer);
-      spaTimer = null;
+      window.removeEventListener("popstate", spaCheck);
+      window.removeEventListener("hashchange", spaCheck);
     }
-    function sendPageEvent(event, payload) {
+    const _eventQueue = [];
+    let _eventFlushTimer = null;
+    function flushPageEvents() {
+      _eventFlushTimer = null;
+      if (!_eventQueue.length) return;
+      const batch = _eventQueue.splice(0, _eventQueue.length);
       try {
-        chrome.runtime.sendMessage({ action: "tdmPageEvent", event, payload }, () => {
+        const msg = batch.length === 1 ? { action: "tdmPageEvent", event: batch[0].event, payload: batch[0].payload } : { action: "tdmPageEventBatch", events: batch };
+        chrome.runtime.sendMessage(msg, () => {
           void chrome.runtime.lastError;
         });
       } catch (_) {
       }
+    }
+    function sendPageEvent(event, payload) {
+      _eventQueue.push({ event, payload });
+      if (!_eventFlushTimer) _eventFlushTimer = setTimeout(flushPageEvents, 50);
     }
     let flashTimer = null;
     function flashSelector(selector) {
@@ -1037,18 +1048,32 @@
       });
     } catch (_) {
     }
-    window.addEventListener("message", (event) => {
-      if (event.source !== window) return;
-      if (event.origin !== pageOrigin) return;
-      const data = event.data;
-      if (!data?.__apiInspector || !data.payload) return;
+    const _apiQueue = [];
+    let _apiFlushTimer = null;
+    function flushApiQueue() {
+      _apiFlushTimer = null;
+      if (!_apiQueue.length) return;
+      const batch = _apiQueue.splice(0, _apiQueue.length);
       try {
-        chrome.runtime.sendMessage({ action: "captureAPI", request: data.payload }, () => {
+        const msg = batch.length === 1 ? { action: "captureAPI", request: batch[0] } : { action: "captureAPIBatch", requests: batch };
+        chrome.runtime.sendMessage(msg, () => {
           if (chrome.runtime.lastError) {
           }
         });
       } catch (_) {
       }
+    }
+    window.addEventListener("pagehide", () => {
+      flushApiQueue();
+      flushPageEvents();
+    }, true);
+    window.addEventListener("message", (event) => {
+      if (event.source !== window) return;
+      if (event.origin !== pageOrigin) return;
+      const data = event.data;
+      if (!data?.__apiInspector || !data.payload) return;
+      _apiQueue.push(data.payload);
+      if (!_apiFlushTimer) _apiFlushTimer = setTimeout(flushApiQueue, 50);
     });
     const _ruleChannel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
     if (_ruleChannel) {

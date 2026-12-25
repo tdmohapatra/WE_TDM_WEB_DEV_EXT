@@ -304,6 +304,7 @@
   }
   function createTabBarController(sendBg, getTabId, setTabId, tabBarEl) {
     let cachedTabs = [];
+    let lastFingerprint = "";
     async function refresh() {
       const res = await sendBg({ action: "listTabs" });
       if (!res?.ok || !Array.isArray(res.tabs)) return cachedTabs;
@@ -312,6 +313,9 @@
       const stillOpen = prevId != null && cachedTabs.some((t) => t.id === prevId);
       const currentId = stillOpen ? prevId : cachedTabs.find((t) => t.active)?.id ?? cachedTabs[0]?.id ?? null;
       if (currentId !== prevId) setTabId(currentId);
+      const fp = `${currentId}|` + cachedTabs.map((t) => `${t.id}:${t.title || ""}:${t.url || ""}`).join("|");
+      if (fp === lastFingerprint) return cachedTabs;
+      lastFingerprint = fp;
       clearEl(tabBarEl);
       if (!cachedTabs.length) {
         tabBarEl.appendChild(el("span", { class: "gcb-tab-empty", text: "No inspectable http(s) tabs open" }));
@@ -1793,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-19T22:18:19.232Z",
-    builtShort: "03:48:19"
+    builtAt: "2026-12-25T16:32:53.137Z",
+    builtShort: "22:02:53"
   };
 
   // src/chatbot-widget.js
@@ -2892,16 +2896,15 @@ XPath: ${elem.xpath}` }));
         .gcb-panel[data-mode="operator"] .gcb-quick-ops-dock { display: flex; }
         .gcb-panel.open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); pointer-events: all; }
         
-        /* Minimized State */
+        /* Minimized State \u2014 compact bar with header + live chat input */
         .gcb-panel.minimized {
-            height: 58px !important; min-height: 58px !important; max-height: 58px !important;
+            height: auto !important; min-height: 58px !important; max-height: 160px !important;
             border-radius: 14px !important; box-shadow: 0 8px 28px rgba(0,0,0,0.7) !important;
         }
         .gcb-panel.minimized .gcb-messages,
         .gcb-panel.minimized .gcb-templates-dropdown,
         .gcb-panel.minimized .gcb-active-tpl-bar,
         .gcb-panel.minimized .gcb-toolbar-row,
-        .gcb-panel.minimized .gcb-input-area,
         .gcb-panel.minimized .gcb-input-extras,
         .gcb-panel.minimized .gcb-usage-bar,
         .gcb-panel.minimized .gcb-tab-bar,
@@ -2910,6 +2913,10 @@ XPath: ${elem.xpath}` }));
         .gcb-panel.minimized .gcb-ops-drawer,
         .gcb-panel.minimized .gcb-overlay {
             display: none !important;
+        }
+        .gcb-panel.minimized .gcb-input-area {
+            padding: 8px 12px 10px !important;
+            border-top: 1px solid rgba(255,255,255,0.08) !important;
         }
         .gcb-panel.minimized .gcb-header {
             padding: 10px 14px !important;

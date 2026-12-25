@@ -806,6 +806,40 @@
     return { seconds: clamped, delayMs };
   }
 
+  const BUILTIN_PLAYBOOKS = [
+    { id: 'pb_audit', name: 'Full Accessibility & Broken Images Audit', commands: ['audit page', 'check broken images'] },
+    { id: 'pb_smoke', name: 'Smoke Test Forms & Submit', commands: ['fill all fields with sample data', 'click submit'] },
+  ];
+
+  function createPlaybookStore(storageObj) {
+    const KEY = 'tdm_star_playbooks';
+    const read = () => {
+      try {
+        const raw = storageObj?.getItem ? storageObj.getItem(KEY) : null;
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) { return []; }
+    };
+    const write = (list) => {
+      try { if (storageObj?.setItem) storageObj.setItem(KEY, JSON.stringify(list)); } catch (_) {}
+    };
+    return {
+      list: () => [...BUILTIN_PLAYBOOKS, ...read()],
+      save: (name, commands) => {
+        const list = read();
+        const item = { id: 'pb_' + Date.now().toString(36), name: String(name || 'Untitled'), commands: Array.isArray(commands) ? commands : [String(commands || '')] };
+        list.push(item);
+        write(list);
+        return item;
+      },
+      remove: (id) => {
+        const next = read().filter((p) => p.id !== id);
+        write(next);
+        return next;
+      },
+    };
+  }
+
   return {
     PROFILE_KEY,
     TAB_CTX_KEY,
@@ -837,5 +871,7 @@
     deleteProfile,
     loadTabContext,
     saveTabContext,
+    BUILTIN_PLAYBOOKS,
+    createPlaybookStore,
   };
 });
