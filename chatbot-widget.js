@@ -1793,8 +1793,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-15T12:58:16.564Z",
-    builtShort: "18:28:16"
+    builtAt: "2026-12-19T22:18:19.232Z",
+    builtShort: "03:48:19"
   };
 
   // src/chatbot-widget.js
