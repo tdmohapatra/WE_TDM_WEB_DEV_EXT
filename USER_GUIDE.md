@@ -244,6 +244,6 @@ npm run typecheck  # TypeScript check (tsconfig.json)
 npm test           # Unit tests
 
 
-This runs the minified production build (build:prod) and packages only the runtime extension files into: dist\TDM-WEB_DEV_EXT_V.1.2.zip.
+This runs the minified production build (build:prod) and packages only the runtime extension files into: dist\TDM-WEB_DEV_EXT_V.1.3.zip.
 
 Option 1: One command (recommended)

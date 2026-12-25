@@ -1219,7 +1219,7 @@
     return {
       log: {
         version: '1.2',
-        creator: { name: meta.name || 'TDM Web Dev Extension', version: meta.version || 'TDM-WEB_DEV_EXT_V.1.2' },
+        creator: { name: meta.name || 'TDM Web Dev Extension', version: meta.version || 'TDM-WEB_DEV_EXT_V.1.3' },
         entries,
       },
     };

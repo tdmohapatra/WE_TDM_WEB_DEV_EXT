@@ -4,6 +4,30 @@ All notable changes to **TDM Web Dev Extension** are documented here.
 
 ---
 
+## `TDM-WEB_DEV_EXT_V.1.3` (`1.3.0`) — 2026-12-26
+
+### Added
+- **Centralized Mascot Event Controller (`src/agent/mascot-events.js`):**
+  - 7 structured lifecycle events (`action:target-found`, `action:started`, `action:verified`, `action:failed`, `action:cancelled`, `task:completed`, `task:failed`) enforcing verified-only success, cancellation fences, decorative silence (`decorative: true` forces `speak: false`), dropdown → `point`, and checkbox → `hop`.
+- **Webpage-Only Live Mascot Rendering (`src/content.js`, `src/background.js`, `src/chatbot-widget.js`):**
+  - Removed `createAnimeMascot(shadow)` from the Star Agent screen; Star Agent relays mascot events/commands via `mascotRelay` to the active tab's single `#tdm-live-mascot-host` overlay (ignoring clicks inside `#groq-chat-widget-host` and dodging open panel rects).
+- **Persistent Single-Build SVG & Movement Upgrades (`src/chatbot/anime-mascot.js`):**
+  - Built SVG once with cached `data-role` refs (zero `innerHTML` churn, zero forced `offsetWidth` reflow), distinct `move-walk` (`< 260px`) / `move-glide` (`260–619px`) / `move-run` (`>= 620px`) animations, `act-point` & `act-hop` actions, complete `stop()` / `destroy()` cleanup, `.speaking` preservation across overlapping reactions, accessible `role="status"` bubble, and dynamic `aria-label` toggles.
+
+### Fixed
+- **Nested same-origin iframe coordinates & scroll settle (`src/bg/operator-actions.js`):** `findDeepWithOffset` and `topViewportRect` accumulate iframe offsets (`dx=0, dy=0`, returning `null` for cross-origin frames without guessing); `waitScrollStable` adds a 50ms fallback timer so background/occluded tabs never hang; `shortLabelOf` prevents unrelated sibling `<label>` bleed in bubbles (`"Filled Search"`, `"Filled Country"`).
+- **Edge/Chromium SAPI `SpeechSynthesis` cancellation (`src/chatbot/anime-mascot.js`):** Conditional `cancelSpeech()` only when `speaking || pending` fixes dropped `onstart` / `err:interrupted`.
+- **Structured mascot event routing (`src/background.js`, `src/agent/agent-loop.js`):** Fixed `{ ...payload, action: 'tdmMascotEvent', mascotAction: payload.action || '' }` spread bug, emitted `taskId`/`stepId`/`rect`/`verified` across loop & action handlers (`aiFillField`, `operatorElementAction`, `autoFillForm`, `aiVerifyPage`, `aiClickAndResearch`, `aiToggleCheck`), and marked tab-switch events `decorative: true, speak: false`.
+- **Real Chat-UI natural-language fixes (`src/chatbot-widget.js`, `src/ai-operator.js`):** Strip trailing `[.!]+$` on non-slash commands, mixed-negation `find_element` highlight-only (`Find Login but don't click it.`), `enable|disable` checkbox verbs, bare `Select <option>` passing exact `matchDd.selector`, non-URL `open <target>` with chain guard, and expanded `splitChainedCommands` verbs.
+- **Voice / STT reliability (included since `V.1.2`, commit `24ac8cb`):** Stuck-TTS silent transcript fix, automatic key fallback (`activeProvider → groq → openai → gemini`), immediate `network` fallback in `Auto` mode, `config.stt.lang` honoring, `mr.start(250)`/`mr.onerror`/tiny-blob checks, and deep-merged `config.stt`.
+
+### Verification
+- **Unit tests:** `76/76` passing (`npm run verify`: build, check, typecheck, lint, test).
+- **Chromium E2E:** `122/123` passing on latest run (all Star Agent V2, Operator Mode, `/qa`, and 5 live mascot checks passed; 1 transient miss on `storage extraction works`). Earlier solo run passed `123/123`.
+- **600s Chromium soak test (892 ops):** `heapMB 1.67 → 3.05 (+1.38 MB)`, `taskSec 6.66s (1.11% CPU)`, `scriptSec 0.97s (0.16% JS CPU)`, `hostCount 1 → 0` on disable, `0` leaked ripples/sparks.
+
+---
+
 ## `TDM-WEB_DEV_EXT_V.1.2` (`1.2.0`) — 2026-12-26
 
 ### Added

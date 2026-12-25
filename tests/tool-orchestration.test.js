@@ -203,7 +203,8 @@ test('3D anime mascot renders cute/funny/angry moods and is wired behind Live An
   const wSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'chatbot-widget.js'), 'utf8');
   assert.match(wSrc, /id="gcbAnimToggle"/);
   assert.match(wSrc, /id="gcbMascotMood"/);
-  assert.match(wSrc, /createAnimeMascot/);
+  assert.doesNotMatch(wSrc, /createAnimeMascot\(shadow\)/, 'mascot must NOT render inside Star Agent screen');
+  assert.match(wSrc, /action:\s*"mascotRelay"/);
   assert.match(fs.readFileSync(mascotPath, 'utf8'), /prefers-reduced-motion: reduce/);
 });
 
@@ -408,4 +409,287 @@ test('voice command pipeline avoids stuck-TTS drop, honors stt.lang, auto-reuses
   assert.doesNotMatch(wSrc, /const singleWordKnown =/);
   // Immediate auto fallback to API STT on network error
   assert.match(wSrc, /if \(code === "network" && stt\.mode === "auto" && stt\.hasApiCreds\)/);
+});
+
+test('anime mascot supports articulated SVG, target movement, highlight ripples, eye tracking, auto-dodge, corner drag, and content/bg bridge', async () => {
+  const fs = require('node:fs');
+  const mascotPath = path.join(__dirname, '..', 'src', 'chatbot', 'anime-mascot.js');
+  const {
+    buildMascotSvg,
+    clampMascotPosition,
+    computeTargetSpot,
+    cornerToPosition,
+    normalizeMascotCorner,
+    rectsOverlap,
+    createAnimeMascot,
+  } = await import(pathToFileURL(mascotPath).href);
+
+  // Articulated SVG layers: blinking eyes, tracking pupils, arms
+  const svg = buildMascotSvg('cute');
+  assert.match(svg, /tdm-mascot-eyes/);
+  assert.match(svg, /tdm-mascot-pupils/);
+  assert.match(svg, /tdm-mascot-arm-l/);
+  assert.match(svg, /tdm-mascot-arm-r/);
+
+  // Geometry & corner helpers
+  assert.equal(normalizeMascotCorner('top-left'), 'top-left');
+  assert.equal(normalizeMascotCorner('invalid'), 'bottom-right');
+  assert.deepEqual(clampMascotPosition(-50, 9999, 800, 600), { x: 8, y: 508 });
+  const spot = computeTargetSpot({ x: 200, y: 200, width: 100, height: 40 }, 1280, 720);
+  assert.ok(spot.x >= 300, 'mascot sits beside target rect without covering it');
+  assert.equal(rectsOverlap({ x: 0, y: 0, width: 100, height: 100 }, { x: 50, y: 50, width: 80, height: 80 }), true);
+  assert.equal(rectsOverlap({ x: 0, y: 0, width: 40, height: 40 }, { x: 100, y: 100, width: 40, height: 40 }), false);
+  assert.deepEqual(cornerToPosition('top-left', 1280, 720), { x: 18, y: 18 });
+
+  // Mock DOM to verify moveToRect, ripple/sparkles, pupil tracking, auto-dodge, and Live Movement toggle
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...cs) => cs.forEach((c) => set.add(c)),
+      remove: (...cs) => cs.forEach((c) => set.delete(c)),
+      toggle: (c, force) => {
+        const on = force === undefined ? !set.has(c) : Boolean(force);
+        if (on) set.add(c); else set.delete(c);
+        return on;
+      },
+      contains: (c) => set.has(c),
+    };
+  };
+  const makeStyle = () => ({
+    transform: '',
+    left: '',
+    top: '',
+    width: '',
+    height: '',
+    setProperty(k, v) { this[k] = v; },
+  });
+  const pupilsMock = { style: makeStyle() };
+  const makeEl = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    children: [],
+    style: makeStyle(),
+    classList: makeClassList(),
+    setAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    querySelector(sel) { return sel === '.tdm-mascot-pupils' ? pupilsMock : null; },
+    remove() {},
+    get offsetWidth() { return 64; },
+  });
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  try {
+    global.document = { hidden: false, createElement: makeEl, addEventListener() {} };
+    global.window = { innerWidth: 1280, innerHeight: 720 };
+    const shadow = { children: [], appendChild(el) { this.children.push(el); return el; } };
+    const m = createAnimeMascot(shadow);
+    m.setEnabled(true);
+    m.setCorner('bottom-right');
+    const homePos = m.getPosition();
+
+    // Auto-dodge away from bottom-right panel rect
+    m.setAvoidRect({ x: 900, y: 300, width: 380, height: 420 });
+    assert.notDeepEqual(m.getPosition(), homePos);
+    m.setAvoidRect(null);
+
+    // Move to target rect spawns ripple + sparkles + updates transform + tracks pupils
+    m.setMovementEnabled(true);
+    m.moveToRect({ x: 200, y: 180, width: 120, height: 42 }, 'typed', 'Filled!');
+    assert.ok(m.getPosition().x >= 320 && m.getPosition().x <= 400);
+    assert.ok(shadow.children.some((c) => /tdm-mascot-ripple/.test(c.className)));
+    assert.ok(shadow.children.some((c) => /tdm-mascot-spark/.test(c.className)));
+    assert.match(pupilsMock.style.transform, /^translate\(/);
+
+    // Pinned mode keeps mascot at home corner even during target effects
+    m.setMovementEnabled(false);
+    const pinnedPos = m.getPosition();
+    m.moveToRect({ x: 100, y: 100, width: 90, height: 30 }, 'click');
+    assert.deepEqual(m.getPosition(), pinnedPos);
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+  }
+
+  // Bridge wiring checks across operator-actions, content, background, and widget
+  const opSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'bg', 'operator-actions.js'), 'utf8');
+  const contentSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'content.js'), 'utf8');
+  const bgSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'background.js'), 'utf8');
+  const wSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'chatbot-widget.js'), 'utf8');
+  assert.match(opSrc, /return \{ ok: true, op, rect,[^\n]*value: input\.value/);
+  assert.match(opSrc, /rect: fillRect,/);
+  assert.match(contentSrc, /tdm-live-mascot-host/);
+  assert.match(contentSrc, /case 'tdmMascotEvent':/);
+  assert.match(bgSrc, /function emitMascotEvent/);
+  assert.match(bgSrc, /chrome\.tabs\?\.onActivated\?\.addListener/);
+  assert.match(wSrc, /id="gcbMascotMoveToggle"/);
+  assert.match(wSrc, /action:\s*"mascotRelay"/);
+});
+
+test('mascot-events enforces verified-only success, cancellation fences, decorative silence, and dropdown pointing', async () => {
+  const { createMascotEventController, mapEventToMascotAction, MASCOT_EVENT_TYPES } = await import(
+    pathToFileURL(path.join(__dirname, '..', 'src', 'agent', 'mascot-events.js')).href
+  );
+  assert.equal(MASCOT_EVENT_TYPES.length, 7);
+
+  // Unverified action:verified -> error (never success!)
+  assert.equal(mapEventToMascotAction({ event: 'action:verified', verified: false, action: 'fill' }).mascotAction, 'error');
+  assert.equal(mapEventToMascotAction({ event: 'task:completed', verified: false }).mascotAction, 'idle');
+  // Dropdown maps to distinct pointing animation
+  assert.equal(mapEventToMascotAction({ event: 'action:target-found', action: 'select' }).mascotAction, 'point');
+  // Checkbox maps to distinct hop animation
+  assert.equal(mapEventToMascotAction({ event: 'action:verified', action: 'checkbox', verified: true }).mascotAction, 'hop');
+  // Decorative events never speak
+  assert.equal(mapEventToMascotAction({ event: 'task:completed', verified: true, decorative: true }).speak, false);
+
+  const calls = [];
+  const fakeMascot = {
+    isEnabled: () => true,
+    stop: () => calls.push(['stop']),
+    react: (a, t, o) => calls.push(['react', a, t, o]),
+    moveToRect: (r, a, t, o) => calls.push(['move', r, a, t, o]),
+  };
+  const ctrl = createMascotEventController({ getMascot: () => fakeMascot });
+  assert.equal(ctrl.emit('action:started', { taskId: 't1', stepId: 's1', action: 'fill' }), true);
+  assert.equal(ctrl.emit('action:verified', { taskId: 't1', stepId: 's1', action: 'fill', verified: true, rect: { x: 10, y: 20, width: 80, height: 30 } }), true);
+  assert.equal(calls[1][0], 'move');
+  assert.equal(calls[1][2], 'typed');
+
+  // Cancellation calls stop() and blocks stale late events for that task
+  assert.equal(ctrl.cancelTask('t1'), true);
+  assert.equal(calls[2][0], 'stop');
+  assert.equal(ctrl.emit('task:completed', { taskId: 't1', verified: true }), false);
+  // New task still works normally
+  assert.equal(ctrl.emit('task:completed', { taskId: 't2', verified: true }), true);
+});
+
+test('anime-mascot preserves .speaking across reactions, avoids innerHTML rebuild & offsetWidth reflow, supports stop()/destroy(), and classifies walk/glide/run', async () => {
+  const fs = require('node:fs');
+  const mascotPath = path.join(__dirname, '..', 'src', 'chatbot', 'anime-mascot.js');
+  const { classifyMoveMode, createAnimeMascot } = await import(pathToFileURL(mascotPath).href);
+
+  assert.equal(classifyMoveMode({ x: 0, y: 0 }, { x: 100, y: 100 }), 'move-walk');
+  assert.equal(classifyMoveMode({ x: 0, y: 0 }, { x: 400, y: 0 }), 'move-glide');
+  assert.equal(classifyMoveMode({ x: 0, y: 0 }, { x: 800, y: 0 }), 'move-run');
+
+  // Verify source no longer uses forced offsetWidth reflow or innerHTML rebuild inside react()
+  const mSrc = fs.readFileSync(mascotPath, 'utf8');
+  assert.doesNotMatch(mSrc, /void\s+\w+\.offsetWidth/);
+  assert.doesNotMatch(mSrc, /stage\.innerHTML\s*=\s*buildMascotSvg\(mood\)/);
+  const reactBody = mSrc.slice(mSrc.indexOf('function react('));
+  assert.doesNotMatch(reactBody, /stage\.className\s*=/);
+
+  // Full lifecycle mock verifying .speaking preservation, decorative silence, stop(), and destroy()
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...cs) => cs.forEach((c) => set.add(c)),
+      remove: (...cs) => cs.forEach((c) => set.delete(c)),
+      toggle: (c, f) => { const on = f === undefined ? !set.has(c) : Boolean(f); if (on) set.add(c); else set.delete(c); return on; },
+      contains: (c) => set.has(c),
+    };
+  };
+  const removedListeners = [];
+  const makeEl = (tag) => {
+    let htmlCount = 0;
+    const listeners = new Map();
+    return {
+      tag,
+      className: '',
+      textContent: '',
+      children: [],
+      removed: false,
+      attrs: {},
+      style: { transform: '', setProperty(k, v) { this[k] = v; } },
+      classList: makeClassList(),
+      get innerHTML() { return ''; },
+      set innerHTML(_v) { htmlCount++; },
+      get htmlWrites() { return htmlCount; },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener(e, fn) { listeners.set(e, fn); },
+      removeEventListener(e, fn) { if (listeners.get(e) === fn) removedListeners.push(e); },
+      appendChild(c) { this.children.push(c); return c; },
+      querySelector() { return null; },
+      remove() { this.removed = true; },
+    };
+  };
+
+  const prevDoc = global.document;
+  const prevWin = global.window;
+  let cancelCount = 0;
+  class MockUtt { constructor(t) { this.text = t; } }
+  const synth = { speaking: false, getVoices: () => [], cancel: () => { cancelCount++; synth.speaking = false; }, speak: (u) => { synth.speaking = true; u.onstart?.(); } };
+
+  try {
+    global.document = {
+      hidden: false,
+      createElement: makeEl,
+      addEventListener() {},
+      removeEventListener(e) { removedListeners.push(`doc:${e}`); },
+    };
+    global.window = { innerWidth: 1280, innerHeight: 720, speechSynthesis: synth, SpeechSynthesisUtterance: MockUtt };
+    const shadow = { children: [], appendChild(c) { this.children.push(c); return c; } };
+    const m = createAnimeMascot(shadow);
+    const wrap = shadow.children[1];
+    const bubble = wrap.children[0];
+    const stage = wrap.children[1];
+
+    // Accessible status bubble lives outside aria-hidden stage
+    assert.equal(bubble.attrs.role, 'status');
+    assert.equal(bubble.attrs['aria-live'], 'polite');
+    assert.equal(stage.attrs['aria-hidden'], 'true');
+    assert.equal(stage.htmlWrites, 1, 'SVG built exactly once');
+
+    m.setEnabled(true);
+    m.setVoiceConfig({ speak: true });
+    m.speak('Working on it.', 2);
+    assert.equal(stage.classList.contains('speaking'), true);
+
+    // Overlapping reaction preserves .speaking and does NOT rewrite SVG innerHTML
+    m.react('click', 'Boop!', { decorative: true });
+    assert.equal(stage.classList.contains('speaking'), true);
+    assert.equal(stage.htmlWrites, 1);
+
+    // Decorative react never triggers speech
+    const beforeDec = cancelCount;
+    m.react('success', 'UI toggle', { decorative: true });
+    assert.equal(cancelCount, beforeDec);
+
+    // moveToRect creates effects and stop() clears them + speech immediately
+    m.moveToRect({ x: 100, y: 100, width: 80, height: 30 }, 'point', 'Dropdown');
+    assert.ok(m.getActiveEffectsCount() >= 4);
+    m.stop();
+    assert.equal(m.getActiveEffectsCount(), 0);
+    assert.equal(stage.classList.contains('speaking'), false);
+    assert.ok(cancelCount >= 1);
+
+    // destroy() removes all listeners and DOM nodes
+    m.destroy();
+    assert.equal(m.isDestroyed(), true);
+    assert.equal(wrap.removed, true);
+    assert.ok(removedListeners.includes('doc:visibilitychange'));
+    assert.ok(removedListeners.includes('pointerdown'));
+    assert.ok(removedListeners.includes('pointerup'));
+  } finally {
+    global.document = prevDoc;
+    global.window = prevWin;
+  }
+
+  // Verify operator-actions supports nested iframe offset conversion, smooth-scroll settle, and shortLabelOf
+  const opSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'bg', 'operator-actions.js'), 'utf8');
+  assert.match(opSrc, /export async function pageElementAction/);
+  assert.match(opSrc, /findDeepWithOffset/);
+  assert.match(opSrc, /waitScrollStable/);
+  assert.match(opSrc, /topViewportRect/);
+  assert.match(opSrc, /shortLabelOf/);
+
+  // Verify background awaits mascotFlagReady and content destroys host on disable
+  const bgSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'background.js'), 'utf8');
+  assert.match(bgSrc, /await mascotFlagReady/);
+  assert.match(bgSrc, /\{\s*\.\.\.payload,\s*action:\s*'tdmMascotEvent'/);
+  const contentSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'content.js'), 'utf8');
+  assert.match(contentSrc, /function destroyLiveMascot/);
+  assert.match(contentSrc, /unbindLiveMascotPageListeners/);
 });

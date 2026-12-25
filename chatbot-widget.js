@@ -1797,8 +1797,8 @@ XPath: ${elem.xpath}` }));
 
   // src/build-meta.js
   var BUILD_INFO = {
-    builtAt: "2026-12-25T19:12:07.514Z",
-    builtShort: "00:42:07"
+    builtAt: "2026-12-25T20:33:53.046Z",
+    builtShort: "02:03:53"
   };
 
   // src/agent/policy-validator.js
@@ -2179,6 +2179,7 @@ ${escaped}
   async function runAgentLoop(cfg) {
     const maxSteps = Math.max(1, cfg.maxSteps ?? 15);
     const maxReplans = Math.max(0, cfg.maxReplans ?? 3);
+    const taskId = `task_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const emit = cfg.onProgress || (() => {
     });
     const history = [];
@@ -2239,8 +2240,9 @@ ${escaped}
           return finish("denied", false, "User denied approval for high-risk action", observation);
         }
       }
+      const stepId = `step_${stepCount + 1}`;
       const apisBefore = cfg.getApis ? await cfg.getApis() : [];
-      emit({ type: "executing", step, stepCount, risk: validation.risk });
+      emit({ type: "executing", taskId, stepId, step, stepCount, risk: validation.risk });
       let execResult;
       try {
         execResult = await cfg.execute(step, observation);
@@ -2276,7 +2278,7 @@ ${escaped}
         const fp = stepFingerprint(step);
         const isRepeatFailure = failedFingerprints.has(fp);
         failedFingerprints.add(fp);
-        emit({ type: "step_failed", step, reason: check.reason, stepCount });
+        emit({ type: "step_failed", taskId, stepId, step, reason: check.reason, stepCount, verified: false, execResult });
         if (isRepeatFailure) {
           return finish("failed", false, `Aborted to prevent retry loop on repeated failure: ${check.reason}`, observation);
         }
@@ -2292,7 +2294,7 @@ ${escaped}
           failedStep: { type: step.type, target: step.fieldQuery || step.query || step.selector || step.item?.selector || "" },
           failedApis: check.failedApis.map((a) => sanitizeFailedApiForReplan(a)).filter(Boolean)
         };
-        emit({ type: "replanning", replan: replans, maxReplans, reason: check.reason });
+        emit({ type: "replanning", taskId, stepId, replan: replans, maxReplans, reason: check.reason });
         const nextPlan = await cfg.replan(cfg.goal, queue, sanitizedFailure, observation, history);
         if (!Array.isArray(nextPlan) || !nextPlan.length) {
           return finish("failed", false, check.reason || "Replanner returned no further actions", observation);
@@ -2303,7 +2305,7 @@ ${escaped}
         }
         queue = [...nextPlan];
       } else {
-        emit({ type: "step_ok", step, stepCount });
+        emit({ type: "step_ok", taskId, stepId, step, stepCount, verified: true, execResult });
       }
     }
     return finish("incomplete", false, `Step limit (${maxSteps}) exceeded`, observation);
@@ -2313,8 +2315,8 @@ ${escaped}
           currentTask: { goal: cfg.goal, status, reason, stepsExecuted: history.length, replans }
         });
       }
-      emit({ type: "done", status, ok, reason, stepsExecuted: history.length, replans });
-      return { ok, status, reason, stepsExecuted: history.length, replans, history, observation: lastObservation };
+      emit({ type: "done", taskId, status, ok, verified: ok, reason, stepsExecuted: history.length, replans });
+      return { ok, taskId, status, reason, stepsExecuted: history.length, replans, history, observation: lastObservation };
     }
   }
   function safeOrigin(rawUrl) {
@@ -3689,6 +3691,7 @@ ${lines.join("\n")}`);
   }
 
   // src/chatbot/anime-mascot.js
+  var MASCOT_CORNERS = Object.freeze(["bottom-right", "bottom-left", "top-right", "top-left"]);
   var SPEECH_PRIORITY = Object.freeze({
     decorative: 1,
     action: 2,
@@ -3697,23 +3700,42 @@ ${lines.join("\n")}`);
     error: 5,
     approval: 6
   });
+  var MASCOT_W = 74;
+  var MASCOT_H = 84;
   var MASCOT_CSS = `
 .tdm-mascot-wrap {
-  position: fixed; right: 20px; bottom: 20px; z-index: 2147483646;
-  width: 74px; height: 84px; pointer-events: none;
+  position: fixed; left: 0; top: 0; z-index: 2147483646;
+  width: ${MASCOT_W}px; height: ${MASCOT_H}px; pointer-events: none;
   perspective: 420px; display: none; flex-direction: column; align-items: center;
-  user-select: none;
+  user-select: none; will-change: transform;
+  transform: translate3d(calc(100vw - 92px), calc(100vh - 102px), 0);
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tdm-mascot-wrap.enabled { display: flex; }
+.tdm-mascot-wrap.dragging { transition: none !important; }
+.tdm-mascot-wrap.move-walk { transition: transform 420ms cubic-bezier(0.25, 0.9, 0.35, 1); }
+.tdm-mascot-wrap.move-glide { transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tdm-mascot-wrap.move-run { transition: transform 340ms cubic-bezier(0.2, 0.95, 0.3, 1.05); }
 .tdm-mascot-stage {
   width: 64px; height: 68px; transform-style: preserve-3d;
   animation: tdmFloat 2.6s ease-in-out infinite;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
+  pointer-events: none; touch-action: none;
 }
+.tdm-mascot-wrap.draggable .tdm-mascot-stage { pointer-events: auto; cursor: grab; }
+.tdm-mascot-wrap.dragging .tdm-mascot-stage { cursor: grabbing; }
 .tdm-mascot-stage.speaking { animation: tdmSpeakNod 420ms ease-in-out infinite; }
 .tdm-mascot-stage.speaking .tdm-mascot-mouth {
   transform-box: fill-box; transform-origin: center;
   animation: tdmMouthTalk 190ms ease-in-out infinite alternate;
+}
+.tdm-mascot-eyes {
+  transform-box: fill-box; transform-origin: center;
+  animation: tdmBlink 4.8s ease-in-out infinite;
+}
+.tdm-mascot-pupils { transition: transform 90ms linear; }
+.tdm-mascot-arm-l, .tdm-mascot-arm-r {
+  transform-box: fill-box; transform-origin: center top;
 }
 .tdm-mascot-shadow {
   width: 34px; height: 7px; border-radius: 50%;
@@ -3721,20 +3743,51 @@ ${lines.join("\n")}`);
   animation: tdmShadow 2.6s ease-in-out infinite;
 }
 .tdm-mascot-bubble {
-  position: absolute; top: -22px; right: 0;
+  position: absolute; top: -22px; left: 50%;
   padding: 2px 7px; border-radius: 999px;
   font: 700 10px/1.3 system-ui, sans-serif;
-  background: rgba(15, 23, 42, 0.92); color: #e0f2fe;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  white-space: nowrap; opacity: 0; transform: translateY(4px) scale(0.9);
+  background: rgba(15, 23, 42, 0.94); color: #e0f2fe;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  white-space: nowrap; opacity: 0; transform: translate(-50%, 4px) scale(0.9);
   transition: opacity 150ms ease, transform 150ms ease;
+  pointer-events: none; max-width: 210px; overflow: hidden; text-overflow: ellipsis;
 }
-.tdm-mascot-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
-.tdm-mascot-wrap.mood-angry .tdm-mascot-bubble { color: #fecaca; border-color: rgba(248, 113, 113, 0.7); }
-.tdm-mascot-wrap.mood-funny .tdm-mascot-bubble { color: #fde68a; border-color: rgba(251, 191, 36, 0.7); }
+.tdm-mascot-bubble.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.tdm-mascot-wrap.mood-angry .tdm-mascot-bubble { color: #fecaca; border-color: rgba(248, 113, 113, 0.72); }
+.tdm-mascot-wrap.mood-funny .tdm-mascot-bubble { color: #fde68a; border-color: rgba(251, 191, 36, 0.72); }
+
+/* Target highlight ripple & action sparkle */
+.tdm-mascot-ripple {
+  position: fixed; left: 0; top: 0; z-index: 2147483645;
+  pointer-events: none; border-radius: 10px;
+  border: 2.5px solid #38bdf8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 0 18px rgba(56, 189, 248, 0.45);
+  opacity: 0; transform: scale(0.92);
+  animation: tdmTargetRipple 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.tdm-mascot-ripple.mood-angry {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.28), 0 0 18px rgba(239, 68, 68, 0.45);
+}
+.tdm-mascot-ripple.mood-funny {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.28), 0 0 18px rgba(245, 158, 11, 0.45);
+}
+.tdm-mascot-spark {
+  position: fixed; left: 0; top: 0; z-index: 2147483646;
+  width: 8px; height: 8px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #fff 0%, #38bdf8 55%, transparent 100%);
+  animation: tdmSparkPop 620ms ease-out forwards;
+}
 
 /* Action keyframes (GPU transform/opacity only) */
 .tdm-mascot-stage.act-click, .tdm-mascot-stage.act-found { animation: tdmHop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-hop { animation: tdmDoubleHop 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tdm-mascot-stage.act-point .tdm-mascot-arm-r { animation: tdmArmPoint 520ms ease-in-out 2; }
+.tdm-mascot-stage.act-click .tdm-mascot-arm-r, .tdm-mascot-stage.act-found .tdm-mascot-arm-r { animation: tdmArmTap 380ms ease-in-out 2; }
+.tdm-mascot-stage.act-typed .tdm-mascot-arm-l, .tdm-mascot-stage.act-working .tdm-mascot-arm-l { animation: tdmArmType 240ms ease-in-out 3 alternate; }
+.tdm-mascot-stage.act-typed .tdm-mascot-arm-r, .tdm-mascot-stage.act-working .tdm-mascot-arm-r { animation: tdmArmType 240ms ease-in-out 3 alternate-reverse; }
+.tdm-mascot-stage.act-navigate .tdm-mascot-arm-r, .tdm-mascot-stage.act-complete .tdm-mascot-arm-r { animation: tdmArmWave 460ms ease-in-out 2; }
 .tdm-mascot-stage.act-scroll { animation: tdmTiltGlide 520ms ease-out; }
 .tdm-mascot-stage.act-zoom { animation: tdmSquishStretch 520ms cubic-bezier(0.22, 1, 0.36, 1); }
 .tdm-mascot-stage.act-navigate { animation: tdmDashWave 580ms ease-in-out; }
@@ -3743,10 +3796,42 @@ ${lines.join("\n")}`);
 .tdm-mascot-stage.act-error, .tdm-mascot-stage.act-approval { animation: tdmAngryShake 460ms ease-in-out; }
 .tdm-mascot-stage.act-recovery, .tdm-mascot-stage.act-working { animation: tdmTiltGlide 500ms ease-out; }
 .tdm-mascot-stage.act-cancelled { animation: tdmSparkleNod 320ms ease-out; }
+.tdm-mascot-wrap.move-run .tdm-mascot-stage { animation: tdmRunLean 340ms ease-in-out; }
 
 @keyframes tdmFloat {
   0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(4deg); }
   50% { transform: translateY(-7px) rotateY(8deg) rotateX(-3deg); }
+}
+@keyframes tdmBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+@keyframes tdmRunLean {
+  0% { transform: rotateZ(0) scale(1, 1); }
+  45% { transform: rotateZ(-14deg) scale(1.06, 0.94); }
+  100% { transform: rotateZ(0) scale(1, 1); }
+}
+@keyframes tdmDoubleHop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(-16px) scale(0.94, 1.08); }
+  50% { transform: translateY(0) scale(1.08, 0.92); }
+  75% { transform: translateY(-10px) scale(0.96, 1.05); }
+}
+@keyframes tdmArmPoint {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(-92deg) translateX(2px); }
+}
+@keyframes tdmArmTap {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-42deg) translateY(2px); }
+}
+@keyframes tdmArmType {
+  from { transform: translateY(-2px) rotate(-14deg); }
+  to { transform: translateY(3px) rotate(12deg); }
+}
+@keyframes tdmArmWave {
+  0%, 100% { transform: rotate(-20deg); }
+  50% { transform: rotate(-72deg); }
 }
 @keyframes tdmSpeakNod {
   0%, 100% { transform: translateY(0) rotateX(2deg); }
@@ -3794,47 +3879,33 @@ ${lines.join("\n")}`);
   15%, 45%, 75% { transform: translateX(-7px) rotateZ(-8deg) scale(1.06); }
   30%, 60%, 90% { transform: translateX(7px) rotateZ(8deg) scale(1.06); }
 }
+@keyframes tdmTargetRipple {
+  0% { opacity: 0.95; transform: scale(0.94); }
+  55% { opacity: 0.72; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.14); }
+}
+@keyframes tdmSparkPop {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx, 14px), var(--dy, -16px)) scale(0.2); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .tdm-mascot-stage, .tdm-mascot-shadow, .tdm-mascot-stage.speaking .tdm-mascot-mouth { animation: none !important; }
+  .tdm-mascot-wrap { transition: none !important; }
+  .tdm-mascot-stage, .tdm-mascot-shadow, .tdm-mascot-eyes, .tdm-mascot-arm-l, .tdm-mascot-arm-r,
+  .tdm-mascot-stage.speaking .tdm-mascot-mouth, .tdm-mascot-ripple, .tdm-mascot-spark { animation: none !important; }
 }
 `;
-  function buildMascotSvg(mood = "cute") {
-    const accent = mood === "angry" ? "#ef4444" : mood === "funny" ? "#f59e0b" : "#38bdf8";
-    const cheek = mood === "angry" ? "#f87171" : "#fb7185";
-    const brows = mood === "angry" ? '<path d="M20 27 L29 31 M44 27 L35 31" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>' : mood === "funny" ? '<path d="M20 26 Q25 22 29 27 M35 28 Q40 23 44 27" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>' : "";
-    const eyes = mood === "funny" ? '<circle cx="24.5" cy="34" r="5" fill="#0f172a"/><circle cx="39.5" cy="34" r="3.8" fill="#0f172a"/><circle cx="26" cy="32.5" r="1.8" fill="#fff"/><circle cx="40.5" cy="32.8" r="1.3" fill="#fff"/>' : '<ellipse cx="24.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><ellipse cx="39.5" cy="34" rx="3.8" ry="4.4" fill="#0f172a"/><circle cx="25.8" cy="32.3" r="1.5" fill="#fff"/><circle cx="40.8" cy="32.3" r="1.5" fill="#fff"/>';
-    const mouth = mood === "angry" ? '<path class="tdm-mascot-mouth" d="M26 44 Q32 39 38 44" fill="none" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>' : mood === "funny" ? '<g class="tdm-mascot-mouth"><ellipse cx="32" cy="43" rx="4.5" ry="5" fill="#0f172a"/><ellipse cx="32" cy="45.2" rx="2.6" ry="1.8" fill="#fb7185"/></g>' : '<path class="tdm-mascot-mouth" d="M27 42 Q32 47 37 42" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>';
-    const puff = mood === "angry" ? '<path d="M51 14 L54 10 L55 15 L60 15 L56 18 L59 22 L54 20 L51 23 L51 19 L47 17 Z" fill="#ef4444" opacity="0.92"/>' : mood === "funny" ? '<circle cx="52" cy="14" r="2.2" fill="#facc15"/><circle cx="11" cy="16" r="1.8" fill="#38bdf8"/>' : '<circle cx="51" cy="15" r="2" fill="#7dd3fc" opacity="0.9"/>';
-    return `<svg viewBox="0 0 64 68" width="64" height="68" aria-hidden="true">
-    <defs>
-      <radialGradient id="tdmHead3d" cx="35%" cy="28%" r="72%">
-        <stop offset="0%" stop-color="#f8fafc"/>
-        <stop offset="55%" stop-color="#e2e8f0"/>
-        <stop offset="100%" stop-color="#94a3b8"/>
-      </radialGradient>
-      <linearGradient id="tdmBody3d" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${accent}"/>
-        <stop offset="100%" stop-color="#1e293b"/>
-      </linearGradient>
-    </defs>
-    <line x1="32" y1="15" x2="32" y2="7" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>
-    <circle cx="32" cy="5.5" r="3.4" fill="${accent}"/>
-    <ellipse cx="10.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
-    <ellipse cx="53.5" cy="34" rx="4.5" ry="8" fill="url(#tdmBody3d)"/>
-    <ellipse cx="32" cy="58" rx="14" ry="8.5" fill="url(#tdmBody3d)"/>
-    <ellipse cx="32" cy="34" rx="21" ry="18.5" fill="url(#tdmHead3d)" stroke="rgba(15,23,42,0.22)" stroke-width="1"/>
-    <ellipse cx="25" cy="21" rx="8" ry="3.2" fill="#ffffff" opacity="0.65"/>
-    <ellipse cx="18.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
-    <ellipse cx="45.5" cy="40" rx="4" ry="2.2" fill="${cheek}" opacity="0.48"/>
-    ${brows}${eyes}${mouth}${puff}
-  </svg>`;
+  function normalizeMascotCorner(raw) {
+    const s = String(raw || "").toLowerCase();
+    return s === "bottom-left" || s === "top-right" || s === "top-left" ? s : "bottom-right";
   }
   var ACTION_REACTIONS = {
     idle: { mood: "cute", text: "Ready!", say: "", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
     click: { mood: "cute", text: "Boop!", say: "Boop!", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
+    hop: { mood: "cute", text: "Checked!", say: "Done!", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    point: { mood: "cute", text: "Over here!", say: "Found it!", priority: SPEECH_PRIORITY.action, speakByDefault: false },
     scroll: { mood: "cute", text: "Weeee~", say: "", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
     zoom: { mood: "funny", text: "WHOA!", say: "Whoa!", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
-    navigate: { mood: "funny", text: "On my way!", say: "On my way!", priority: SPEECH_PRIORITY.action, speakByDefault: true },
+    navigate: { mood: "funny", text: "On my way!", say: "On my way!", priority: SPEECH_PRIORITY.action, speakByDefault: false },
     select: { mood: "cute", text: "Ooh shiny!", say: "", priority: SPEECH_PRIORITY.decorative, speakByDefault: false },
     typed: { mood: "cute", text: "Text entered.", say: "Text entered.", priority: SPEECH_PRIORITY.action, speakByDefault: true },
     listening: { mood: "cute", text: "I'm listening.", say: "I'm listening.", priority: SPEECH_PRIORITY.action, speakByDefault: false },
@@ -3857,147 +3928,153 @@ ${lines.join("\n")}`);
       voiceName: String(raw?.voiceName || "").trim()
     };
   }
-  function createAnimeMascot(shadowRoot) {
-    const style = document.createElement("style");
-    style.textContent = MASCOT_CSS;
-    shadowRoot.appendChild(style);
-    const wrap = document.createElement("div");
-    wrap.className = "tdm-mascot-wrap";
-    wrap.setAttribute("aria-hidden", "true");
-    const bubble = document.createElement("div");
-    bubble.className = "tdm-mascot-bubble";
-    const stage = document.createElement("div");
-    stage.className = "tdm-mascot-stage";
-    stage.innerHTML = buildMascotSvg("cute");
-    const shadowEl = document.createElement("div");
-    shadowEl.className = "tdm-mascot-shadow";
-    wrap.appendChild(bubble);
-    wrap.appendChild(stage);
-    wrap.appendChild(shadowEl);
-    shadowRoot.appendChild(wrap);
-    let enabled = false;
-    let pausedForInput = false;
-    let preferredMood = "auto";
-    let voiceCfg = normalizeMascotVoiceConfig({});
-    let currentSpeechPriority = 0;
-    let speechGen = 0;
-    let lastSpokenAt = 0;
-    let lastSpokenText = "";
-    let hideTimer = null;
-    let actTimer = null;
-    const hasSynth = () => typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined" && typeof window.SpeechSynthesisUtterance === "function";
-    function cancelSpeech() {
-      speechGen += 1;
-      currentSpeechPriority = 0;
-      stage.classList.remove("speaking");
-      if (hasSynth()) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch (_) {
-        }
-      }
-    }
-    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) cancelSpeech();
-      });
-    }
-    function setEnabled(on) {
-      enabled = Boolean(on);
-      wrap.classList.toggle("enabled", enabled);
-      if (!enabled) cancelSpeech();
-    }
-    function setMood(mood) {
-      preferredMood = mood === "cute" || mood === "funny" || mood === "angry" ? mood : "auto";
-      stage.innerHTML = buildMascotSvg(preferredMood === "auto" ? "cute" : preferredMood);
-    }
-    function setVoiceConfig(nextCfg) {
-      voiceCfg = normalizeMascotVoiceConfig({ ...voiceCfg, ...nextCfg || {} });
-      if (!voiceCfg.speak) cancelSpeech();
-    }
-    function setPausedForInput(paused) {
-      pausedForInput = Boolean(paused);
-      if (pausedForInput) cancelSpeech();
-    }
-    function speak(text, priority = SPEECH_PRIORITY.action) {
-      const clean = String(text || "").trim().slice(0, 80);
-      if (!clean || !enabled || !voiceCfg.speak || pausedForInput || !hasSynth()) return false;
-      if (typeof document !== "undefined" && document.hidden) return false;
-      const now = Date.now();
-      if (clean === lastSpokenText && now - lastSpokenAt < 700) return false;
-      if (window.speechSynthesis.speaking && priority < currentSpeechPriority) return false;
-      cancelSpeech();
-      const gen = speechGen;
-      lastSpokenText = clean;
-      lastSpokenAt = now;
-      currentSpeechPriority = priority;
-      try {
-        const utt = new window.SpeechSynthesisUtterance(clean);
-        utt.volume = voiceCfg.volume / 100;
-        utt.rate = voiceCfg.rate;
-        if (voiceCfg.voiceName) {
-          const voices = window.speechSynthesis.getVoices() || [];
-          const match = voices.find((v) => v.name === voiceCfg.voiceName || v.voiceURI === voiceCfg.voiceName);
-          if (match) utt.voice = match;
-        }
-        utt.onstart = () => {
-          if (gen !== speechGen) return;
-          if (voiceCfg.speak && enabled && !pausedForInput) stage.classList.add("speaking");
+
+  // src/agent/mascot-events.js
+  var MASCOT_EVENT_TYPES = Object.freeze([
+    "action:target-found",
+    "action:started",
+    "action:verified",
+    "action:failed",
+    "action:cancelled",
+    "task:completed",
+    "task:failed"
+  ]);
+  function buildMascotEvent(event, fields = {}) {
+    const safeRect = fields.rect && Number.isFinite(fields.rect.x) && Number.isFinite(fields.rect.y) && Number.isFinite(fields.rect.width) && Number.isFinite(fields.rect.height) && fields.rect.width > 0 && fields.rect.height > 0 ? {
+      x: Math.round(fields.rect.x),
+      y: Math.round(fields.rect.y),
+      width: Math.round(fields.rect.width),
+      height: Math.round(fields.rect.height)
+    } : null;
+    return {
+      event,
+      taskId: String(fields.taskId || ""),
+      stepId: String(fields.stepId || ""),
+      action: String(fields.action || ""),
+      frameId: Number.isInteger(fields.frameId) ? Number(fields.frameId) : 0,
+      rect: safeRect,
+      verified: Boolean(fields.verified),
+      label: String(fields.label || "").trim().slice(0, 60),
+      decorative: Boolean(fields.decorative),
+      speak: fields.speak !== void 0 ? Boolean(fields.speak) : void 0
+    };
+  }
+  function mapEventToMascotAction(payload) {
+    const actLower = String(payload.action || "").toLowerCase();
+    const isDropdown = /select|combo|listbox|dropdown/.test(actLower);
+    const isFill = /fill|type|input|typed/.test(actLower);
+    const isCheck = /check|toggle|radio/.test(actLower);
+    const isNav = /nav|tab|url|switch/.test(actLower);
+    switch (payload.event) {
+      case "action:target-found":
+        return {
+          mascotAction: isDropdown ? "point" : "found",
+          text: payload.label || (isDropdown ? "Found dropdown" : "Found it!"),
+          speak: payload.decorative ? false : payload.speak
         };
-        const done = () => {
-          if (gen !== speechGen) return;
-          currentSpeechPriority = 0;
-          stage.classList.remove("speaking");
+      case "action:started":
+        return {
+          mascotAction: isDropdown ? "point" : isFill ? "working" : isCheck ? "hop" : isNav ? "navigate" : "click",
+          text: payload.label || "",
+          speak: payload.decorative ? false : payload.speak
         };
-        utt.onend = done;
-        utt.onerror = done;
-        window.speechSynthesis.speak(utt);
-        return true;
-      } catch (_) {
-        if (gen === speechGen) {
-          currentSpeechPriority = 0;
-          stage.classList.remove("speaking");
+      case "action:verified":
+        if (!payload.verified) {
+          return {
+            mascotAction: "error",
+            text: payload.label || "Not verified.",
+            speak: payload.decorative ? false : payload.speak
+          };
         }
+        return {
+          mascotAction: isDropdown ? "point" : isFill ? "typed" : isCheck ? "hop" : "success",
+          text: payload.label || (isFill ? "Text entered." : "Done!"),
+          speak: payload.decorative ? false : payload.speak
+        };
+      case "action:failed":
+        return {
+          mascotAction: "error",
+          text: payload.label || "Oops, something went wrong.",
+          speak: payload.decorative ? false : payload.speak
+        };
+      case "action:cancelled":
+        return {
+          mascotAction: "cancelled",
+          text: payload.label || "Stopped.",
+          speak: payload.decorative ? false : payload.speak
+        };
+      case "task:completed":
+        if (!payload.verified) {
+          return {
+            mascotAction: "idle",
+            text: payload.label || "Finished (unverified).",
+            speak: false
+          };
+        }
+        return {
+          mascotAction: "complete",
+          text: payload.label || "All done!",
+          speak: payload.decorative ? false : payload.speak
+        };
+      case "task:failed":
+        return {
+          mascotAction: "error",
+          text: payload.label || "Task failed.",
+          speak: payload.decorative ? false : payload.speak
+        };
+      default:
+        return { mascotAction: "idle", text: payload.label || "", speak: false };
+    }
+  }
+  function createMascotEventController(opts) {
+    const cancelledTasks = /* @__PURE__ */ new Set();
+    function emit(eventType, fields = {}) {
+      if (opts.isEnabled && !opts.isEnabled()) return false;
+      const mascot = opts.getMascot?.();
+      if (!mascot || !mascot.isEnabled?.()) return false;
+      const payload = buildMascotEvent(eventType, fields);
+      if (payload.taskId && cancelledTasks.has(payload.taskId) && payload.event !== "action:cancelled") {
         return false;
       }
-    }
-    function react(action, customText = "", opts = {}) {
-      if (!enabled) return;
-      const preset = ACTION_REACTIONS[action] || ACTION_REACTIONS.click;
-      const mood = preferredMood === "auto" ? preset.mood : preferredMood;
-      wrap.className = `tdm-mascot-wrap enabled mood-${mood}`;
-      stage.innerHTML = buildMascotSvg(mood);
-      stage.className = "tdm-mascot-stage";
-      void stage.offsetWidth;
-      stage.classList.add(`act-${action}`);
-      const label = customText || preset.text;
-      bubble.textContent = label;
-      bubble.classList.add("show");
-      clearTimeout(actTimer);
-      clearTimeout(hideTimer);
-      actTimer = setTimeout(() => {
-        stage.classList.remove(`act-${action}`);
-      }, 580);
-      hideTimer = setTimeout(() => {
-        bubble.classList.remove("show");
-      }, 1400);
-      const shouldSpeak = opts.speak !== void 0 ? opts.speak : preset.speakByDefault;
-      if (shouldSpeak && preset.say) {
-        speak(preset.say, preset.priority);
+      if (payload.event === "action:cancelled") {
+        if (payload.taskId) cancelledTasks.add(payload.taskId);
+        mascot.stop?.();
+        const mappedCancel = mapEventToMascotAction(payload);
+        mascot.react?.(mappedCancel.mascotAction, mappedCancel.text, {
+          speak: mappedCancel.speak,
+          decorative: payload.decorative
+        });
+        return true;
       }
+      const mapped = mapEventToMascotAction(payload);
+      const reactOpts = {
+        speak: mapped.speak,
+        decorative: payload.decorative
+      };
+      if (payload.rect) {
+        mascot.moveToRect?.(payload.rect, mapped.mascotAction, mapped.text, reactOpts);
+      } else {
+        mascot.react?.(mapped.mascotAction, mapped.text, reactOpts);
+      }
+      return true;
     }
-    return {
-      setEnabled,
-      setMood,
-      setVoiceConfig,
-      setPausedForInput,
-      speak,
-      cancelSpeech,
-      react,
-      isEnabled: () => enabled,
-      isSpeakingEnabled: () => voiceCfg.speak,
-      getVoiceConfig: () => ({ ...voiceCfg })
-    };
+    function cancelTask(taskId = "") {
+      if (taskId) {
+        cancelledTasks.add(taskId);
+        if (cancelledTasks.size > 40) {
+          const first = cancelledTasks.values().next().value;
+          if (first) cancelledTasks.delete(first);
+        }
+      }
+      return emit("action:cancelled", { taskId, label: "Stopped.", speak: false });
+    }
+    function resetTask(taskId) {
+      if (taskId) cancelledTasks.delete(taskId);
+    }
+    function clear() {
+      cancelledTasks.clear();
+    }
+    return { emit, cancelTask, resetTask, clear };
   }
 
   // src/chatbot-widget.js
@@ -4122,7 +4199,9 @@ ${lines.join("\n")}`);
       voicePauseSec: 0.7,
       executionMode: "hybrid",
       liveAnimations: false,
+      liveMovement: true,
       mascotMood: "auto",
+      mascotCorner: "bottom-right",
       mascotVoice: {
         speak: false,
         volume: 60,
@@ -4398,6 +4477,8 @@ ${lines.join("\n")}`);
           models: { ...DEFAULT_CONFIG.models, ...cfg.models || {} },
           stt: { ...DEFAULT_CONFIG.stt, ...cfg.stt || {} },
           mascotVoice: normalizeMascotVoiceConfig(cfg.mascotVoice),
+          liveMovement: cfg.liveMovement !== false,
+          mascotCorner: normalizeMascotCorner(cfg.mascotCorner),
           customEndpoints: Array.isArray(cfg.customEndpoints) ? cfg.customEndpoints : []
         };
       }
@@ -6145,7 +6226,8 @@ ${lines.join("\n")}`);
                     <option value="ai">\u{1F9E0} AI</option>
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local \xB7 0 tok</span>
-                <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u2728 Anim</button>
+                <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-label="Toggle live anime mascot animations" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u2728 Anim</button>
+                <button class="gcb-usage-pill" id="gcbMascotMoveToggle" type="button" title="Toggle mascot flying/moving to target elements on the page" aria-label="Toggle mascot live movement" aria-pressed="true" style="cursor:pointer;border:1px solid rgba(34,197,94,0.55);background:rgba(15,23,42,0.55)">\u{1F9ED} Move</button>
                 <button class="gcb-usage-pill" id="gcbMascotSpeakToggle" type="button" title="Toggle mascot voice (browser SpeechSynthesis \u2014 Mute by default)" aria-label="Toggle mascot voice" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">\u{1F507} Mute</button>
                 <select class="gcb-font-select" id="gcbMascotMood" title="Anime mascot mood: Auto, Cute, Funny, or Angry" aria-label="Anime mascot mood" style="display:none">
                     <option value="auto">\u{1F3AD} Auto</option>
@@ -6608,8 +6690,32 @@ ${lines.join("\n")}`);
     const buildPillBtn = $("gcbBuildPill");
     const fontSelect = $("gcbFontSizeSelect");
     const execModeSelect = $("gcbExecModeSelect");
-    const animeMascot = createAnimeMascot(shadow);
+    const relayMascot = (payload) => {
+      const tid = getOperatorTabId();
+      if (!tid) return;
+      sendBg({ action: "mascotRelay", tabId: tid, ...payload }).catch(() => {
+      });
+    };
+    const animeMascot = {
+      isEnabled: () => Boolean(config.liveAnimations),
+      stop: () => relayMascot({ command: "stop" }),
+      cancelSpeech: () => relayMascot({ command: "cancelSpeech" }),
+      setPausedForInput: (paused) => relayMascot({ command: "setPausedForInput", paused: Boolean(paused) }),
+      react: (action, text = "", opts = {}) => {
+        if (!config.liveAnimations) return;
+        relayMascot({ mascotAction: action, text: String(text || ""), speak: opts.speak, decorative: Boolean(opts.decorative) });
+      },
+      moveToRect: (rect, action = "click", text = "", opts = {}) => {
+        if (!config.liveAnimations) return;
+        relayMascot({ rect: rect || null, mascotAction: action, text: String(text || ""), speak: opts.speak, decorative: Boolean(opts.decorative) });
+      }
+    };
+    const mascotEvents = createMascotEventController({
+      getMascot: () => animeMascot,
+      isEnabled: () => Boolean(config.liveAnimations)
+    });
     const animToggleBtn = $("gcbAnimToggle");
+    const mascotMoveBtn = $("gcbMascotMoveToggle");
     const mascotSpeakBtn = $("gcbMascotSpeakToggle");
     const mascotMoodSelect = $("gcbMascotMood");
     const populateMascotVoices = () => {
@@ -6638,18 +6744,24 @@ ${lines.join("\n")}`);
     });
     const syncMascotUi = () => {
       const on = Boolean(config.liveAnimations);
+      const moveOn = config.liveMovement !== false;
       const mv = config.mascotVoice || { speak: false, volume: 60, rate: 1, voiceName: "" };
-      animeMascot.setEnabled(on);
-      animeMascot.setMood(config.mascotMood || "auto");
-      animeMascot.setVoiceConfig(mv);
       if (animToggleBtn) {
         animToggleBtn.setAttribute("aria-pressed", String(on));
+        animToggleBtn.setAttribute("aria-label", on ? "Live webpage mascot enabled \u2014 click to disable" : "Live webpage mascot disabled \u2014 click to enable");
         animToggleBtn.textContent = on ? "\u2728 Anim ON" : "\u2728 Anim";
         animToggleBtn.style.borderColor = on ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.28)";
+      }
+      if (mascotMoveBtn) {
+        mascotMoveBtn.setAttribute("aria-pressed", String(moveOn));
+        mascotMoveBtn.setAttribute("aria-label", moveOn ? "Mascot live movement on \u2014 click to pin" : "Mascot pinned \u2014 click to enable live movement");
+        mascotMoveBtn.textContent = moveOn ? "\u{1F9ED} Move" : "\u{1F4CC} Pin";
+        mascotMoveBtn.style.borderColor = moveOn ? "rgba(34,197,94,0.65)" : "rgba(148,163,184,0.28)";
       }
       if (mascotSpeakBtn) {
         const speakingOn = Boolean(mv.speak);
         mascotSpeakBtn.setAttribute("aria-pressed", String(speakingOn));
+        mascotSpeakBtn.setAttribute("aria-label", speakingOn ? "Mascot voice on \u2014 click to mute" : "Mascot voice muted \u2014 click to speak");
         mascotSpeakBtn.textContent = speakingOn ? "\u{1F50A} Speak" : "\u{1F507} Mute";
         mascotSpeakBtn.style.borderColor = speakingOn ? "rgba(34,197,94,0.65)" : "rgba(148,163,184,0.28)";
       }
@@ -6658,42 +6770,32 @@ ${lines.join("\n")}`);
         mascotMoodSelect.value = config.mascotMood || "auto";
       }
     };
+    mascotMoveBtn?.addEventListener("click", () => {
+      config.liveMovement = !(config.liveMovement !== false);
+      syncMascotUi();
+      saveConfig();
+      if (config.liveAnimations) animeMascot.react("idle", config.liveMovement ? "Moving!" : "Pinned!", { speak: false, decorative: true });
+    });
     mascotSpeakBtn?.addEventListener("click", () => {
       if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1, voiceName: "" };
       config.mascotVoice.speak = !config.mascotVoice.speak;
       if (!config.mascotVoice.speak) animeMascot.cancelSpeech();
       syncMascotUi();
       saveConfig();
-      if (config.mascotVoice.speak && config.liveAnimations) animeMascot.react("success", "Voice on!");
+      if (config.mascotVoice.speak && config.liveAnimations) animeMascot.react("idle", "Voice on!", { speak: false, decorative: true });
     });
     animToggleBtn?.addEventListener("click", () => {
       config.liveAnimations = !config.liveAnimations;
       syncMascotUi();
       saveConfig();
-      if (config.liveAnimations) animeMascot.react("success", "Hi! Ready!");
+      if (config.liveAnimations) animeMascot.react("idle", "Hi! Ready!", { speak: false, decorative: true });
     });
     mascotMoodSelect?.addEventListener("change", () => {
       config.mascotMood = mascotMoodSelect.value || "auto";
       syncMascotUi();
       saveConfig();
-      animeMascot.react(config.mascotMood === "angry" ? "error" : config.mascotMood === "funny" ? "zoom" : "click");
+      if (config.liveAnimations) animeMascot.react("idle", `Mood: ${config.mascotMood}`, { speak: false, decorative: true });
     });
-    let _mascotScrollAt = 0;
-    document.addEventListener("click", () => animeMascot.react("click"), true);
-    document.addEventListener("selectionchange", () => {
-      const txt = String(window.getSelection?.() || "").trim();
-      if (txt.length > 2) animeMascot.react("select");
-    });
-    window.addEventListener("scroll", () => {
-      const now = Date.now();
-      if (now - _mascotScrollAt > 900) {
-        _mascotScrollAt = now;
-        animeMascot.react("scroll");
-      }
-    }, { passive: true, capture: true });
-    window.addEventListener("resize", () => animeMascot.react("zoom"), { passive: true });
-    window.addEventListener("hashchange", () => animeMascot.react("navigate"), { passive: true });
-    window.addEventListener("popstate", () => animeMascot.react("navigate"), { passive: true });
     syncMascotUi();
     if (execModeSelect) {
       execModeSelect.value = normalizeExecMode(config.executionMode);
@@ -8534,6 +8636,7 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
       const fromVoice = Boolean(isVoiceListening || opts.isVoice);
       const unified = !bypassTokenWarn && !pendingClickConfirm?.choices?.length ? resolveVoiceAndChatInput(rawMsg, { isVoice: fromVoice, mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false }) : null;
       if (unified?.input) rawMsg = unified.input;
+      if (!/^\//.test(rawMsg)) rawMsg = rawMsg.replace(/[.!]+$/, "").trim();
       const intentDecision = unified?.decision || null;
       const sharedAgentMem = createSessionMemory();
       const opTabIdForMem = getOperatorTabId();
@@ -8542,6 +8645,23 @@ ${pg.matches.slice(0, 6).map((l) => `- ${l}`).join("\n")}` : "",
         userInput.value = "";
         addMsg("user", rawMsg);
         addMsg("assistant", `\u{1F6E1}\uFE0F **Skipped execution:** detected negation (*"${rawMsg}"*). Clarify what you'd like me to do instead. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        return;
+      }
+      if (intentDecision?.hasNegatedClause && intentDecision.intent === "find_element") {
+        const tabId = getOperatorTabId();
+        const safeClause = (intentDecision.clauses || []).find((c) => !c.negated)?.text || rawMsg;
+        const targetQuery = safeClause.replace(/^(?:find|locate|show|highlight|point\s+to)\s+(?:the\s+)?/i, "").replace(/\s+(?:button|link|field|input|box)$/i, "").replace(/[.!]+$/, "").trim();
+        userInput.value = "";
+        setAiIndicator("local", "Local Find \xB7 0 tok");
+        addMsg("user", rawMsg);
+        const fRes = await sendBg({ action: "aiFindElement", tabId, query: targetQuery }).catch(() => null);
+        const matches = fRes?.ok && Array.isArray(fRes.result?.matches) ? fRes.result.matches : [];
+        if (matches.length) {
+          await sendBg({ action: "operatorElementAction", tabId: fRes.tabId || tabId, op: "highlight", selector: matches[0].selector }).catch(() => null);
+          addMsg("assistant", `\u{1F6E1}\uFE0F **Found \`${matches[0].text || targetQuery}\` (${matches[0].selector})** \u2014 respected negation, did **not** click. *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        } else {
+          addMsg("assistant", `\u26A0\uFE0F No visible element matched \`${targetQuery}\` (did not click). *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
+        }
         return;
       }
       if (intentDecision?.hasNegatedClause && intentDecision.intent === "inspect_form") {
@@ -8568,6 +8688,8 @@ ${lines.join("\n") || "No visible fields found."} *(\u{1F5A5}\uFE0F Local \xB7 0
           return;
         }
         const cRes = await sendBg({ action: "operatorElementAction", tabId: opTabIdForMem, op: "click", selector: elMem.selector });
+        if (cRes?.ok) mascotEvents.emit("action:verified", { action: cRes.isDropdown ? "select" : cRes.isCheckbox ? "checkbox" : "click", frameId: cRes.frameDepth || 0, rect: cRes.rect || null, verified: true });
+        else mascotEvents.emit("action:failed", { action: "click", verified: false, label: cRes?.error || "Click failed" });
         addMsg("assistant", cRes?.ok ? `\u2705 Clicked remembered element **${elMem.text || elMem.selector}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Could not click remembered element: ${cRes?.error || "failed"}`);
         return;
       }
@@ -8695,6 +8817,7 @@ ${body}${pageFindings}`);
         } else {
           operatorTabId = target.id;
           await sendBg({ action: "switchTab", tabId: target.id });
+          animeMascot.react("navigate", "Switched tab!", { speak: false });
           if (tabBarCtrl) tabBarCtrl.refresh();
           addMsg("assistant", `\u{1F500} Switched operator control to **${target.title || target.url}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*`);
         }
@@ -8712,9 +8835,11 @@ ${body}${pageFindings}`);
         const tabId = getOperatorTabId();
         const fRes = await sendBg({ action: "autoFillForm", tabId });
         if (!fRes?.ok) {
+          mascotEvents.emit("action:failed", { action: "fill", verified: false, label: "Auto-fill failed" });
           addMsg("assistant", `\u26A0\uFE0F Could not auto-fill form: ${fRes?.error || "Unavailable"}`);
           return;
         }
+        mascotEvents.emit("action:verified", { action: "fill", rect: fRes.rect || null, verified: true, label: `Filled ${fRes.count || 0} fields!` });
         const summary = (fRes.filled || []).slice(0, 12).map((x) => `- \`${x.label}\`: **${x.value}**`).join("\n");
         addMsg("assistant", `\u26A1 **Auto-filled ${fRes.count || 0} form field(s)** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*${summary ? `
 
@@ -9118,7 +9243,7 @@ ${jsonPreview.slice(0, 1600)}
         const dir = arg.replace(/^to\s+/i, "").toLowerCase();
         userInput.value = "";
         setAiIndicator("local", "Local Scroll \xB7 0 tok");
-        animeMascot.react("scroll");
+        animeMascot.react("scroll", "", { speak: false, decorative: true });
         addMsg("user", rawMsg);
         const sRes = await sendBg({ action: "aiScrollPage", tabId: getOperatorTabId(), dir: isDir ? dir : "down", targetText: isDir ? "" : arg.replace(/^to\s+/i, "") });
         addMsg("assistant", sRes?.ok ? `\u2195\uFE0F **${sRes.msg}** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${sRes?.error || "Scroll failed"}`);
@@ -9137,7 +9262,7 @@ ${jsonPreview.slice(0, 1600)}
         }
         userInput.value = "";
         setAiIndicator("local", "Local Zoom \xB7 0 tok");
-        animeMascot.react("zoom");
+        animeMascot.react("zoom", "", { speak: false, decorative: true });
         addMsg("user", rawMsg);
         const zRes = await sendBg({ action: "aiZoomPage", tabId: getOperatorTabId(), mode, factor });
         addMsg("assistant", zRes?.ok ? `\u{1F50E} **Page zoom set to ${zRes.pct}%** *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${zRes?.error || "Zoom failed"}`);
@@ -9195,13 +9320,13 @@ ${preview}
         }
         return;
       }
-      const chkExplicitRe = /^(?:check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox|check\s*box|radio|box|switch|option)\b/i;
+      const chkExplicitRe = /^(?:check|uncheck|toggle|enable|disable)\s+(?:the\s+)?(?:checkbox|check\s*box|radio|box|switch|option)\b/i;
       const chkQuestionRe = /\b(?:security|issue|issues|bug|bugs|error|errors|api|apis|status|perf|performance|latency|headers?|cookies?|tokens?|jwt|auth|login|page|site|url|links?|images?|broken|tables?|forms?|network|traffic|console|logs?|response|request|requests|code|accessibility|a11y|seo|vulnerabilit(?:y|ies)|xss|csrf|sqli?|cors|ssl|tls|health|speed|audit|data|info|details?|why|how|what|when|where|who|whether|if|all|any|out)\b/i;
-      const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+      const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle|enable|disable)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
       const isCheckboxIntent = chkM && (chkM[1].toLowerCase() !== "check" || chkExplicitRe.test(rawMsg) || !/^(?:for|that|this|if|whether|why|how|what|it|my|our|the\s+security)\b/i.test(chkM[2]) && !chkQuestionRe.test(chkM[2]));
       if (isCheckboxIntent) {
         const verb = chkM[1].toLowerCase();
-        const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
+        const desired = verb === "check" || verb === "enable" ? true : verb === "uncheck" || verb === "disable" ? false : null;
         const chkPolicy = validateAction({ type: "clickText", query: chkM[2].trim() });
         if (!chkPolicy.allowed || chkPolicy.requiresApproval) {
           userInput.value = "";
@@ -9253,6 +9378,7 @@ ${preview}
           if (inspectCmd.autoClick) {
             const top = items[0];
             const cRes = await sendBg({ action: "operatorElementAction", tabId, op: "click", selector: top.clickSelector || top.selector });
+            if (cRes?.ok) mascotEvents.emit("action:verified", { action: cRes.isDropdown ? "select" : cRes.isCheckbox ? "checkbox" : "click", frameId: cRes.frameDepth || 0, rect: cRes.rect || null, verified: true });
             if (cRes?.ok && cRes.revealedJson != null) {
               appendOperatorJsonResultCard(
                 streamEl,
@@ -9361,8 +9487,25 @@ ${preview}
         addMsg("assistant", cRes?.ok ? `\u2716\uFE0F **Closed popup/modal** (${cRes.method}) *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F ${cRes?.error || "Could not close popup"}`);
         return;
       }
-      const clickIntentM = !bypassTokenWarn && rawMsg.match(/^(?:do|click(?:\s+on)?|press|tap|trigger|hit)\s+(?:the\s+)?(?:button\s+|link\s+)?(.+?)(?:\s+(?:button|link))?$/i);
-      if (clickIntentM && !/^(?:record|stop|replay|save)\b/i.test(clickIntentM[1])) {
+      const bareSelM = !bypassTokenWarn && !/^select\s+text\b/i.test(rawMsg) && rawMsg.match(/^select\s+(?:option\s+)?["']?([^"']+?)["']?$/i);
+      if (bareSelM) {
+        const wantOpt = bareSelM[1].trim();
+        const tabId = getOperatorTabId();
+        const ddRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "dropdowns" }).catch(() => null);
+        const dds = ddRes?.ok && Array.isArray(ddRes.data?.items) ? ddRes.data.items : [];
+        const matchDd = dds.find((d) => Array.isArray(d.options) && d.options.some((o) => String(o?.text || o || "").trim().toLowerCase() === wantOpt.toLowerCase()));
+        if (matchDd) {
+          userInput.value = "";
+          setAiIndicator("local", "Local Select \xB7 0 tok");
+          addMsg("user", rawMsg);
+          const fRes = await sendBg({ action: "aiFillField", tabId, fieldQuery: matchDd.selector || matchDd.label || matchDd.name, value: wantOpt, submit: false }).catch(() => null);
+          addMsg("assistant", fRes?.ok && fRes.filled?.verified !== false ? `\u2705 Selected **${wantOpt}** in \`${fRes.filled?.label || matchDd.selector}\` *(\u{1F5A5}\uFE0F Local \xB7 0 tok)*` : `\u26A0\uFE0F Could not select **${wantOpt}**: ${fRes?.error || "selection unverified"}`);
+          return;
+        }
+      }
+      const clickIntentM = !bypassTokenWarn && rawMsg.match(/^(?:do|click(?:\s+on)?|press|tap|trigger|hit|open)\s+(?:the\s+)?(?:button\s+|link\s+)?(.+?)(?:\s+(?:button|link))?$/i);
+      const isUrlLikeOpen = /^open\s+(?:https?:\/\/|localhost|\S+\.\S+|tab\b|inspector\b|popup\b|window\b)/i.test(rawMsg);
+      if (clickIntentM && !isUrlLikeOpen && !/\b(?:and|then)\b|;|->/i.test(clickIntentM[1]) && !/^(?:record|stop|replay|save)\b/i.test(clickIntentM[1])) {
         const targetQuery = clickIntentM[1].trim();
         userInput.value = "";
         setAiIndicator("local", "Local Find \xB7 0 tok");
@@ -10096,6 +10239,7 @@ You are STARAGENT with live real-time internet search and zero-key API tools ena
           stopBtn.style.cssText = "padding:2px 8px;border-radius:5px;border:1px solid rgba(248,113,113,0.5);background:rgba(248,113,113,0.15);color:#f87171;font-size:10px;cursor:pointer;";
           stopBtn.addEventListener("click", () => {
             abortCtrl.abort();
+            animeMascot.stop();
             stopBtn.disabled = true;
             stopBtn.textContent = "Stopping\u2026";
           });
@@ -10253,19 +10397,22 @@ Remaining steps: ${JSON.stringify(remaining.slice(0, 4))}
             return { ok: true };
           },
           onProgress: (ev) => {
+            const stepRect = ev.execResult?.rect || ev.execResult?.filled?.rect || null;
+            const stepFrame = Number.isInteger(ev.execResult?.frameId) ? ev.execResult.frameId : Number.isInteger(ev.execResult?.frameDepth) ? ev.execResult.frameDepth : 0;
+            const stepAction = ev.execResult?.filled?.isDropdown || ev.execResult?.isDropdown ? "select" : ev.execResult?.isCheckbox ? "checkbox" : ev.step?.type || "";
             if (ev.type === "executing") {
               execTrace.set("Observe", "done");
               execTrace.set("Validate", "done");
               execTrace.set("Execute", "active", ev.step.type);
-              animeMascot.react(ev.step.type === "fill" ? "working" : "found");
+              mascotEvents.emit("action:started", { taskId: ev.taskId, stepId: ev.stepId, action: stepAction, frameId: stepFrame });
               if (progressTxt) progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}\u2026`;
             } else if (ev.type === "step_ok") {
               execTrace.set("Execute", "done");
               execTrace.set("Verify", "done");
-              animeMascot.react(ev.step?.type === "fill" ? "typed" : "success");
+              mascotEvents.emit("action:verified", { taskId: ev.taskId, stepId: ev.stepId, action: stepAction, frameId: stepFrame, rect: stepRect, verified: Boolean(ev.verified) });
             } else if (ev.type === "step_failed") {
               execTrace.set("Verify", "err");
-              animeMascot.react("error", "Oops, something went wrong.");
+              mascotEvents.emit("action:failed", { taskId: ev.taskId, stepId: ev.stepId, action: stepAction, frameId: stepFrame, rect: stepRect, verified: false, label: ev.reason || "Oops, something went wrong." });
             } else if (ev.type === "replanning") {
               execTrace.set("Replan", "active", `Replan ${ev.replan}/${ev.maxReplans}`);
               animeMascot.react("recovery");
@@ -10275,7 +10422,13 @@ Remaining steps: ${JSON.stringify(remaining.slice(0, 4))}
               animeMascot.react("approval");
             } else if (ev.type === "done") {
               execTrace.finish(Boolean(ev.ok), ev.status);
-              animeMascot.react(ev.ok ? "complete" : ev.status === "cancelled" ? "cancelled" : "error");
+              if (ev.status === "cancelled") {
+                mascotEvents.cancelTask(ev.taskId);
+              } else if (ev.ok) {
+                mascotEvents.emit("task:completed", { taskId: ev.taskId, verified: Boolean(ev.verified), label: "All done!" });
+              } else {
+                mascotEvents.emit("task:failed", { taskId: ev.taskId, verified: false, label: ev.reason || "Task failed." });
+              }
               if (progressTxt) {
                 progressTxt.textContent = ev.ok ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})` : `Stopped: ${ev.status}${ev.reason ? ` \u2014 ${ev.reason}` : ""}`;
               }

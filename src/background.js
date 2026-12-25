@@ -18,8 +18,27 @@ async function loadSettings() {
   LIMIT = Math.max(50, Math.min(10000, parseInt(settings.maxRequests, 10) || 1000));
 }
 loadSettings();
+let mascotLiveEnabled = false;
+async function loadMascotFlag() {
+  try {
+    const d = await chrome.storage.local.get('app_ai_config_v3');
+    mascotLiveEnabled = Boolean(d?.app_ai_config_v3?.liveAnimations);
+  } catch (_) { mascotLiveEnabled = false; }
+}
+const mascotFlagReady = loadMascotFlag();
+async function emitMascotEvent(tabId, payload) {
+  await mascotFlagReady;
+  if (!mascotLiveEnabled || !tabId) return;
+  try {
+    chrome.tabs.sendMessage(tabId, { ...payload, action: 'tdmMascotEvent', mascotAction: payload.action || '' }).catch(() => {});
+  } catch (_) {}
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.tdm_settings) loadSettings();
+  if (area === 'local' && changes.app_ai_config_v3) {
+    mascotLiveEnabled = Boolean(changes.app_ai_config_v3.newValue?.liveAnimations);
+  }
 });
 
 function captureAllowedByFilters(req) {
@@ -1243,19 +1262,32 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             const el = findDeep(sel);
             if (!el) return { ok: false, error: 'Element no longer found on page' };
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const rawR = el.getBoundingClientRect();
+            const rect = rawR && rawR.width > 0 && rawR.height > 0
+              ? { x: Math.round(rawR.left), y: Math.round(rawR.top), width: Math.round(rawR.width), height: Math.round(rawR.height) }
+              : null;
             const prevOutline = el.style.outline;
             el.style.outline = '2px solid #5151d3';
             setTimeout(() => { try { el.style.outline = prevOutline; } catch (_) {} }, 800);
             el.click();
-            return { ok: true };
+            return { ok: true, rect };
           },
           args: [String(msg.selector || '')],
         });
         if (!clicked?.[0]?.result?.ok) {
           chrome.tabs.onCreated.removeListener(onCreated);
+          emitMascotEvent(targetTabId, { event: 'action:failed', action: 'click', frameId: msg.frameId != null ? Number(msg.frameId) : 0, verified: false, label: clicked?.[0]?.result?.error || 'Click failed' });
           sendResponse({ ok: false, error: clicked?.[0]?.result?.error || 'Click failed' });
           return;
         }
+        emitMascotEvent(targetTabId, {
+          event: 'action:verified',
+          action: 'click',
+          frameId: msg.frameId != null ? Number(msg.frameId) : 0,
+          rect: clicked?.[0]?.result?.rect || null,
+          verified: true,
+          label: 'Done!',
+        });
         await Promise.race([navPromise, new Promise((r) => setTimeout(r, 1600))]);
         chrome.tabs.onCreated.removeListener(onCreated);
         if (spawnedTabId) targetTabId = spawnedTabId;
@@ -1328,15 +1360,33 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             throw tabErr;
           }
         }
-        let hit = (exec || []).map((f) => f?.result).find((r) => r?.ok);
+        const hitEntry = (exec || []).find((f) => f?.result?.ok);
+        let hit = hitEntry?.result;
+        let hitFrameId = Number.isInteger(hitEntry?.frameId) ? hitEntry.frameId : 0;
         if (!hit) {
           await new Promise((r) => setTimeout(r, 700));
           exec = await runFill(targetTabId);
-          hit = (exec || []).map((f) => f?.result).find((r) => r?.ok);
+          const retryEntry = (exec || []).find((f) => f?.result?.ok);
+          hit = retryEntry?.result;
+          hitFrameId = Number.isInteger(retryEntry?.frameId) ? retryEntry.frameId : 0;
         }
         const r = hit || exec?.[0]?.result;
-        if (!r?.ok) { sendResponse({ ok: false, error: r?.error || 'Fill failed' }); return; }
-        sendResponse({ ok: true, tabId: targetTabId, filled: r.filled });
+        if (!r?.ok) {
+          emitMascotEvent(targetTabId, { event: 'action:failed', action: 'fill', frameId: hitFrameId, label: r?.error || 'Fill failed', verified: false });
+          sendResponse({ ok: false, error: r?.error || 'Fill failed' });
+          return;
+        }
+        const shortLabel = String(r.filled?.label || '').trim().slice(0, 32);
+        const isVerified = Boolean(r.filled?.verified);
+        emitMascotEvent(targetTabId, {
+          event: isVerified ? 'action:verified' : 'action:failed',
+          action: r.filled?.isDropdown ? 'select' : 'fill',
+          frameId: hitFrameId,
+          rect: r.filled?.rect || null,
+          verified: isVerified,
+          label: isVerified ? (shortLabel ? `Filled ${shortLabel}` : '') : `Could not verify ${shortLabel || 'field'}`,
+        });
+        sendResponse({ ok: true, tabId: targetTabId, frameId: hitFrameId, filled: r.filled });
       } catch (err) {
         sendResponse({ ok: false, error: err?.message || String(err) });
       }
@@ -1461,7 +1511,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           },
           args: [msg.text || ''],
         });
-        sendResponse({ ok: true, tabId: targetTabId, result: mergeVerifyFrames(exec) });
+        const vRes = mergeVerifyFrames(exec);
+        emitMascotEvent(targetTabId, {
+          event: vRes?.found ? 'action:verified' : 'action:failed',
+          action: 'verify',
+          frameId: Number.isInteger(vRes?.frameId) ? vRes.frameId : 0,
+          verified: Boolean(vRes?.found),
+          label: vRes?.found ? 'Verified!' : 'Not found',
+          speak: false,
+        });
+        sendResponse({ ok: true, tabId: targetTabId, result: vRes });
       } catch (err) {
         sendResponse({ ok: false, error: err?.message || String(err) });
       }
@@ -1918,16 +1977,33 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               const txt = `${lbl?.textContent || ''} ${el.getAttribute('aria-label') || ''} ${el.name || ''} ${el.id || ''}`.toLowerCase();
               if (!txt.includes(q)) continue;
               const cur = el.tagName === 'INPUT' ? !!el.checked : el.getAttribute('aria-checked') === 'true';
+              const rect = { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
               if (desired === null || cur !== desired) el.click();
               const next = el.tagName === 'INPUT' ? !!el.checked : el.getAttribute('aria-checked') === 'true';
-              return { ok: true, label: (lbl?.textContent || query).trim().slice(0, 60), checked: next };
+              const verified = desired === null ? true : next === desired;
+              return { ok: true, label: (lbl?.textContent || query).trim().slice(0, 60), checked: next, verified, rect };
             }
             return { ok: false, error: `No checkbox/switch matching "${query}"` };
           },
           args: [msg.query || '', msg.desired ?? null],
         });
-        const hit = (exec || []).map((f) => f?.result).find((r) => r?.ok);
-        sendResponse(hit ? { ok: true, ...hit } : { ok: false, error: exec?.[0]?.result?.error || 'Checkbox not found' });
+        const hitEntry = (exec || []).find((f) => f?.result?.ok);
+        const hit = hitEntry?.result;
+        const hitFrameId = Number.isInteger(hitEntry?.frameId) ? hitEntry.frameId : 0;
+        if (hit) {
+          emitMascotEvent(targetTabId, {
+            event: hit.verified !== false ? 'action:verified' : 'action:failed',
+            action: 'checkbox',
+            frameId: hitFrameId,
+            rect: hit.rect || null,
+            verified: hit.verified !== false,
+            label: hit.verified !== false ? `${hit.label}: ${hit.checked ? 'on' : 'off'}` : `Could not toggle ${hit.label}`,
+          });
+          sendResponse({ ok: true, ...hit });
+        } else {
+          emitMascotEvent(targetTabId, { event: 'action:failed', action: 'checkbox', verified: false, label: exec?.[0]?.result?.error || 'Checkbox not found' });
+          sendResponse({ ok: false, error: exec?.[0]?.result?.error || 'Checkbox not found' });
+        }
       } catch (err) {
         sendResponse({ ok: false, error: err?.message || String(err) });
       }
@@ -2622,6 +2698,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  /* ── Mascot Relay (Star Agent UI -> live target webpage overlay only) ── */
+  if (msg.action === 'mascotRelay') {
+    (async () => {
+      try {
+        const targetTabId = await resolveHttpTabId(msg.tabId || null);
+        if (targetTabId) {
+          await mascotFlagReady;
+          if (mascotLiveEnabled || msg.command === 'stop' || msg.command === 'cancelSpeech' || msg.command === 'setPausedForInput') {
+            chrome.tabs.sendMessage(targetTabId, { ...msg, action: 'tdmMascotEvent' }).catch(() => {});
+          }
+        }
+        sendResponse({ ok: true });
+      } catch (_) {
+        sendResponse({ ok: false });
+      }
+    })();
+    return true;
+  }
+
   /* ── Operator Mode: Tab Switch & Close ── */
   if (msg.action === 'switchTab') {
     (async () => {
@@ -2630,6 +2725,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (!tid) throw new Error('No tab specified.');
         const tab = await chrome.tabs.update(tid, { active: true });
         if (tab?.windowId != null) await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+        emitMascotEvent(tid, { event: 'action:started', action: 'switchTab', label: 'Switched tab!', decorative: true, speak: false });
         sendResponse({ ok: true, tab });
       } catch (err) {
         sendResponse({ ok: false, error: String(err?.message || err) });
@@ -2683,7 +2779,30 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           func: pageElementAction,
           args: [String(msg.op || ''), String(msg.selector || ''), msg.value ?? null],
         });
-        sendResponse(res?.[0]?.result || { ok: false, error: 'No action result.' });
+        const actRes = res?.[0]?.result || { ok: false, error: 'No action result.' };
+        const opName = String(msg.op || '');
+        if (actRes?.ok) {
+          const isFillOp = opName === 'fill' || opName === 'select';
+          const isHighlight = opName === 'highlight';
+          const isVerified = isFillOp ? actRes.verified !== false : true;
+          const actType = actRes.isDropdown ? 'select' : actRes.isCheckbox ? 'checkbox' : (opName || 'click');
+          emitMascotEvent(tid, {
+            event: isHighlight ? 'action:target-found' : (isVerified ? 'action:verified' : 'action:failed'),
+            action: actType,
+            frameId: Number.isInteger(actRes.frameDepth) ? actRes.frameDepth : 0,
+            rect: actRes.rect || null,
+            verified: isVerified,
+            label: isHighlight ? 'Found it!' : (isVerified ? '' : 'Action unverified'),
+          });
+        } else {
+          emitMascotEvent(tid, {
+            event: 'action:failed',
+            action: opName || 'click',
+            verified: false,
+            label: actRes?.error || 'Action failed',
+          });
+        }
+        sendResponse(actRes);
       } catch (err) {
         sendResponse({ ok: false, error: String(err?.message || err) });
       }
@@ -2805,7 +2924,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           world: 'MAIN',
           func: pageAutoFillForms,
         });
-        sendResponse(res?.[0]?.result || { ok: false, error: 'Auto-fill failed.' });
+        const autoRes = res?.[0]?.result || { ok: false, error: 'Auto-fill failed.' };
+        if (autoRes?.ok && autoRes.count > 0) {
+          emitMascotEvent(tid, {
+            event: 'action:verified',
+            action: 'fill',
+            rect: autoRes.rect || null,
+            verified: true,
+            label: `Filled ${autoRes.count} fields!`,
+          });
+        }
+        sendResponse(autoRes);
       } catch (err) {
         sendResponse({ ok: false, error: String(err?.message || err) });
       }
@@ -2914,10 +3043,14 @@ chrome.tabs?.onRemoved?.addListener((tabId) => {
   if (dockedTabs.delete(tabId)) persistDockedTabs();
   _notifyTabsChanged();
 });
-chrome.tabs?.onActivated?.addListener(_notifyTabsChanged);
+chrome.tabs?.onActivated?.addListener((info) => {
+  _notifyTabsChanged();
+  if (info?.tabId != null) emitMascotEvent(info.tabId, { event: 'action:started', action: 'tab', label: 'Here I am!', decorative: true, speak: false });
+});
 chrome.tabs?.onUpdated?.addListener((tabId, info) => {
   if (info.status === 'complete' || info.title) _notifyTabsChanged();
   if (info.status === 'complete') {
+    emitMascotEvent(tabId, { event: 'action:started', action: 'navigate', label: 'Page ready!', decorative: true, speak: false });
     restoreDockedTabs.then(() => {
       if (dockedTabs.has(tabId)) {
         dockChatbotToTab(tabId, { focusTab: false }).catch(() => {

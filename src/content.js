@@ -1,3 +1,6 @@
+import { createAnimeMascot, normalizeMascotCorner, normalizeMascotVoiceConfig } from './chatbot/anime-mascot.js';
+import { createMascotEventController } from './agent/mascot-events.js';
+
 /* ISOLATED world — bridges page postMessage → extension background,
    and hosts the DOM element picker, the workflow recorder and the
    in-page step player (multi-strategy locators, waiting, self-healing).
@@ -746,6 +749,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'pickerStop': stopPicker(); sendResponse({ ok: true }); return true;
     case 'recorderStatus': sendResponse({ ok: true, recording }); return true;
     case 'flashSelector': sendResponse(flashSelector(msg.payload?.selector || '')); return true;
+    case 'tdmMascotEvent': handleMascotEvent(msg); sendResponse({ ok: true }); return true;
     case 'querySelector': {
       try {
         const list = [...document.querySelectorAll(msg.payload?.selector || '')].slice(0, 50);
@@ -824,12 +828,229 @@ function captureCfgFrom(settings) {
   };
 }
 
+/* ════════════════════════════════════════════════════════════════
+   Live On-Page 3D Anime Mascot Overlay (lazy-mounted & fully cleaned up)
+   ════════════════════════════════════════════════════════════════ */
+let _liveMascotCfg = { liveAnimations: false, liveMovement: true, mascotMood: 'auto', mascotCorner: 'bottom-right', mascotVoice: normalizeMascotVoiceConfig({}) };
+let _liveMascotCtrl = null;
+let _liveMascotHost = null;
+let _liveMascotScrollAt = 0;
+let _liveMascotMoveRaf = 0;
+let _liveMascotMovePt = null;
+let _liveMascotListenersBound = false;
+
+const _liveMascotEvents = createMascotEventController({
+  getMascot: () => _liveMascotCtrl,
+  isEnabled: () => _liveMascotCfg.liveAnimations,
+});
+
+function isInsideChatbotPanel(ev) {
+  try {
+    const path = ev?.composedPath?.() || [];
+    return path.some((n) => n && n.id === 'groq-chat-widget-host');
+  } catch (_) {
+    return false;
+  }
+}
+
+function getDockedPanelAvoidRect() {
+  const host = document.getElementById('groq-chat-widget-host');
+  const p = host?.shadowRoot?.querySelector?.('.gcb-panel.open');
+  if (!p) return null;
+  const r = p.getBoundingClientRect();
+  return r && r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
+}
+
+const _onMascotClick = (ev) => {
+  if (!_liveMascotCtrl?.isEnabled() || isInsideChatbotPanel(ev)) return;
+  const t = ev.target;
+  const rect = t && typeof t.getBoundingClientRect === 'function' ? t.getBoundingClientRect() : null;
+  if (rect && rect.width > 0 && rect.height > 0 && rect.width < window.innerWidth * 0.9) {
+    _liveMascotCtrl.moveToRect({ x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) }, 'click', '', { speak: false, decorative: true });
+  } else {
+    _liveMascotCtrl.react('click', '', { speak: false, decorative: true });
+  }
+};
+const _onMascotSelect = () => {
+  if (!_liveMascotCtrl?.isEnabled()) return;
+  const txt = String(window.getSelection?.() || '').trim();
+  if (txt.length > 2) _liveMascotCtrl.react('select', '', { speak: false, decorative: true });
+};
+const _onMascotCopy = (ev) => {
+  if (_liveMascotCtrl?.isEnabled() && !isInsideChatbotPanel(ev)) _liveMascotCtrl.react('select', 'Copied!', { speak: false, decorative: true });
+};
+const _onMascotPaste = (ev) => {
+  if (_liveMascotCtrl?.isEnabled() && !isInsideChatbotPanel(ev)) _liveMascotCtrl.react('typed', 'Pasted!', { speak: false, decorative: true });
+};
+const _onMascotMouseMove = (ev) => {
+  if (!_liveMascotCtrl?.isEnabled()) return;
+  _liveMascotMovePt = { x: ev.clientX, y: ev.clientY };
+  if (_liveMascotMoveRaf) return;
+  _liveMascotMoveRaf = requestAnimationFrame(() => {
+    _liveMascotMoveRaf = 0;
+    if (_liveMascotMovePt) _liveMascotCtrl?.trackPoint(_liveMascotMovePt.x, _liveMascotMovePt.y);
+  });
+};
+const _onMascotScroll = () => {
+  if (!_liveMascotCtrl?.isEnabled()) return;
+  const now = Date.now();
+  if (now - _liveMascotScrollAt > 900) {
+    _liveMascotScrollAt = now;
+    _liveMascotCtrl.react('scroll', '', { speak: false, decorative: true });
+  }
+};
+const _onMascotResize = () => {
+  if (!_liveMascotCtrl?.isEnabled()) return;
+  _liveMascotCtrl.setAvoidRect(getDockedPanelAvoidRect());
+  _liveMascotCtrl.moveHome();
+  _liveMascotCtrl.react('zoom', '', { speak: false, decorative: true });
+};
+const _onMascotNav = () => {
+  if (_liveMascotCtrl?.isEnabled()) _liveMascotCtrl.react('navigate', '', { speak: false, decorative: true });
+};
+const _onMascotPageHide = () => { destroyLiveMascot(); };
+
+function bindLiveMascotPageListeners() {
+  if (_liveMascotListenersBound || !isTopFrame) return;
+  _liveMascotListenersBound = true;
+  document.addEventListener('click', _onMascotClick, true);
+  document.addEventListener('selectionchange', _onMascotSelect);
+  document.addEventListener('copy', _onMascotCopy, true);
+  document.addEventListener('paste', _onMascotPaste, true);
+  document.addEventListener('mousemove', _onMascotMouseMove, { passive: true });
+  window.addEventListener('scroll', _onMascotScroll, { passive: true, capture: true });
+  window.addEventListener('resize', _onMascotResize, { passive: true });
+  window.addEventListener('hashchange', _onMascotNav, { passive: true });
+  window.addEventListener('popstate', _onMascotNav, { passive: true });
+  window.addEventListener('pagehide', _onMascotPageHide, { passive: true });
+}
+
+function unbindLiveMascotPageListeners() {
+  if (!_liveMascotListenersBound) return;
+  _liveMascotListenersBound = false;
+  if (_liveMascotMoveRaf) {
+    cancelAnimationFrame(_liveMascotMoveRaf);
+    _liveMascotMoveRaf = 0;
+  }
+  document.removeEventListener('click', _onMascotClick, true);
+  document.removeEventListener('selectionchange', _onMascotSelect);
+  document.removeEventListener('copy', _onMascotCopy, true);
+  document.removeEventListener('paste', _onMascotPaste, true);
+  document.removeEventListener('mousemove', _onMascotMouseMove);
+  window.removeEventListener('scroll', _onMascotScroll, true);
+  window.removeEventListener('resize', _onMascotResize);
+  window.removeEventListener('hashchange', _onMascotNav);
+  window.removeEventListener('popstate', _onMascotNav);
+  window.removeEventListener('pagehide', _onMascotPageHide);
+}
+
+function destroyLiveMascot() {
+  unbindLiveMascotPageListeners();
+  _liveMascotEvents.clear();
+  if (_liveMascotCtrl) {
+    _liveMascotCtrl.destroy();
+    _liveMascotCtrl = null;
+  }
+  if (_liveMascotHost) {
+    try { _liveMascotHost.remove(); } catch (_) {}
+    _liveMascotHost = null;
+  }
+}
+
+function ensureLiveMascotMounted() {
+  if (!isTopFrame) return null;
+  if (_liveMascotCtrl && !_liveMascotCtrl.isDestroyed() && _liveMascotHost?.isConnected) return _liveMascotCtrl;
+  const rootParent = document.documentElement || document.body;
+  if (!rootParent) return null;
+  let host = document.getElementById('tdm-live-mascot-host');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'tdm-live-mascot-host';
+    host.style.cssText = 'position:fixed;inset:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:2147483646;';
+    rootParent.appendChild(host);
+  }
+  const shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
+  if (!_liveMascotCtrl || _liveMascotCtrl.isDestroyed()) {
+    _liveMascotCtrl = createAnimeMascot(shadow);
+    _liveMascotCtrl.onCornerChange((nextCorner) => {
+      try {
+        chrome.storage.local.get('app_ai_config_v3', (res) => {
+          const prev = res?.app_ai_config_v3 || {};
+          chrome.storage.local.set({ app_ai_config_v3: { ...prev, mascotCorner: nextCorner } });
+        });
+      } catch (_) {}
+    });
+  }
+  _liveMascotHost = host;
+  bindLiveMascotPageListeners();
+  return _liveMascotCtrl;
+}
+
+function syncLiveMascotFromCfg(rawCfg) {
+  if (!isTopFrame) return;
+  const c = rawCfg || {};
+  _liveMascotCfg = {
+    liveAnimations: Boolean(c.liveAnimations),
+    liveMovement: c.liveMovement !== false,
+    mascotMood: c.mascotMood || 'auto',
+    mascotCorner: normalizeMascotCorner(c.mascotCorner),
+    mascotVoice: normalizeMascotVoiceConfig(c.mascotVoice),
+  };
+  if (!_liveMascotCfg.liveAnimations) {
+    destroyLiveMascot();
+    return;
+  }
+  const ctrl = ensureLiveMascotMounted();
+  if (!ctrl) return;
+  ctrl.setEnabled(true);
+  ctrl.setMovementEnabled(_liveMascotCfg.liveMovement);
+  ctrl.setDraggable(true);
+  ctrl.setAvoidRect(getDockedPanelAvoidRect());
+  ctrl.setCorner(_liveMascotCfg.mascotCorner);
+  ctrl.setMood(_liveMascotCfg.mascotMood);
+  ctrl.setVoiceConfig(_liveMascotCfg.mascotVoice);
+}
+
+function handleMascotEvent(msg) {
+  if (!isTopFrame || !msg) return;
+  if (msg.command === 'stop') { _liveMascotCtrl?.stop(); return; }
+  if (msg.command === 'cancelSpeech') { _liveMascotCtrl?.cancelSpeech(); return; }
+  if (msg.command === 'setPausedForInput') { _liveMascotCtrl?.setPausedForInput(Boolean(msg.paused)); return; }
+  if (!_liveMascotCfg.liveAnimations) return;
+  const ctrl = ensureLiveMascotMounted();
+  if (!ctrl) return;
+  if (!ctrl.isEnabled()) syncLiveMascotFromCfg(_liveMascotCfg);
+  if (msg.event) {
+    _liveMascotEvents.emit(msg.event, {
+      taskId: msg.taskId,
+      stepId: msg.stepId,
+      action: msg.mascotAction || '',
+      frameId: msg.frameId,
+      rect: msg.rect || null,
+      verified: msg.verified,
+      label: msg.label || msg.text || '',
+      decorative: msg.decorative,
+      speak: msg.speak,
+    });
+    return;
+  }
+  const action = msg.mascotAction || 'click';
+  const text = msg.text || '';
+  const opts = msg.speak !== undefined ? { speak: Boolean(msg.speak), decorative: Boolean(msg.decorative) } : { decorative: Boolean(msg.decorative) };
+  if (msg.rect && msg.rect.width > 0 && msg.rect.height > 0) {
+    ctrl.moveToRect(msg.rect, action, text, opts);
+  } else {
+    ctrl.react(action, text, opts);
+  }
+}
+
 try {
-  if (chrome.storage && chrome.storage.local) {
-    chrome.storage.local.get(['headerRules', 'tdm_settings'], (res) => {
+  if (isTopFrame && chrome.storage && chrome.storage.local) {
+    chrome.storage.local.get(['headerRules', 'tdm_settings', 'app_ai_config_v3'], (res) => {
       if (chrome.runtime.lastError) return;
       postRuleToInjected({ __apiHeaderRules: true, headerRules: res?.headerRules || [] });
       if (res?.tdm_settings) postRuleToInjected({ __apiCaptureCfg: true, cfg: captureCfgFrom(res.tdm_settings) });
+      if (res?.app_ai_config_v3) syncLiveMascotFromCfg(res.app_ai_config_v3);
     });
   }
 } catch (_) {}
@@ -847,6 +1068,9 @@ try {
         }
         if (changes.tdm_settings) {
           postRuleToInjected({ __apiCaptureCfg: true, cfg: captureCfgFrom(changes.tdm_settings.newValue) });
+        }
+        if (changes.app_ai_config_v3) {
+          syncLiveMascotFromCfg(changes.app_ai_config_v3.newValue);
         }
       }
     });

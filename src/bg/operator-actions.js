@@ -378,22 +378,105 @@ export function pageQueryElements(kind) {
  * @param {string} selector
  * @param {string} [value]
  */
-export function pageElementAction(op, selector, value) {
-  /** @param {Document | ShadowRoot} root @returns {Element | null} */
-  const findDeep = (root) => {
+export async function pageElementAction(op, selector, value) {
+  /**
+   * Recursively locate `selector` across document, open Shadow DOMs, and nested same-origin iframes,
+   * accumulating exact ancestor frame offsets (no guessing for cross-origin frames).
+   * @param {Document | ShadowRoot} root
+   * @param {number} ox
+   * @param {number} oy
+   * @param {number} depth
+   * @returns {{ el: Element, ox: number, oy: number, frameDepth: number } | null}
+   */
+  const findDeepWithOffset = (root, ox = 0, oy = 0, depth = 0) => {
     const hit = root.querySelector(selector);
-    if (hit) return hit;
+    if (hit) return { el: hit, ox, oy, frameDepth: depth };
     for (const el of root.querySelectorAll('*')) {
       if (el.shadowRoot) {
-        const sub = findDeep(el.shadowRoot);
+        const sub = findDeepWithOffset(el.shadowRoot, ox, oy, depth);
         if (sub) return sub;
+      }
+      if (el.tagName === 'IFRAME') {
+        try {
+          const frame = /** @type {HTMLIFrameElement} */ (el);
+          if (frame.contentDocument) {
+            const fr = frame.getBoundingClientRect();
+            const sub = findDeepWithOffset(
+              frame.contentDocument,
+              ox + fr.left + (frame.clientLeft || 0),
+              oy + fr.top + (frame.clientTop || 0),
+              depth + 1
+            );
+            if (sub) return sub;
+          }
+        } catch (_) {
+          /* cross-origin iframe — skip without guessing */
+        }
       }
     }
     return null;
   };
-  const target = findDeep(document);
-  if (!target) return { ok: false, error: `Element not found: ${selector}` };
+  /** @param {Window} win */
+  const waitScrollStable = async (win) => {
+    const start = Date.now();
+    let prevX = win.scrollX || 0;
+    let prevY = win.scrollY || 0;
+    let stableTicks = 0;
+    while (Date.now() - start < 750 && stableTicks < 2) {
+      await new Promise((r) => {
+        const t = setTimeout(() => r(null), 50);
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => { clearTimeout(t); r(null); });
+        }
+      });
+      const curX = win.scrollX || 0;
+      const curY = win.scrollY || 0;
+      if (Math.abs(curX - prevX) < 1 && Math.abs(curY - prevY) < 1) stableTicks += 1;
+      else stableTicks = 0;
+      prevX = curX;
+      prevY = curY;
+    }
+  };
+  /** @param {Element} el */
+  const topRectOf = (el) => {
+    const raw = el.getBoundingClientRect();
+    let ox = 0;
+    let oy = 0;
+    /** @type {Window | null} */
+    let win = el.ownerDocument?.defaultView || null;
+    try {
+      while (win && win !== window.top) {
+        const fe = win.frameElement;
+        if (!fe) return null;
+        const fr = fe.getBoundingClientRect();
+        ox += fr.left + (/** @type {HTMLElement} */ (fe).clientLeft || 0);
+        oy += fr.top + (/** @type {HTMLElement} */ (fe).clientTop || 0);
+        win = fe.ownerDocument?.defaultView || null;
+      }
+    } catch (_) {
+      return null;
+    }
+    return {
+      x: Math.round(raw.left + ox),
+      y: Math.round(raw.top + oy),
+      width: Math.round(raw.width),
+      height: Math.round(raw.height),
+    };
+  };
+
+  const found = findDeepWithOffset(document, 0, 0, 0);
+  if (!found) return { ok: false, error: `Element not found: ${selector}` };
+  const target = found.el;
+  const tag = target.tagName.toLowerCase();
+  const elType = (/** @type {HTMLInputElement} */ (target).type || '').toLowerCase();
+  const role = (target.getAttribute('role') || '').toLowerCase();
+  const isDropdown = tag === 'select' || role === 'combobox' || role === 'listbox';
+  const isCheckbox = tag === 'input' && (elType === 'checkbox' || elType === 'radio');
+
   target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await waitScrollStable(target.ownerDocument?.defaultView || window);
+  if (found.frameDepth > 0) await waitScrollStable(window);
+  const rect = topRectOf(target);
 
   if (op === 'highlight') {
     const htmlEl = /** @type {HTMLElement} */ (target);
@@ -405,7 +488,7 @@ export function pageElementAction(op, selector, value) {
       htmlEl.style.outline = prev;
       htmlEl.style.boxShadow = prevShadow;
     }, 2400);
-    return { ok: true, op };
+    return { ok: true, op, rect, frameDepth: found.frameDepth, tag, isDropdown, isCheckbox };
   }
   if (op === 'click' || op === 'toggle') {
     const htmlTarget = /** @type {HTMLElement} */ (target);
@@ -468,11 +551,17 @@ export function pageElementAction(op, selector, value) {
           resolve({
             ok: true,
             op,
+            rect,
+            frameDepth: found.frameDepth,
+            tag,
+            isDropdown,
+            isCheckbox,
+            checked: isCheckbox ? Boolean(/** @type {HTMLInputElement} */ (target).checked) : undefined,
             revealedText: revealedText ? revealedText.slice(0, 6000) : '',
             revealedJson,
           });
         } catch (_) {
-          resolve({ ok: true, op, revealedText: '', revealedJson: null });
+          resolve({ ok: true, op, rect, frameDepth: found.frameDepth, tag, isDropdown, isCheckbox, revealedText: '', revealedJson: null });
         }
       }, 320);
     });
@@ -494,7 +583,7 @@ export function pageElementAction(op, selector, value) {
     }
     input.dispatchEvent(new Event('change', { bubbles: true }));
     input.dispatchEvent(new Event('blur', { bubbles: true }));
-    return { ok: true, op, value: input.value, verified: input.value === valStr };
+    return { ok: true, op, rect, frameDepth: found.frameDepth, tag, isDropdown, isCheckbox, value: input.value, verified: input.value === valStr };
   }
   if (op === 'submit') {
     const form = target.closest('form');
@@ -506,7 +595,7 @@ export function pageElementAction(op, selector, value) {
       target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
       target.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
     }
-    return { ok: true, op };
+    return { ok: true, op, rect, frameDepth: found.frameDepth, tag, isDropdown, isCheckbox };
   }
   return { ok: false, error: `Unknown op: ${op}` };
 }
@@ -829,17 +918,69 @@ export function pageFillField(fieldQuery, value, shouldSubmit) {
     else best.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
   }
 
+  /** @param {Element} el */
+  const shortLabelOf = (el) => {
+    const root = /** @type {Document | ShadowRoot} */ (el.getRootNode ? el.getRootNode() : document);
+    const id = el.id;
+    const directLbl =
+      (id && (root.querySelector?.(`label[for="${CSS.escape(id)}"]`) || document.querySelector(`label[for="${CSS.escape(id)}"]`))) ||
+      el.closest('label');
+    const clean = (/** @type {string | null | undefined} */ s) => String(s || '').replace(/\s+/g, ' ').trim();
+    const pick =
+      clean(directLbl?.textContent) ||
+      clean(el.getAttribute('aria-label')) ||
+      clean(el.getAttribute('placeholder')) ||
+      clean(el.getAttribute('name')) ||
+      clean(el.id) ||
+      clean(el.getAttribute('title')) ||
+      el.tagName.toLowerCase();
+    return pick.slice(0, 40);
+  };
+
+  /** @param {Element} el */
+  const topViewportRect = (el) => {
+    const raw = el.getBoundingClientRect?.();
+    if (!raw || raw.width <= 0 || raw.height <= 0) return null;
+    let ox = 0;
+    let oy = 0;
+    /** @type {Window | null} */
+    let win = el.ownerDocument?.defaultView || null;
+    try {
+      while (win && win !== win.top) {
+        const fe = win.frameElement;
+        if (!fe) return null;
+        const fr = fe.getBoundingClientRect();
+        ox += fr.left + (/** @type {HTMLElement} */ (fe).clientLeft || 0);
+        oy += fr.top + (/** @type {HTMLElement} */ (fe).clientTop || 0);
+        win = fe.ownerDocument?.defaultView || null;
+      }
+    } catch (_) {
+      /* cross-origin frame — never guess frame-local coords as top-viewport */
+      return null;
+    }
+    return {
+      x: Math.round(raw.left + ox),
+      y: Math.round(raw.top + oy),
+      width: Math.round(raw.width),
+      height: Math.round(raw.height),
+    };
+  };
+
+  const fillRect = topViewportRect(best);
+
   return {
     ok: true,
     filled: {
       tag,
       type: best.type || tag,
-      label: labelOf(best).slice(0, 60),
+      label: shortLabelOf(best),
       selector: buildSel(best),
       value: isSecret ? '[REDACTED]' : readBack || appliedValue,
       actualValue: isSecret ? '[REDACTED]' : readBack,
       verified,
       isSecret,
+      isDropdown: tag === 'select' || role === 'combobox' || role === 'listbox',
+      rect: fillRect,
       url: location.href,
     },
   };
@@ -856,7 +997,7 @@ export function pageAutoFillForms() {
     return r.width > 0 && r.height > 0 && !/** @type {HTMLInputElement} */ (el).disabled;
   });
 
-  /** @type {Array<{label: string, value: string}>} */
+  /** @type {Array<{label: string, value: string, rect?: { x: number, y: number, width: number, height: number }}>} */
   const filled = [];
   for (const el of fields.slice(0, 25)) {
     const tag = el.tagName.toLowerCase();
@@ -906,9 +1047,14 @@ export function pageAutoFillForms() {
     }
     inp.dispatchEvent(new Event('change', { bubbles: true }));
     inp.dispatchEvent(new Event('blur', { bubbles: true }));
-    filled.push({ label, value: type === 'password' ? '***' : (inp.value || val) });
+    const er = inp.getBoundingClientRect?.() || { left: 0, top: 0, width: 0, height: 0 };
+    filled.push({
+      label,
+      value: type === 'password' ? '***' : (inp.value || val),
+      rect: { x: Math.round(er.left || 0), y: Math.round(er.top || 0), width: Math.round(er.width || 0), height: Math.round(er.height || 0) },
+    });
   }
-  return { ok: true, count: filled.length, filled };
+  return { ok: true, count: filled.length, filled, rect: filled[0]?.rect || null };
 }
 
 /**

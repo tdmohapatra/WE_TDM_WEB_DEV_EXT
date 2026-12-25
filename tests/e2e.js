@@ -251,13 +251,16 @@ async function waitFor(fn, timeout = 15000, every = 150) {
     check('automation tabs overview lists the fixture tab with capture count', await popup.$eval('#moduleHost', (e) => /127\.0\.0\.1/.test(e.textContent) && /Open http tabs/.test(e.textContent)));
     check('automation target tab selector populated', await popup.$eval('#auTab', (s) => s.options.length >= 1 && Number(s.value) > 0));
     await popup.click('.ws-tab[data-tab="dom"]'); await sleep(300);
-    await popup.click('#auSummary'); await sleep(800);
-    check('DOM summary from tab', await popup.$eval('#moduleHost', (e) => /DOM nodes/.test(e.textContent) && /Heading outline/.test(e.textContent)));
-    await popup.click('#auA11y'); await sleep(800);
-    check('accessibility scan finds the alt-less image', await popup.$eval('#auA11yBox', (e) => /img-alt/.test(e.textContent)));
+    await popup.click('#auSummary');
+    await waitFor(() => popup.$eval('#auSummaryBox', (e) => /DOM nodes|error-banner/.test(e.innerHTML)), 8000);
+    check('DOM summary from tab', await popup.$eval('#moduleHost', (e) => /DOM nodes/.test(e.textContent) && /Heading outline/.test(e.textContent)), await popup.$eval('#auSummaryBox', (e) => e.textContent.slice(0, 120)));
+    await popup.click('#auA11y');
+    await waitFor(() => popup.$eval('#auA11yBox', (e) => /img-alt|error-banner/.test(e.innerHTML)), 8000);
+    check('accessibility scan finds the alt-less image', await popup.$eval('#auA11yBox', (e) => /img-alt/.test(e.textContent)), await popup.$eval('#auA11yBox', (e) => e.textContent.slice(0, 120)));
     await popup.type('#auSel', '#go');
-    await popup.click('#auSelRun'); await sleep(500);
-    check('selector query finds the button', await popup.$eval('#auSelResult', (e) => /1 match/.test(e.textContent)));
+    await popup.click('#auSelRun');
+    await waitFor(() => popup.$eval('#auSelResult', (e) => /match|error-banner/.test(e.innerHTML)), 8000);
+    check('selector query finds the button', await popup.$eval('#auSelResult', (e) => /1 match/.test(e.textContent)), await popup.$eval('#auSelResult', (e) => e.textContent.slice(0, 120)));
     await popup.click('#auSelResult [data-pick]'); await sleep(300);
     check('inspecting a queried element shows box model + selector', await popup.$eval('#auPickedBox', (e) => !!e.querySelector('.bm-content') && /#go/.test(e.textContent)));
     await popup.click('.ws-tab[data-tab="extract"]'); await sleep(200);
@@ -453,6 +456,55 @@ async function waitFor(fn, timeout = 15000, every = 150) {
     check('Star Agent V2 fills Shadow DOM labeled input with verified read-back',
       v2ShadowFill?.ok && v2ShadowFill.filled?.verified === true && v2ShadowFill.filled?.value === 'Asha Rao',
       JSON.stringify(v2ShadowFill));
+    check('Star Agent V2 aiFillField returns target viewport rect for live mascot movement',
+      v2ShadowFill?.filled?.rect && v2ShadowFill.filled.rect.width > 0 && v2ShadowFill.filled.rect.height > 0,
+      JSON.stringify(v2ShadowFill?.filled?.rect));
+
+    /* Live on-page 3D anime mascot overlay + target movement + reload persistence */
+    await worker.evaluate(() => new Promise((res) => chrome.storage.local.set({
+      app_ai_config_v3: {
+        liveAnimations: true,
+        liveMovement: true,
+        mascotMood: 'auto',
+        mascotCorner: 'bottom-right',
+        mascotVoice: { speak: false, volume: 60, rate: 1.0, voiceName: '' },
+      },
+    }, res)));
+    await sleep(300);
+    const mascotMounted = await page.evaluate(() => {
+      const h = document.getElementById('tdm-live-mascot-host');
+      const w = h?.shadowRoot?.querySelector('.tdm-mascot-wrap.enabled');
+      return Boolean(h && w && getComputedStyle(h).pointerEvents === 'none');
+    });
+    check('live mascot overlay mounts on target webpage with click-through host', mascotMounted);
+    const homeTransform = await page.evaluate(() => document.getElementById('tdm-live-mascot-host')?.shadowRoot?.querySelector('.tdm-mascot-wrap')?.style?.transform || '');
+    await viaPopup({ action: 'aiFillField', tabId, fieldQuery: 'Employee Name', value: 'Asha Rao', submit: false });
+    await sleep(250);
+    const mascotMoved = await page.evaluate((homeT) => {
+      const sr = document.getElementById('tdm-live-mascot-host')?.shadowRoot;
+      const curT = sr?.querySelector('.tdm-mascot-wrap')?.style?.transform || '';
+      const hasRipple = Boolean(sr?.querySelector('.tdm-mascot-ripple'));
+      return { curT, moved: curT !== homeT, hasRipple };
+    }, homeTransform);
+    check('live mascot moves toward target field and shows highlight ripple on action',
+      mascotMoved.moved && mascotMoved.hasRipple,
+      JSON.stringify(mascotMoved));
+    await page.reload({ waitUntil: 'load' });
+    await sleep(450);
+    check('live mascot persists across full page reload',
+      await page.evaluate(() => Boolean(document.getElementById('tdm-live-mascot-host')?.shadowRoot?.querySelector('.tdm-mascot-wrap.enabled'))));
+    await worker.evaluate(() => new Promise((res) => chrome.storage.local.set({
+      app_ai_config_v3: {
+        liveAnimations: false,
+        liveMovement: true,
+        mascotMood: 'auto',
+        mascotCorner: 'bottom-right',
+        mascotVoice: { speak: false, volume: 60, rate: 1.0, voiceName: '' },
+      },
+    }, res)));
+    await sleep(200);
+    check('live mascot hides cleanly when disabled',
+      await page.evaluate(() => !document.getElementById('tdm-live-mascot-host')));
     const v2ComboFill = await viaPopup({ action: 'aiFillField', tabId, fieldQuery: 'Department', value: 'Sales', submit: false });
     check('Star Agent V2 selects option in custom ARIA combobox/listbox',
       v2ComboFill?.ok && /Sales/i.test(await page.$eval('#deptCombo', (e) => e.textContent || '')),

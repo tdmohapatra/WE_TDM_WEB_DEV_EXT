@@ -37,7 +37,7 @@
     if (!raw) return [];
     // Split on explicit chain delimiters: ", then ", " then ", " -> ", "; ", or " and click/press/close/verify/extract/wait "
     const parts = raw
-      .split(/\s*(?:,\s*then\s+|\bthen\b\s+|;\s*|\s+->\s+|\s+and\s+(?=(?:click|press|tap|do|close|dismiss|verify|assert|extract|wait|refresh|reload|go\s+back|go\s+forward)\b))\s*/i)
+      .split(/\s*(?:,\s*then\s+|\bthen\b\s+|;\s*|\s+->\s+|\s+and\s+(?=(?:click|press|tap|do|close|dismiss|verify|assert|extract|wait|refresh|reload|go\s+back|go\s+forward|enable|disable|check|uncheck|toggle|open|select|fill|type)\b))\s*/i)
       .map((s) => s.trim())
       .filter(Boolean);
     return parts.length ? parts : [raw];

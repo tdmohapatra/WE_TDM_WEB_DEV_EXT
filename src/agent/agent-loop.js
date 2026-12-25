@@ -248,6 +248,7 @@ export function verifyStepResult(step, execResult, netCtx = {}) {
 export async function runAgentLoop(cfg) {
   const maxSteps = Math.max(1, cfg.maxSteps ?? 15);
   const maxReplans = Math.max(0, cfg.maxReplans ?? 3);
+  const taskId = `task_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const emit = cfg.onProgress || (() => {});
   /** @type {Array<Record<string, any>>} */
   const history = [];
@@ -320,8 +321,9 @@ export async function runAgentLoop(cfg) {
       }
     }
 
+    const stepId = `step_${stepCount + 1}`;
     const apisBefore = cfg.getApis ? await cfg.getApis() : [];
-    emit({ type: 'executing', step, stepCount, risk: validation.risk });
+    emit({ type: 'executing', taskId, stepId, step, stepCount, risk: validation.risk });
 
     let execResult;
     try {
@@ -361,7 +363,7 @@ export async function runAgentLoop(cfg) {
       const isRepeatFailure = failedFingerprints.has(fp);
       failedFingerprints.add(fp);
 
-      emit({ type: 'step_failed', step, reason: check.reason, stepCount });
+      emit({ type: 'step_failed', taskId, stepId, step, reason: check.reason, stepCount, verified: false, execResult });
 
       if (isRepeatFailure) {
         return finish('failed', false, `Aborted to prevent retry loop on repeated failure: ${check.reason}`, observation);
@@ -378,7 +380,7 @@ export async function runAgentLoop(cfg) {
         failedStep: { type: step.type, target: step.fieldQuery || step.query || step.selector || step.item?.selector || '' },
         failedApis: check.failedApis.map((a) => sanitizeFailedApiForReplan(a)).filter(Boolean),
       };
-      emit({ type: 'replanning', replan: replans, maxReplans, reason: check.reason });
+      emit({ type: 'replanning', taskId, stepId, replan: replans, maxReplans, reason: check.reason });
       const nextPlan = await cfg.replan(cfg.goal, queue, sanitizedFailure, observation, history);
       if (!Array.isArray(nextPlan) || !nextPlan.length) {
         return finish('failed', false, check.reason || 'Replanner returned no further actions', observation);
@@ -389,7 +391,7 @@ export async function runAgentLoop(cfg) {
       }
       queue = [...nextPlan];
     } else {
-      emit({ type: 'step_ok', step, stepCount });
+      emit({ type: 'step_ok', taskId, stepId, step, stepCount, verified: true, execResult });
     }
   }
 
@@ -407,8 +409,8 @@ export async function runAgentLoop(cfg) {
         currentTask: { goal: cfg.goal, status, reason, stepsExecuted: history.length, replans },
       });
     }
-    emit({ type: 'done', status, ok, reason, stepsExecuted: history.length, replans });
-    return { ok, status, reason, stepsExecuted: history.length, replans, history, observation: lastObservation };
+    emit({ type: 'done', taskId, status, ok, verified: ok, reason, stepsExecuted: history.length, replans });
+    return { ok, taskId, status, reason, stepsExecuted: history.length, replans, history, observation: lastObservation };
   }
 }
 

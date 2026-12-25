@@ -19,7 +19,8 @@ import { resolveVoiceAndChatInput } from './agent/local-intent-router.js';
 import { normalizeExecMode, selectExecutionMode } from './agent/intelligence-router.js';
 import { selectToolsForGoal } from './agent/tool-selector.js';
 import { buildTaskPlan } from './agent/task-planner.js';
-import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-mascot.js';
+import { normalizeMascotCorner, normalizeMascotVoiceConfig } from './chatbot/anime-mascot.js';
+import { createMascotEventController } from './agent/mascot-events.js';
 
 (function () {
     "use strict";
@@ -147,7 +148,9 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
         voicePauseSec: 0.7,
         executionMode: "hybrid",
         liveAnimations: false,
+        liveMovement: true,
         mascotMood: "auto",
+        mascotCorner: "bottom-right",
         mascotVoice: {
             speak: false,
             volume: 60,
@@ -325,6 +328,8 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                 models: { ...DEFAULT_CONFIG.models, ...(cfg.models || {}) },
                 stt: { ...DEFAULT_CONFIG.stt, ...(cfg.stt || {}) },
                 mascotVoice: normalizeMascotVoiceConfig(cfg.mascotVoice),
+                liveMovement: cfg.liveMovement !== false,
+                mascotCorner: normalizeMascotCorner(cfg.mascotCorner),
                 customEndpoints: Array.isArray(cfg.customEndpoints) ? cfg.customEndpoints : [],
             };
         }
@@ -2148,7 +2153,8 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                     <option value="ai">🧠 AI</option>
                 </select>
                 <span class="gcb-ai-mode" id="gcbAiIndicator" title="Live indicator: Local (0 AI tokens) vs AI Active"><span class="gcb-ai-dot"></span>Local · 0 tok</span>
-                <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">✨ Anim</button>
+                <button class="gcb-usage-pill" id="gcbAnimToggle" type="button" title="Toggle live 3D anime mascot animations for UI actions" aria-label="Toggle live anime mascot animations" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">✨ Anim</button>
+                <button class="gcb-usage-pill" id="gcbMascotMoveToggle" type="button" title="Toggle mascot flying/moving to target elements on the page" aria-label="Toggle mascot live movement" aria-pressed="true" style="cursor:pointer;border:1px solid rgba(34,197,94,0.55);background:rgba(15,23,42,0.55)">🧭 Move</button>
                 <button class="gcb-usage-pill" id="gcbMascotSpeakToggle" type="button" title="Toggle mascot voice (browser SpeechSynthesis — Mute by default)" aria-label="Toggle mascot voice" aria-pressed="false" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:rgba(15,23,42,0.55)">🔇 Mute</button>
                 <select class="gcb-font-select" id="gcbMascotMood" title="Anime mascot mood: Auto, Cute, Funny, or Angry" aria-label="Anime mascot mood" style="display:none">
                     <option value="auto">🎭 Auto</option>
@@ -2608,8 +2614,32 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
     const buildPillBtn = $("gcbBuildPill");
     const fontSelect = $("gcbFontSizeSelect");
     const execModeSelect = $("gcbExecModeSelect");
-    const animeMascot = createAnimeMascot(shadow);
+    // Mascot renders strictly on the target browser webpage (via content.js), NEVER inside the Star Agent screen.
+    const relayMascot = (payload) => {
+        const tid = getOperatorTabId();
+        if (!tid) return;
+        sendBg({ action: "mascotRelay", tabId: tid, ...payload }).catch(() => {});
+    };
+    const animeMascot = {
+        isEnabled: () => Boolean(config.liveAnimations),
+        stop: () => relayMascot({ command: "stop" }),
+        cancelSpeech: () => relayMascot({ command: "cancelSpeech" }),
+        setPausedForInput: (paused) => relayMascot({ command: "setPausedForInput", paused: Boolean(paused) }),
+        react: (action, text = "", opts = {}) => {
+            if (!config.liveAnimations) return;
+            relayMascot({ mascotAction: action, text: String(text || ""), speak: opts.speak, decorative: Boolean(opts.decorative) });
+        },
+        moveToRect: (rect, action = "click", text = "", opts = {}) => {
+            if (!config.liveAnimations) return;
+            relayMascot({ rect: rect || null, mascotAction: action, text: String(text || ""), speak: opts.speak, decorative: Boolean(opts.decorative) });
+        },
+    };
+    const mascotEvents = createMascotEventController({
+        getMascot: () => animeMascot,
+        isEnabled: () => Boolean(config.liveAnimations),
+    });
     const animToggleBtn = $("gcbAnimToggle");
+    const mascotMoveBtn = $("gcbMascotMoveToggle");
     const mascotSpeakBtn = $("gcbMascotSpeakToggle");
     const mascotMoodSelect = $("gcbMascotMood");
     const populateMascotVoices = () => {
@@ -2636,18 +2666,24 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
     });
     const syncMascotUi = () => {
         const on = Boolean(config.liveAnimations);
+        const moveOn = config.liveMovement !== false;
         const mv = config.mascotVoice || { speak: false, volume: 60, rate: 1.0, voiceName: "" };
-        animeMascot.setEnabled(on);
-        animeMascot.setMood(config.mascotMood || "auto");
-        animeMascot.setVoiceConfig(mv);
         if (animToggleBtn) {
             animToggleBtn.setAttribute("aria-pressed", String(on));
+            animToggleBtn.setAttribute("aria-label", on ? "Live webpage mascot enabled — click to disable" : "Live webpage mascot disabled — click to enable");
             animToggleBtn.textContent = on ? "✨ Anim ON" : "✨ Anim";
             animToggleBtn.style.borderColor = on ? "rgba(56,189,248,0.65)" : "rgba(148,163,184,0.28)";
+        }
+        if (mascotMoveBtn) {
+            mascotMoveBtn.setAttribute("aria-pressed", String(moveOn));
+            mascotMoveBtn.setAttribute("aria-label", moveOn ? "Mascot live movement on — click to pin" : "Mascot pinned — click to enable live movement");
+            mascotMoveBtn.textContent = moveOn ? "🧭 Move" : "📌 Pin";
+            mascotMoveBtn.style.borderColor = moveOn ? "rgba(34,197,94,0.65)" : "rgba(148,163,184,0.28)";
         }
         if (mascotSpeakBtn) {
             const speakingOn = Boolean(mv.speak);
             mascotSpeakBtn.setAttribute("aria-pressed", String(speakingOn));
+            mascotSpeakBtn.setAttribute("aria-label", speakingOn ? "Mascot voice on — click to mute" : "Mascot voice muted — click to speak");
             mascotSpeakBtn.textContent = speakingOn ? "🔊 Speak" : "🔇 Mute";
             mascotSpeakBtn.style.borderColor = speakingOn ? "rgba(34,197,94,0.65)" : "rgba(148,163,184,0.28)";
         }
@@ -2656,40 +2692,32 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             mascotMoodSelect.value = config.mascotMood || "auto";
         }
     };
+    mascotMoveBtn?.addEventListener("click", () => {
+        config.liveMovement = !(config.liveMovement !== false);
+        syncMascotUi();
+        saveConfig();
+        if (config.liveAnimations) animeMascot.react("idle", config.liveMovement ? "Moving!" : "Pinned!", { speak: false, decorative: true });
+    });
     mascotSpeakBtn?.addEventListener("click", () => {
         if (!config.mascotVoice) config.mascotVoice = { speak: false, volume: 60, rate: 1.0, voiceName: "" };
         config.mascotVoice.speak = !config.mascotVoice.speak;
         if (!config.mascotVoice.speak) animeMascot.cancelSpeech();
         syncMascotUi();
         saveConfig();
-        if (config.mascotVoice.speak && config.liveAnimations) animeMascot.react("success", "Voice on!");
+        if (config.mascotVoice.speak && config.liveAnimations) animeMascot.react("idle", "Voice on!", { speak: false, decorative: true });
     });
     animToggleBtn?.addEventListener("click", () => {
         config.liveAnimations = !config.liveAnimations;
         syncMascotUi();
         saveConfig();
-        if (config.liveAnimations) animeMascot.react("success", "Hi! Ready!");
+        if (config.liveAnimations) animeMascot.react("idle", "Hi! Ready!", { speak: false, decorative: true });
     });
     mascotMoodSelect?.addEventListener("change", () => {
         config.mascotMood = mascotMoodSelect.value || "auto";
         syncMascotUi();
         saveConfig();
-        animeMascot.react(config.mascotMood === "angry" ? "error" : config.mascotMood === "funny" ? "zoom" : "click");
+        if (config.liveAnimations) animeMascot.react("idle", `Mood: ${config.mascotMood}`, { speak: false, decorative: true });
     });
-    // Live UI action listeners (throttled scroll so it stays silky smooth)
-    let _mascotScrollAt = 0;
-    document.addEventListener("click", () => animeMascot.react("click"), true);
-    document.addEventListener("selectionchange", () => {
-        const txt = String(window.getSelection?.() || "").trim();
-        if (txt.length > 2) animeMascot.react("select");
-    });
-    window.addEventListener("scroll", () => {
-        const now = Date.now();
-        if (now - _mascotScrollAt > 900) { _mascotScrollAt = now; animeMascot.react("scroll"); }
-    }, { passive: true, capture: true });
-    window.addEventListener("resize", () => animeMascot.react("zoom"), { passive: true });
-    window.addEventListener("hashchange", () => animeMascot.react("navigate"), { passive: true });
-    window.addEventListener("popstate", () => animeMascot.react("navigate"), { passive: true });
     syncMascotUi();
     if (execModeSelect) {
         execModeSelect.value = normalizeExecMode(config.executionMode);
@@ -4635,6 +4663,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             ? resolveVoiceAndChatInput(rawMsg, { isVoice: fromVoice, mode: userExecMode === "offline" ? "offline" : "hybrid", hasPendingConfirm: false })
             : null;
         if (unified?.input) rawMsg = unified.input;
+        if (!/^\//.test(rawMsg)) rawMsg = rawMsg.replace(/[.!]+$/, "").trim();
         const intentDecision = unified?.decision || null;
         const sharedAgentMem = createSessionMemory();
         const opTabIdForMem = getOperatorTabId();
@@ -4646,6 +4675,23 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             return;
         }
         // Mixed negation ("Find login but don't click it", "Don't submit anything; just inspect the form")
+        if (intentDecision?.hasNegatedClause && intentDecision.intent === "find_element") {
+            const tabId = getOperatorTabId();
+            const safeClause = (intentDecision.clauses || []).find((c) => !c.negated)?.text || rawMsg;
+            const targetQuery = safeClause.replace(/^(?:find|locate|show|highlight|point\s+to)\s+(?:the\s+)?/i, "").replace(/\s+(?:button|link|field|input|box)$/i, "").replace(/[.!]+$/, "").trim();
+            userInput.value = "";
+            setAiIndicator("local", "Local Find · 0 tok");
+            addMsg("user", rawMsg);
+            const fRes = await sendBg({ action: "aiFindElement", tabId, query: targetQuery }).catch(() => null);
+            const matches = fRes?.ok && Array.isArray(fRes.result?.matches) ? fRes.result.matches : [];
+            if (matches.length) {
+                await sendBg({ action: "operatorElementAction", tabId: fRes.tabId || tabId, op: "highlight", selector: matches[0].selector }).catch(() => null);
+                addMsg("assistant", `🛡️ **Found \`${matches[0].text || targetQuery}\` (${matches[0].selector})** — respected negation, did **not** click. *(🖥️ Local · 0 tok)*`);
+            } else {
+                addMsg("assistant", `⚠️ No visible element matched \`${targetQuery}\` (did not click). *(🖥️ Local · 0 tok)*`);
+            }
+            return;
+        }
         if (intentDecision?.hasNegatedClause && intentDecision.intent === "inspect_form") {
             const tabId = getOperatorTabId();
             userInput.value = "";
@@ -4669,6 +4715,8 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                 return;
             }
             const cRes = await sendBg({ action: "operatorElementAction", tabId: opTabIdForMem, op: "click", selector: elMem.selector });
+            if (cRes?.ok) mascotEvents.emit("action:verified", { action: cRes.isDropdown ? "select" : cRes.isCheckbox ? "checkbox" : "click", frameId: cRes.frameDepth || 0, rect: cRes.rect || null, verified: true });
+            else mascotEvents.emit("action:failed", { action: "click", verified: false, label: cRes?.error || "Click failed" });
             addMsg("assistant", cRes?.ok ? `✅ Clicked remembered element **${elMem.text || elMem.selector}** *(🖥️ Local · 0 tok)*` : `⚠️ Could not click remembered element: ${cRes?.error || "failed"}`);
             return;
         }
@@ -4801,6 +4849,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             } else {
                 operatorTabId = target.id;
                 await sendBg({ action: "switchTab", tabId: target.id });
+                animeMascot.react("navigate", "Switched tab!", { speak: false });
                 if (tabBarCtrl) tabBarCtrl.refresh();
                 addMsg("assistant", `🔀 Switched operator control to **${target.title || target.url}** *(🖥️ Local · 0 tok)*`);
             }
@@ -4817,9 +4866,11 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             const tabId = getOperatorTabId();
             const fRes = await sendBg({ action: "autoFillForm", tabId });
             if (!fRes?.ok) {
+                mascotEvents.emit("action:failed", { action: "fill", verified: false, label: "Auto-fill failed" });
                 addMsg("assistant", `⚠️ Could not auto-fill form: ${fRes?.error || "Unavailable"}`);
                 return;
             }
+            mascotEvents.emit("action:verified", { action: "fill", rect: fRes.rect || null, verified: true, label: `Filled ${fRes.count || 0} fields!` });
             const summary = (fRes.filled || []).slice(0, 12).map((x) => `- \`${x.label}\`: **${x.value}**`).join("\n");
             addMsg("assistant", `⚡ **Auto-filled ${fRes.count || 0} form field(s)** *(🖥️ Local · 0 tok)*${summary ? `\n\n${summary}` : ""}`);
             return;
@@ -5210,7 +5261,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             const dir = arg.replace(/^to\s+/i, "").toLowerCase();
             userInput.value = "";
             setAiIndicator("local", "Local Scroll · 0 tok");
-            animeMascot.react("scroll");
+            animeMascot.react("scroll", "", { speak: false, decorative: true });
             addMsg("user", rawMsg);
             const sRes = await sendBg({ action: "aiScrollPage", tabId: getOperatorTabId(), dir: isDir ? dir : "down", targetText: isDir ? "" : arg.replace(/^to\s+/i, "") });
             addMsg("assistant", sRes?.ok ? `↕️ **${sRes.msg}** *(🖥️ Local · 0 tok)*` : `⚠️ ${sRes?.error || "Scroll failed"}`);
@@ -5231,7 +5282,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             }
             userInput.value = "";
             setAiIndicator("local", "Local Zoom · 0 tok");
-            animeMascot.react("zoom");
+            animeMascot.react("zoom", "", { speak: false, decorative: true });
             addMsg("user", rawMsg);
             const zRes = await sendBg({ action: "aiZoomPage", tabId: getOperatorTabId(), mode, factor });
             addMsg("assistant", zRes?.ok
@@ -5299,11 +5350,11 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             return;
         }
 
-        // Checkbox / Radio / Switch toggle ("check Remember me", "uncheck Newsletter")
+        // Checkbox / Radio / Switch toggle ("check Remember me", "uncheck Newsletter", "enable notifications")
         // Avoid hijacking natural-language inspection questions like "Check the security issue for the login apis".
-        const chkExplicitRe = /^(?:check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox|check\s*box|radio|box|switch|option)\b/i;
+        const chkExplicitRe = /^(?:check|uncheck|toggle|enable|disable)\s+(?:the\s+)?(?:checkbox|check\s*box|radio|box|switch|option)\b/i;
         const chkQuestionRe = /\b(?:security|issue|issues|bug|bugs|error|errors|api|apis|status|perf|performance|latency|headers?|cookies?|tokens?|jwt|auth|login|page|site|url|links?|images?|broken|tables?|forms?|network|traffic|console|logs?|response|request|requests|code|accessibility|a11y|seo|vulnerabilit(?:y|ies)|xss|csrf|sqli?|cors|ssl|tls|health|speed|audit|data|info|details?|why|how|what|when|where|who|whether|if|all|any|out)\b/i;
-        const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
+        const chkM = !bypassTokenWarn && rawMsg.match(/^(check|uncheck|toggle|enable|disable)\s+(?:the\s+)?(?:checkbox\s+|check\s*box\s+|radio\s+|box\s+|switch\s+|option\s+)?["']?(.+?)["']?$/i);
         const isCheckboxIntent = chkM && (
             chkM[1].toLowerCase() !== "check" ||
             chkExplicitRe.test(rawMsg) ||
@@ -5311,7 +5362,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
         );
         if (isCheckboxIntent) {
             const verb = chkM[1].toLowerCase();
-            const desired = verb === "check" ? true : verb === "uncheck" ? false : null;
+            const desired = (verb === "check" || verb === "enable") ? true : (verb === "uncheck" || verb === "disable") ? false : null;
             const chkPolicy = validateAction({ type: "clickText", query: chkM[2].trim() });
             if (!chkPolicy.allowed || chkPolicy.requiresApproval) {
                 userInput.value = "";
@@ -5362,6 +5413,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                 if (inspectCmd.autoClick) {
                     const top = items[0];
                     const cRes = await sendBg({ action: "operatorElementAction", tabId, op: "click", selector: top.clickSelector || top.selector });
+                    if (cRes?.ok) mascotEvents.emit("action:verified", { action: cRes.isDropdown ? "select" : cRes.isCheckbox ? "checkbox" : "click", frameId: cRes.frameDepth || 0, rect: cRes.rect || null, verified: true });
                     if (cRes?.ok && cRes.revealedJson != null) {
                         appendOperatorJsonResultCard(
                             streamEl,
@@ -5457,9 +5509,30 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
             return;
         }
 
-        // Direct click / action intent ("do logout", "click on apply", "press submit") -> find real element & ask confirmation
-        const clickIntentM = !bypassTokenWarn && rawMsg.match(/^(?:do|click(?:\s+on)?|press|tap|trigger|hit)\s+(?:the\s+)?(?:button\s+|link\s+)?(.+?)(?:\s+(?:button|link))?$/i);
-        if (clickIntentM && !/^(?:record|stop|replay|save)\b/i.test(clickIntentM[1])) {
+        // Bare dropdown option selection ("Select India" without specifying dropdown name)
+        const bareSelM = !bypassTokenWarn && !/^select\s+text\b/i.test(rawMsg) && rawMsg.match(/^select\s+(?:option\s+)?["']?([^"']+?)["']?$/i);
+        if (bareSelM) {
+            const wantOpt = bareSelM[1].trim();
+            const tabId = getOperatorTabId();
+            const ddRes = await sendBg({ action: "operatorQueryElements", tabId, kind: "dropdowns" }).catch(() => null);
+            const dds = ddRes?.ok && Array.isArray(ddRes.data?.items) ? ddRes.data.items : [];
+            const matchDd = dds.find((d) => Array.isArray(d.options) && d.options.some((o) => String(o?.text || o || "").trim().toLowerCase() === wantOpt.toLowerCase()));
+            if (matchDd) {
+                userInput.value = "";
+                setAiIndicator("local", "Local Select · 0 tok");
+                addMsg("user", rawMsg);
+                const fRes = await sendBg({ action: "aiFillField", tabId, fieldQuery: matchDd.selector || matchDd.label || matchDd.name, value: wantOpt, submit: false }).catch(() => null);
+                addMsg("assistant", fRes?.ok && fRes.filled?.verified !== false
+                    ? `✅ Selected **${wantOpt}** in \`${fRes.filled?.label || matchDd.selector}\` *(🖥️ Local · 0 tok)*`
+                    : `⚠️ Could not select **${wantOpt}**: ${fRes?.error || "selection unverified"}`);
+                return;
+            }
+        }
+
+        // Direct click / action intent ("do logout", "click on apply", "press submit", "open settings") -> find real element & click safely
+        const clickIntentM = !bypassTokenWarn && rawMsg.match(/^(?:do|click(?:\s+on)?|press|tap|trigger|hit|open)\s+(?:the\s+)?(?:button\s+|link\s+)?(.+?)(?:\s+(?:button|link))?$/i);
+        const isUrlLikeOpen = /^open\s+(?:https?:\/\/|localhost|\S+\.\S+|tab\b|inspector\b|popup\b|window\b)/i.test(rawMsg);
+        if (clickIntentM && !isUrlLikeOpen && !/\b(?:and|then)\b|;|->/i.test(clickIntentM[1]) && !/^(?:record|stop|replay|save)\b/i.test(clickIntentM[1])) {
             const targetQuery = clickIntentM[1].trim();
             userInput.value = "";
             setAiIndicator("local", "Local Find · 0 tok");
@@ -6220,6 +6293,7 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                 stopBtn.style.cssText = 'padding:2px 8px;border-radius:5px;border:1px solid rgba(248,113,113,0.5);background:rgba(248,113,113,0.15);color:#f87171;font-size:10px;cursor:pointer;';
                 stopBtn.addEventListener('click', () => {
                     abortCtrl.abort();
+                    animeMascot.stop();
                     stopBtn.disabled = true;
                     stopBtn.textContent = 'Stopping…';
                 });
@@ -6376,19 +6450,22 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                     return { ok: true };
                 },
                 onProgress: (ev) => {
+                    const stepRect = ev.execResult?.rect || ev.execResult?.filled?.rect || null;
+                    const stepFrame = Number.isInteger(ev.execResult?.frameId) ? ev.execResult.frameId : (Number.isInteger(ev.execResult?.frameDepth) ? ev.execResult.frameDepth : 0);
+                    const stepAction = ev.execResult?.filled?.isDropdown || ev.execResult?.isDropdown ? "select" : ev.execResult?.isCheckbox ? "checkbox" : (ev.step?.type || "");
                     if (ev.type === "executing") {
                         execTrace.set("Observe", "done");
                         execTrace.set("Validate", "done");
                         execTrace.set("Execute", "active", ev.step.type);
-                        animeMascot.react(ev.step.type === "fill" ? "working" : "found");
+                        mascotEvents.emit("action:started", { taskId: ev.taskId, stepId: ev.stepId, action: stepAction, frameId: stepFrame });
                         if (progressTxt) progressTxt.textContent = `Step ${ev.stepCount + 1}: ${ev.step.type}…`;
                     } else if (ev.type === "step_ok") {
                         execTrace.set("Execute", "done");
                         execTrace.set("Verify", "done");
-                        animeMascot.react(ev.step?.type === "fill" ? "typed" : "success");
+                        mascotEvents.emit("action:verified", { taskId: ev.taskId, stepId: ev.stepId, action: stepAction, frameId: stepFrame, rect: stepRect, verified: Boolean(ev.verified) });
                     } else if (ev.type === "step_failed") {
                         execTrace.set("Verify", "err");
-                        animeMascot.react("error", "Oops, something went wrong.");
+                        mascotEvents.emit("action:failed", { taskId: ev.taskId, stepId: ev.stepId, action: stepAction, frameId: stepFrame, rect: stepRect, verified: false, label: ev.reason || "Oops, something went wrong." });
                     } else if (ev.type === "replanning") {
                         execTrace.set("Replan", "active", `Replan ${ev.replan}/${ev.maxReplans}`);
                         animeMascot.react("recovery");
@@ -6398,7 +6475,13 @@ import { createAnimeMascot, normalizeMascotVoiceConfig } from './chatbot/anime-m
                         animeMascot.react("approval");
                     } else if (ev.type === "done") {
                         execTrace.finish(Boolean(ev.ok), ev.status);
-                        animeMascot.react(ev.ok ? "complete" : ev.status === "cancelled" ? "cancelled" : "error");
+                        if (ev.status === "cancelled") {
+                            mascotEvents.cancelTask(ev.taskId);
+                        } else if (ev.ok) {
+                            mascotEvents.emit("task:completed", { taskId: ev.taskId, verified: Boolean(ev.verified), label: "All done!" });
+                        } else {
+                            mascotEvents.emit("task:failed", { taskId: ev.taskId, verified: false, label: ev.reason || "Task failed." });
+                        }
                         if (progressTxt) {
                             progressTxt.textContent = ev.ok
                                 ? `Done (${ev.stepsExecuted} step${ev.stepsExecuted === 1 ? "" : "s"})`
